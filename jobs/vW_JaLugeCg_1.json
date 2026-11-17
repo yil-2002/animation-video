@@ -1,0 +1,550 @@
+{
+ "id": "vW_JaLugeCg_1",
+ "created": 1794940156.5881958,
+ "plan": {
+  "clips": [
+   {
+    "start_i": 111,
+    "end_i": 136,
+    "title": "Halol Yo'l va Shoshqaloqlik",
+    "caption": "Tijoratda birinchi o'rinda halollik turadi, katta va tez foyda emas. #islom #rizq #halol #ma'ruza #abdullohdomla",
+    "cast": [
+     {
+      "key": "man1",
+      "look": "A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind"
+     }
+    ],
+    "beats": [
+     {
+      "i": 111,
+      "prompt": "Wide shot from behind of man1 standing at a misty mountain crossroad, looking towards two divergent paths in early morning light",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Natijaga",
+       "shoshilish"
+      ],
+      "leak": true,
+      "fix": "Natijaga shoshilish,"
+     },
+     {
+      "i": 112,
+      "prompt": "Medium shot from behind of man1 looking down into a deep foggy abyss where the ground fades away into shadow",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panLeft",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "yashirib",
+       "qo‘yadi"
+      ],
+      "leak": false,
+      "fix": "insonning savollarini ham o‘zi yashirib qo‘yadi."
+     },
+     {
+      "i": 113,
+      "prompt": "Wide angle shot from behind of man1 standing alone in an empty grand hall with high stone arches under dim sunrise daylight",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panLeft",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Natijaga",
+       "shoshilish"
+      ],
+      "leak": false,
+      "fix": "Natijaga shoshilish, inson o‘ziga berishi kerak"
+     },
+     {
+      "i": 114,
+      "prompt": "Extreme close-up details of ancient brass balance scales tilting heavily to one side on a dark wooden table, macro view",
+      "cast": [],
+      "motion": "panDown",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "almashtirib",
+       "qo‘yadi"
+      ],
+      "leak": false,
+      "fix": "bo‘ladigan savollarini ham almashtirib qo‘yadi."
+     },
+     {
+      "i": 115,
+      "prompt": "Medium shot from behind of man1 seated quietly at a simple wooden workbench inside a peaceful dimly lit room",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Mo‘minning",
+       "savoli"
+      ],
+      "leak": false,
+      "fix": "Mo‘minning birinchi savoli, qanday qilib olish"
+     },
+     {
+      "i": 116,
+      "prompt": "Close-up detail of several old metallic coins lying on an unpolished timber table under soft warm side light",
+      "cast": [],
+      "motion": "panRight",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Necha",
+       "chiqaramiz"
+      ],
+      "leak": false,
+      "fix": "kerak edi? Necha topamiz, qanchadan chiqaramiz?"
+     },
+     {
+      "i": 117,
+      "prompt": "Medium shot from behind of man1 standing at the entrance of a bright traditional oriental courtyard",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "beradigan",
+       "savoli"
+      ],
+      "leak": false,
+      "fix": "Mo‘minning birinchi beradigan savoli,"
+     },
+     {
+      "i": 118,
+      "prompt": "Wide shot from behind of man1 walking steadily along a straight stone path surrounded by tall green trees",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "halol",
+       "yo‘l"
+      ],
+      "leak": false,
+      "fix": "bu mol menga halol yo‘l bilan"
+     },
+     {
+      "i": 119,
+      "prompt": "Medium shot from behind of man1 pausing at the wooden gate of a quiet garden under golden sunlight",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "savol",
+       "berish"
+      ],
+      "leak": false,
+      "fix": "kelyaptimi, yo‘qmi? Mana shunday savol berish"
+     },
+     {
+      "i": 120,
+      "prompt": "Wide atmospheric shot of high arched windows of an old mosque interior with sunbeams cutting through golden air dust",
+      "cast": [],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Alloh",
+       "aytadi"
+      ],
+      "leak": false,
+      "fix": "kerak. Chunki Alloh taolo aytadi,"
+     },
+     {
+      "i": 121,
+      "prompt": "Close-up detail of a closed vintage book with a dark leather cover resting on a wooden lectern in sunlight",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "a‘udhu",
+       "billah"
+      ],
+      "leak": false,
+      "fix": "a‘udhu billah"
+     },
+     {
+      "i": 122,
+      "prompt": "Wide architectural shot looking up at magnificent geometric Islamic archways under a clear blue sky",
+      "cast": [],
+      "motion": "panLeft",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "amanu",
+       "amvalakum"
+      ],
+      "leak": false,
+      "fix": "Ya ayyuhalladhina amanu la ta'kulu amvalakum"
+     },
+     {
+      "i": 123,
+      "prompt": "Detail shot of heavy rusty iron chains lying across dark wet cobblestones in gloomy shadow",
+      "cast": [],
+      "motion": "panLeft",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "baynakum",
+       "batil"
+      ],
+      "leak": false,
+      "fix": "baynakum bil batil misol"
+     },
+     {
+      "i": 124,
+      "prompt": "Medium shot from behind of man1 walking past a dark alleyway towards a sunlit open square",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "botil",
+       "yemanglar"
+      ],
+      "leak": true,
+      "fix": "mollaringizni o‘zaro botil yo‘llar bilan yemanglar."
+     },
+     {
+      "i": 125,
+      "prompt": "Medium shot from behind of man1 standing on a sun-drenched balcony overlooking a calm green valley",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panRight",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "imon",
+       "ochiqqa"
+      ],
+      "leak": false,
+      "fix": "Shuning uchun imon ochiqqa chiqadi, imon"
+     },
+     {
+      "i": 126,
+      "prompt": "Close-up detail of clean clear water flowing over smooth white river stones under morning sun",
+      "cast": [],
+      "motion": "panRight",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "pul",
+       "halolmi"
+      ],
+      "leak": false,
+      "fix": "chiqadi, shu pul halolmi? Shu tijoratga"
+     },
+     {
+      "i": 127,
+      "prompt": "Medium shot from behind of man1 raising his head looking toward bright clouds over distant mountains",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Alloh",
+       "rozi"
+      ],
+      "leak": false,
+      "fix": "tiksam Alloh u bilan rozi bo‘ladimi,"
+     },
+     {
+      "i": 128,
+      "prompt": "Wide shot from high angle of man1 walking along a pristine stone courtyard surrounded by carved pillars",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panDown",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "imonli",
+       "Demak"
+      ],
+      "leak": false,
+      "fix": "yo‘qmi, imonli bo‘lsa. Demak,"
+     },
+     {
+      "i": 129,
+      "prompt": "Extreme close-up detail of an hourglass with golden sand running rapidly through the narrow glass channel",
+      "cast": [],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "katta",
+       "foyda"
+      ],
+      "leak": true,
+      "fix": "katta foyda va tez natija shariatdagi"
+     },
+     {
+      "i": 130,
+      "prompt": "Medium close-up detail of brass measuring weights arranged neatly on an antique wooden tray",
+      "cast": [],
+      "motion": "panLeft",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "birinchi",
+       "taroziga"
+      ],
+      "leak": false,
+      "fix": "birinchi taroziga tortadiganimiz,"
+     },
+     {
+      "i": 131,
+      "prompt": "Wide angle view from behind of man1 looking up at a towering mountain peak shrouded in light haze",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "tez",
+       "natija"
+      ],
+      "leak": false,
+      "fix": "katta foyda hamda tez natija,"
+     },
+     {
+      "i": 132,
+      "prompt": "Medium shot from behind of man1 sitting quietly near a stone fountain in a quiet courtyard",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "shariatdagi",
+       "mezonimizmas"
+      ],
+      "leak": false,
+      "fix": "shariatdagi birinchi mezonimizmas."
+     },
+     {
+      "i": 133,
+      "prompt": "Wide shot from behind of man1 walking along a well-paved wide country road under clear daylight",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panRight",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "yo‘li",
+       "halolmi"
+      ],
+      "leak": false,
+      "fix": "Avval yo‘li halolmi? Botil emasmi"
+     },
+     {
+      "i": 134,
+      "prompt": "Close-up detail of green olive tree leaves glowing under bright warm sunlight against blue sky",
+      "cast": [],
+      "motion": "panRight",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "botil",
+       "emas"
+      ],
+      "leak": false,
+      "fix": "yo‘qmi? Ha, botil emas,"
+     },
+     {
+      "i": 135,
+      "prompt": "Medium shot from behind of man1 standing at a wooden craft counter looking at handmade wooden goods",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "yo‘li",
+       "halol"
+      ],
+      "leak": false,
+      "fix": "yo‘li halol. Unda qancha foyda topamiz?"
+     },
+     {
+      "i": 136,
+      "prompt": "Wide shot from high angle of man1 standing at the center of a calm stone courtyard bathed in serene sunset light",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Uchinchi",
+       "savol"
+      ],
+      "leak": false,
+      "fix": "Uchinchi savol bu, qancha topamiz degani."
+     }
+    ]
+   }
+  ]
+ },
+ "beats": [
+  {
+   "i": 111,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot from behind of man1 standing at a misty mountain crossroad, looking towards two divergent paths in early morning light. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 112,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 looking down into a deep foggy abyss where the ground fades away into shadow. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 113,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide angle shot from behind of man1 standing alone in an empty grand hall with high stone arches under dim sunrise daylight. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 114,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Extreme close-up details of ancient brass balance scales tilting heavily to one side on a dark wooden table, macro view. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 115,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 seated quietly at a simple wooden workbench inside a peaceful dimly lit room. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 116,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail of several old metallic coins lying on an unpolished timber table under soft warm side light. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 117,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 standing at the entrance of a bright traditional oriental courtyard. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 118,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot from behind of man1 walking steadily along a straight stone path surrounded by tall green trees. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 119,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 pausing at the wooden gate of a quiet garden under golden sunlight. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 120,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide atmospheric shot of high arched windows of an old mosque interior with sunbeams cutting through golden air dust. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 121,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail of a closed vintage book with a dark leather cover resting on a wooden lectern in sunlight. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 122,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide architectural shot looking up at magnificent geometric Islamic archways under a clear blue sky. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 123,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Detail shot of heavy rusty iron chains lying across dark wet cobblestones in gloomy shadow. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 124,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 walking past a dark alleyway towards a sunlit open square. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 125,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 standing on a sun-drenched balcony overlooking a calm green valley. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 126,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail of clean clear water flowing over smooth white river stones under morning sun. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 127,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 raising his head looking toward bright clouds over distant mountains. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 128,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot from high angle of man1 walking along a pristine stone courtyard surrounded by carved pillars. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 129,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Extreme close-up detail of an hourglass with golden sand running rapidly through the narrow glass channel. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 130,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium close-up detail of brass measuring weights arranged neatly on an antique wooden tray. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 131,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide angle view from behind of man1 looking up at a towering mountain peak shrouded in light haze. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 132,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 sitting quietly near a stone fountain in a quiet courtyard. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 133,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot from behind of man1 walking along a well-paved wide country road under clear daylight. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 134,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail of green olive tree leaves glowing under bright warm sunlight against blue sky. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 135,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot from behind of man1 standing at a wooden craft counter looking at handmade wooden goods. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  },
+  {
+   "i": 136,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot from high angle of man1 standing at the center of a calm stone courtyard bathed in serene sunset light. People seen only from directly behind, back of the head, faces never visible. Characters: A young man wearing a dark olive green traditional coat and black skullcap, seen strictly from behind. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy, hands with five fingers, at most two people, modest clothing (women in hijab). Simple uncluttered vertical composition, subject in the upper two thirds."
+  }
+ ]
+}
