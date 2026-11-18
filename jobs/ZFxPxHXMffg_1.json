@@ -1,0 +1,416 @@
+{
+ "id": "ZFxPxHXMffg_1",
+ "created": 1794975451.5021,
+ "plan": {
+  "clips": [
+   {
+    "start_i": 15,
+    "end_i": 34,
+    "title": "Sinov va Ne'mat Haqiqati",
+    "caption": "Hayotdagi har bir berilgan va berilmagan narsa imtihondir. Alloh taolo bizga eng xayrlisini ravo ko'radi. #islom #ma'ruza #hikmat #sabrit #reels",
+    "cast": [
+     {
+      "key": "man1",
+      "look": "An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build."
+     }
+    ],
+    "beats": [
+     {
+      "i": 15,
+      "prompt": "Wide shot. A man in a dark chapan coat standing on a hilltop looking down at a fog-covered valley at sunset, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "berilmagan",
+       "mahrumlik"
+      ],
+      "leak": true,
+      "fix": "Har bir berilmagan narsani mahrumlik deb oʻylama."
+     },
+     {
+      "i": 16,
+      "prompt": "Top-down view. A simple rustic wooden table with a single closed leather-bound book and a small bowl of fresh dates under morning daylight.",
+      "cast": [],
+      "motion": "panRight",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "berilgan",
+       "ne'mat"
+      ],
+      "leak": false,
+      "fix": "Har bir berilgan narsani ne'mat deb hisoblama"
+     },
+     {
+      "i": 17,
+      "prompt": "Medium shot. A man in traditional clothes standing inside an arched stone hall looking out at a rainy courtyard, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panRight",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "hozirni",
+       "Parvardigoring"
+      ],
+      "leak": false,
+      "fix": "baholama. Sen hozirni koʻryapsan, Parvardigoring"
+     },
+     {
+      "i": 18,
+      "prompt": "Wide shot. A winding dusty road stretching far into a sunny golden horizon with mountains in the background, no people.",
+      "cast": [],
+      "motion": "panRight",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "oqibatni"
+      ],
+      "leak": false,
+      "fix": "esa oqibatni koʻradi."
+     },
+     {
+      "i": 19,
+      "prompt": "Close-up detail shot. An old brass balance scale resting on a wooden surface with one pan slightly lower than the other.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Yaxshi",
+       "bermaydi"
+      ],
+      "leak": false,
+      "fix": "Yaxshi koʻrsa beradi, yaxshi koʻrmasa bermaydi"
+     },
+     {
+      "i": 20,
+      "prompt": "Medium shot. A traveler with a canvas bag over his shoulder standing at a rural dirt crossroad under pale skies, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panLeft",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "notoʻgʻri",
+       "tushuncha"
+      ],
+      "leak": false,
+      "fix": "bu notoʻgʻri bir tushuncha."
+     },
+     {
+      "i": 21,
+      "prompt": "Wide shot. Majestic interior of an ancient mosque with sunlight streaming through arched windows onto carpeted floor, small distant figure sitting in prayer, seen from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Alloh",
+       "bandalarim"
+      ],
+      "leak": true,
+      "fix": "Alloh taolo, ey bandalarim"
+     },
+     {
+      "i": 22,
+      "prompt": "Top-down view. A neat stack of shiny gold coins placed on a dark wooden chest, softly illuminated.",
+      "cast": [],
+      "motion": "panUp",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "mukofotmas"
+      ],
+      "leak": false,
+      "fix": "Berganim, ata-qilganim mukofotmas,"
+     },
+     {
+      "i": 23,
+      "prompt": "Medium shot. A man in a grey tunic standing outside a heavy closed wooden gate in a brick wall, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "jazomas"
+      ],
+      "leak": false,
+      "fix": "Man-qilganim, bermaganim jazomas."
+     },
+     {
+      "i": 24,
+      "prompt": "Wide shot. A vast open plain under a cloudy atmospheric sky, a single small figure walking steadily along a narrow path, seen from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panLeft",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "sinov"
+      ],
+      "leak": false,
+      "fix": "Berganim sinov, berganim sinov."
+     },
+     {
+      "i": 25,
+      "prompt": "Close-up detail shot. A handmade clay cup filled with clear fresh spring water resting on a stone window sill.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "shifo"
+      ],
+      "leak": false,
+      "fix": "Man-qilganim, bermaganim shifo."
+     },
+     {
+      "i": 26,
+      "prompt": "Wide shot. A quiet room filled with warm morning haze, a man sitting calmly on a patterned carpet floor, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Qur'onda"
+      ],
+      "leak": true,
+      "fix": "Alloh taolo Qur'onda aytadi: \"Fayaqulu Robbi\""
+     },
+     {
+      "i": 27,
+      "prompt": "Medium shot. A man standing in the middle of a green fruit orchard bathed in soft daylight, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panRight",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "insonga"
+      ],
+      "leak": false,
+      "fix": "akroman\". Agar Alloh taolo bir insonga"
+     },
+     {
+      "i": 28,
+      "prompt": "Top-down view. A woven wicker basket full of ripe figs and pomegranates resting on a wooden bench.",
+      "cast": [],
+      "motion": "panRight",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "rizqini",
+       "keng"
+      ],
+      "leak": false,
+      "fix": "rizqini keng qilsa, aytadiki: \"Rabbim meni"
+     },
+     {
+      "i": 29,
+      "prompt": "Medium shot. A man looking out at a wide peaceful lake under bright sunshine from a wooden pier, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panRight",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "ikrom"
+      ],
+      "leak": false,
+      "fix": "ikrom qildi, Rabbi akroman\" deydi."
+     },
+     {
+      "i": 30,
+      "prompt": "Wide shot. A distant figure walking slowly down a rocky mountain trail under overcast gloomy skies, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panLeft",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "toraytirsa",
+       "xor-qildi"
+      ],
+      "leak": false,
+      "fix": "Endi rizqini toraytirsa: \"Rabbim meni xor-qildi\""
+     },
+     {
+      "i": 31,
+      "prompt": "Close-up detail shot. An antique bronze lantern sitting unlit on a textured stone balcony ledge.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [],
+      "leak": false,
+      "fix": "deydi: \"Fayaqulu Robbi ahanan\"."
+     },
+     {
+      "i": 32,
+      "prompt": "Medium shot. A man standing in front of an open wooden gate leading out to a sunny courtyard, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Kalla",
+       "emas"
+      ],
+      "leak": false,
+      "fix": "Alloh taolo aytadi: Kalla, unday emas deydi."
+     },
+     {
+      "i": 33,
+      "prompt": "Wide shot. Two men in traditional long coats walking side by side on a quiet rural village pathway, seen strictly from behind.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "siylab",
+       "bermaganim"
+      ],
+      "leak": false,
+      "fix": "Berganim, siylab qoʻyganim, yaxshi koʻrganim, bermaganim,"
+     },
+     {
+      "i": 34,
+      "prompt": "Top-down view. An old brass hourglass with golden sand flowing gently from top to bottom on a polished dark table.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "imtihondir"
+      ],
+      "leak": false,
+      "fix": "jazo qilganim emas, ikkalasi ham imtihondir."
+     }
+    ]
+   }
+  ]
+ },
+ "beats": [
+  {
+   "i": 15,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. A man in a dark chapan coat standing on a hilltop looking down at a fog-covered valley at sunset, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 16,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Top-down view. A simple rustic wooden table with a single closed leather-bound book and a small bowl of fresh dates under morning daylight. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 17,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot. A man in traditional clothes standing inside an arched stone hall looking out at a rainy courtyard, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 18,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. A winding dusty road stretching far into a sunny golden horizon with mountains in the background, no people. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 19,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail shot. An old brass balance scale resting on a wooden surface with one pan slightly lower than the other. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 20,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot. A traveler with a canvas bag over his shoulder standing at a rural dirt crossroad under pale skies, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 21,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. Majestic interior of an ancient mosque with sunlight streaming through arched windows onto carpeted floor, small distant figure sitting in prayer, seen from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 22,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Top-down view. A neat stack of shiny gold coins placed on a dark wooden chest, softly illuminated. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 23,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot. A man in a grey tunic standing outside a heavy closed wooden gate in a brick wall, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 24,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. A vast open plain under a cloudy atmospheric sky, a single small figure walking steadily along a narrow path, seen from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 25,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail shot. A handmade clay cup filled with clear fresh spring water resting on a stone window sill. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 26,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. A quiet room filled with warm morning haze, a man sitting calmly on a patterned carpet floor, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 27,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot. A man standing in the middle of a green fruit orchard bathed in soft daylight, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 28,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Top-down view. A woven wicker basket full of ripe figs and pomegranates resting on a wooden bench. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 29,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot. A man looking out at a wide peaceful lake under bright sunshine from a wooden pier, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 30,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. A distant figure walking slowly down a rocky mountain trail under overcast gloomy skies, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 31,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Close-up detail shot. An antique bronze lantern sitting unlit on a textured stone balcony ledge. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 32,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Medium shot. A man standing in front of an open wooden gate leading out to a sunny courtyard, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 33,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Wide shot. Two men in traditional long coats walking side by side on a quiet rural village pathway, seen strictly from behind. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: An Uzbek man in his late 20s wearing a traditional dark navy chapan coat and a black tubeteika hat, medium build.. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  },
+  {
+   "i": 34,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, Central Asian setting. Top-down view. An old brass hourglass with golden sand flowing gently from top to bottom on a polished dark table. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon."
+  }
+ ]
+}
