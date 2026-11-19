@@ -1,0 +1,541 @@
+{
+ "id": "bFbAdoaXaCg_1",
+ "created": 1795119789.2369792,
+ "plan": {
+  "clips": [
+   {
+    "start_i": 85,
+    "end_i": 109,
+    "title": "Vatanni sevish – insoniy tabiatdir",
+    "caption": "Vatanga boʻlgan muhabbat – har bir sogʻlom inson va musulmonning qalbidagi asil tuygʻudir. 🌿🇺🇿\n\n#vatan #muhabbat #islom #tinchlik #uzbekistan",
+    "cast": [
+     {
+      "key": "man1",
+      "look": "man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers"
+     },
+     {
+      "key": "child1",
+      "look": "young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants"
+     }
+    ],
+    "beats": [
+     {
+      "i": 85,
+      "prompt": "Wide shot from behind of a man standing on a quiet hill overlooking a modern Uzbek city skyline during golden hour sunset light.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Takrorlaymiz",
+       "tabiati"
+      ],
+      "leak": true,
+      "fix": "Takrorlaymiz, insaniyat tabiati buzilmagan,"
+     },
+     {
+      "i": 86,
+      "prompt": "Medium shot seen from behind of a man walking casually along a clean residential pavement lined with lush green trees.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "aql",
+       "odam"
+      ],
+      "leak": false,
+      "fix": "aql hushi joyida asli odam"
+     },
+     {
+      "i": 87,
+      "prompt": "Wide top-down view of a sunny residential courtyard in Tashkent with green grapevines and a neat brick house.",
+      "cast": [],
+      "motion": "zoomIn",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "tugʻilib",
+       "joyini"
+      ],
+      "leak": false,
+      "fix": "oʻzi tugʻilib oʻsgan joyini yaxshi koʻr-"
+     },
+     {
+      "i": 88,
+      "prompt": "Medium shot from behind of a man sitting peacefully on a courtyard wooden bench under gentle morning sun rays.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "kerak",
+       "koʻrmaydi"
+      ],
+      "leak": false,
+      "fix": "-ishi kerak. Yaxshi koʻrmaydi deyish"
+     },
+     {
+      "i": 89,
+      "prompt": "Medium shot from behind of a man sitting at an outdoor cafe table in a modern urban street.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Hey"
+      ],
+      "leak": false,
+      "fix": "mi? Hey,"
+     },
+     {
+      "i": 90,
+      "prompt": "A metaphoric close-up detail shot of an ancient tree root firmly embedded into rich dark soil in a city park.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "vatan",
+       "makan"
+      ],
+      "leak": false,
+      "fix": "vatan gado kimsaga beminnat makan"
+     },
+     {
+      "i": 91,
+      "prompt": "Wide shot from behind of a young man carrying a travel duffel bag inside a bright glass airport hall.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "shoir",
+       "yurtda"
+      ],
+      "leak": false,
+      "fix": "qaydadir deydi shoir. Falon yurtda,"
+     },
+     {
+      "i": 92,
+      "prompt": "Medium shot from behind of a young man sitting alone inside a quiet cafe looking out at rainwater droplets on glass.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "samimiy",
+       "yashab"
+      ],
+      "leak": false,
+      "fix": "zor deb, samimiy baribir yashab koʻr,"
+     },
+     {
+      "i": 93,
+      "prompt": "Top-down view of a modern desk with a desk calendar and a wrist watch sitting in soft afternoon window light.",
+      "cast": [],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Oʻttiz",
+       "yil"
+      ],
+      "leak": false,
+      "fix": "koʻrasan, qanaqaligini. Oʻttiz yil ham,"
+     },
+     {
+      "i": 94,
+      "prompt": "Wide shot from behind of a man standing near a window inside a modern apartment kitchen at twilight.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "boʻlasan",
+       "Oʻttizyil"
+      ],
+      "leak": false,
+      "fix": "qorinli boʻlasan, oshli boʻlasan. Oʻttizyil ham,"
+     },
+     {
+      "i": 95,
+      "prompt": "Medium shot from behind of a man sitting at a laptop computer desk in a quiet room looking out at evening city lights.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "panUp",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "migrant",
+       "Shundaymi"
+      ],
+      "leak": false,
+      "fix": "u migrant edi. Shundaymi,"
+     },
+     {
+      "i": 96,
+      "prompt": "Wide shot from behind of two young men walking along a wide modern boulevard under a bright daytime sky.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "ukalar",
+       "ogʻalar"
+      ],
+      "leak": true,
+      "fix": "hey, ukalar, hozirda katta ogʻalar,"
+     },
+     {
+      "i": 97,
+      "prompt": "Wide shot from behind of a family walking peacefully through a green public boulevard park in Tashkent.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "vatanni",
+       "muhabbat"
+      ],
+      "leak": false,
+      "fix": "vatanni yaxshi koʻrishlik, vatanga boʻlgan muhabbat,"
+     },
+     {
+      "i": 98,
+      "prompt": "Medium shot from behind of a young man standing near a tall modern flagpole in a clean city park.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "vatanparvarlik",
+       "shoirlarning"
+      ],
+      "leak": false,
+      "fix": "vatanparvarlik, bu hali ham shoirlarning,"
+     },
+     {
+      "i": 99,
+      "prompt": "Close-up detail shot of fresh green autumn leaves resting softly on a wooden park bench.",
+      "cast": [],
+      "motion": "zoomOut",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "sheʼrining",
+       "mazmuni-yu"
+      ],
+      "leak": false,
+      "fix": "faqat sheʼrining mazmuni-yu,"
+     },
+     {
+      "i": 100,
+      "prompt": "Wide top-down view of a spacious sunny public square surrounded by modern buildings and blooming flowerbeds.",
+      "cast": [],
+      "motion": "panUp",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "ashula",
+       "mavzusi"
+      ],
+      "leak": false,
+      "fix": "xofizlarda ashula mavzusi emas."
+     },
+     {
+      "i": 101,
+      "prompt": "Wide shot from behind of a man walking toward a grand, modern oriental mosque entrance under bright sunshine.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomIn",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Sogʻlom",
+       "musulmon"
+      ],
+      "leak": true,
+      "fix": "Sogʻlom inson, ayniqsa musulmon inson,"
+     },
+     {
+      "i": 102,
+      "prompt": "Medium shot from behind of a man standing on a clean neighborhood street gazing at cozy residential homes.",
+      "cast": [
+       "man1"
+      ],
+      "motion": "zoomOut",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "tugʻilib",
+       "vatanni"
+      ],
+      "leak": false,
+      "fix": "oʻzi tugʻilib oʻsgan vatanni yaxshi koʻrishi"
+     },
+     {
+      "i": 103,
+      "prompt": "Close-up detail shot of a carved wooden door handle set into a traditional carved entry door.",
+      "cast": [],
+      "motion": "zoomIn",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "kerak",
+       "Maʻqulmi"
+      ],
+      "leak": false,
+      "fix": "kerak. Maʻqulmi?"
+     },
+     {
+      "i": 104,
+      "prompt": "Wide shot from behind of a man walking side by side with his young son along a sunny green neighborhood path.",
+      "cast": [
+       "man1",
+       "child1"
+      ],
+      "motion": "zoomOut",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Uzoqdadir",
+       "dunyo"
+      ],
+      "leak": false,
+      "fix": "Uzoqdadir ushbu dunyo ichida?"
+     },
+     {
+      "i": 105,
+      "prompt": "Medium shot from behind of a young schoolboy wearing a backpack walking cheerfully along a paved sidewalk.",
+      "cast": [
+       "child1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "yetti",
+       "sakkiz"
+      ],
+      "leak": false,
+      "fix": "Sening yetti yoshga kirgan, sakkiz yoshga"
+     },
+     {
+      "i": 106,
+      "prompt": "Wide shot from behind of a young schoolboy in uniform walking calmly past a modern elementary school gate.",
+      "cast": [
+       "child1"
+      ],
+      "motion": "zoomOut",
+      "particles": "none",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "oʻgʻling",
+       "bemalol"
+      ],
+      "leak": false,
+      "fix": "kirgan oʻgʻling, qizing chiqib, juda bemalol"
+     },
+     {
+      "i": 107,
+      "prompt": "Medium shot from behind of a child walking safely along a sunny school pathway lined with colorful flowerbeds.",
+      "cast": [
+       "child1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "xotirjam",
+       "qoʻrqmasdan"
+      ],
+      "leak": false,
+      "fix": "xotirjam ketib turibdi. Hech narsadan qoʻrqmasdan,"
+     },
+     {
+      "i": 108,
+      "prompt": "Wide shot from behind of school children entering a modern, bright elementary school building entrance.",
+      "cast": [
+       "child1"
+      ],
+      "motion": "zoomOut",
+      "particles": "leaves",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "maktab",
+       "borayotibdi"
+      ],
+      "leak": false,
+      "fix": "maktab tomon ketib borayotibdi."
+     },
+     {
+      "i": 109,
+      "prompt": "Wide shot from behind of a father standing near the school gate, watching his young child walk safely inside under bright daylight.",
+      "cast": [
+       "man1",
+       "child1"
+      ],
+      "motion": "zoomIn",
+      "particles": "dust",
+      "animate": false,
+      "motion_prompt": "",
+      "highlight": [
+       "Xotirjam",
+       "qaytib"
+      ],
+      "leak": false,
+      "fix": "Xotirjam turibdi. Va xotirjam sen qaytib kelasan-da, toʻgʻrimi."
+     }
+    ]
+   }
+  ],
+  "style_v": 2
+ },
+ "beats": [
+  {
+   "i": 85,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a man standing on a quiet hill overlooking a modern Uzbek city skyline during golden hour sunset light. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 86,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot seen from behind of a man walking casually along a clean residential pavement lined with lush green trees. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 87,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide top-down view of a sunny residential courtyard in Tashkent with green grapevines and a neat brick house. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 88,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a man sitting peacefully on a courtyard wooden bench under gentle morning sun rays. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 89,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a man sitting at an outdoor cafe table in a modern urban street. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 90,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. A metaphoric close-up detail shot of an ancient tree root firmly embedded into rich dark soil in a city park. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 91,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a young man carrying a travel duffel bag inside a bright glass airport hall. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 92,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a young man sitting alone inside a quiet cafe looking out at rainwater droplets on glass. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 93,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Top-down view of a modern desk with a desk calendar and a wrist watch sitting in soft afternoon window light. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 94,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a man standing near a window inside a modern apartment kitchen at twilight. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 95,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a man sitting at a laptop computer desk in a quiet room looking out at evening city lights. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 96,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of two young men walking along a wide modern boulevard under a bright daytime sky. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 97,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a family walking peacefully through a green public boulevard park in Tashkent. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 98,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a young man standing near a tall modern flagpole in a clean city park. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 99,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Close-up detail shot of fresh green autumn leaves resting softly on a wooden park bench. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 100,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide top-down view of a spacious sunny public square surrounded by modern buildings and blooming flowerbeds. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 101,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a man walking toward a grand, modern oriental mosque entrance under bright sunshine. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 102,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a man standing on a clean neighborhood street gazing at cozy residential homes. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 103,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Close-up detail shot of a carved wooden door handle set into a traditional carved entry door. No people in the picture. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 104,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a man walking side by side with his young son along a sunny green neighborhood path. Exactly 2 people in the picture, all seen only from directly behind, backs of the heads, faces never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab for any of these characters who is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers; young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 105,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a young schoolboy wearing a backpack walking cheerfully along a paved sidewalk. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 106,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a young schoolboy in uniform walking calmly past a modern elementary school gate. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 107,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Medium shot from behind of a child walking safely along a sunny school pathway lined with colorful flowerbeds. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 108,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of school children entering a modern, bright elementary school building entrance. Exactly one person in the picture, alone, seen only from directly behind, back of the head, face never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab if the character is a woman). Characters: young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  },
+  {
+   "i": 109,
+   "prompt": "Hand-drawn watercolor editorial illustration, thin grey ink outlines, flat muted shading, paper grain, warm desaturated palette of sand, cream, ochre, sage, teal and terracotta, soft golden light, calm mood, present-day Uzbekistan in the 2020s: modern Tashkent streets, apartment blocks, cars, offices, cafes, shops, today's clothes. Wide shot from behind of a father standing near the school gate, watching his young child walk safely inside under bright daylight. Exactly 2 people in the picture, all seen only from directly behind, backs of the heads, faces never visible; no other people anywhere, no crowd, no passers-by. Feet firmly on the ground, never floating, realistic human scale. Modest clothing (a hijab for any of these characters who is a woman). Characters: man in his late 20s, short dark hair, dark blue jacket, grey trousers, white sneakers; young schoolboy around 8 years old, dark short hair, navy school uniform, dark pants. No text, letters, signature, initials, watermark or logos anywhere. Natural anatomy and realistic scale, hands with five fingers. Simple uncluttered vertical composition with a clear horizon. Contemporary everyday life of today, not historical: no medieval or antique costumes, no caravans, no ancient cities."
+  }
+ ]
+}
