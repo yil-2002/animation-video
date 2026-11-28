@@ -1,7 +1,10 @@
 {
   "gflow_bin": "gflow",
   "model": "nano-pro",
-  "fallback_models": ["nano2", "nano2-lite"],
+  "fallback_models": [
+    "nano2",
+    "nano2-lite"
+  ],
   "aspect": "9:16",
   "output_dir": "out",
   "default_daily_limit": 20,
@@ -13,10 +16,6 @@
     {
       "profile": "acc1",
       "project": "21cd994b-6810-4e9f-a2e2-4193137a8bdc"
-    },
-    {
-      "profile": "acc2",
-      "project": ""
     }
   ],
   "upscale": "2k",
