@@ -183,6 +183,26 @@ async def open_project(page, pid: str) -> list[dict]:
 async def set_agent_settings(page) -> None:
     await page.get_by_role("button", name="Settings").last.click()
     await page.get_by_text("Never", exact=True).click()
+    sub = page.get_by_text("Image defaults", exact=True)
+    if await sub.count():
+        # Flow UI since 2026-11: model / aspect / outputs live on an "Image defaults" sub-page, saved on click
+        await sub.first.click()
+        panel = page.locator("[role=radiogroup][aria-label=Model]")
+        await panel.get_by_text(re.compile(MODEL_RE)).first.click()
+        await page.locator("flow-toggles[aria-label='Aspect ratio']").get_by_role(
+            "radio", name=re.compile(r"9:16")).first.click()
+        await page.locator("flow-toggles[aria-label='Number of outputs']").get_by_role(
+            "radio", name="x1", exact=True).first.click()
+        await page.wait_for_timeout(800)
+        await page.get_by_role("button", name="Back").last.click()
+        await page.wait_for_timeout(800)
+        summary = await page.get_by_text("Image defaults", exact=True).locator("xpath=..").inner_text()
+        if MODEL_NAME not in summary or "9:16" not in summary or "1 output" not in summary:
+            raise RuntimeError(f"agent image defaults not applied: {' '.join(summary.split())[:120]}")
+        # leave "Agent settings" too: it covers the chat box until closed
+        await page.get_by_role("button", name="Back").last.click()
+        await page.locator("div[role=textbox][contenteditable=true]").last.wait_for(state="visible", timeout=15000)
+        return
     await page.get_by_role("radio", name=re.compile(r"9:16")).first.click()
     await page.get_by_role("radio", name="x1", exact=True).first.click()
     await page.get_by_label("Image generation default model").click()
