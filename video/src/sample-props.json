@@ -1,0 +1,127 @@
+{
+ "audioSrc": "test/a.mp3",
+ "durationMs": 12000,
+ "brand": "@sizning.sahifa",
+ "beats": [
+  {
+   "startMs": 0,
+   "endMs": 3000,
+   "src": "test/s2.jpg",
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Masalan,",
+     "startMs": 150,
+     "endMs": 480,
+     "highlight": false
+    },
+    {
+     "text": "siz",
+     "startMs": 570,
+     "endMs": 900,
+     "highlight": false
+    },
+    {
+     "text": "bir",
+     "startMs": 990,
+     "endMs": 1320,
+     "highlight": false
+    },
+    {
+     "text": "ustasiz,",
+     "startMs": 1410,
+     "endMs": 1740,
+     "highlight": false
+    }
+   ]
+  },
+  {
+   "startMs": 3000,
+   "endMs": 6000,
+   "src": "test/s8.jpg",
+   "motion": "panLeft",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "sizga",
+     "startMs": 3150,
+     "endMs": 3480,
+     "highlight": false
+    },
+    {
+     "text": "qimmatbaho",
+     "startMs": 3570,
+     "endMs": 3900,
+     "highlight": true
+    },
+    {
+     "text": "jihoz",
+     "startMs": 3990,
+     "endMs": 4320,
+     "highlight": false
+    },
+    {
+     "text": "hadya",
+     "startMs": 4410,
+     "endMs": 4740,
+     "highlight": false
+    },
+    {
+     "text": "qilishdi.",
+     "startMs": 4830,
+     "endMs": 5160,
+     "highlight": false
+    }
+   ]
+  },
+  {
+   "startMs": 6000,
+   "endMs": 9000,
+   "src": "test/s30.jpg",
+   "motion": "zoomOut",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "Juda",
+     "startMs": 6150,
+     "endMs": 6480,
+     "highlight": false
+    },
+    {
+     "text": "kerakli,",
+     "startMs": 6570,
+     "endMs": 6900,
+     "highlight": false
+    },
+    {
+     "text": "ishingizni",
+     "startMs": 6990,
+     "endMs": 7320,
+     "highlight": false
+    }
+   ]
+  },
+  {
+   "startMs": 9000,
+   "endMs": 12000,
+   "src": "test/s50.jpg",
+   "motion": "panUp",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "yengil",
+     "startMs": 9150,
+     "endMs": 9480,
+     "highlight": true
+    },
+    {
+     "text": "qiladi.",
+     "startMs": 9570,
+     "endMs": 9900,
+     "highlight": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+name: Bot inbox (encrypted)
+
+# Botga yuborilgan xabarlarni (matn, havola, rasm, fayl) yig'ib, shifrlangan holda 'inbox' branchiga qo'yadi.
+# Ochiq kalit pipeline/inbox_pub.pem – faqat Claude'dagi yopiq kalit bilan ochiladi.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+        run: python pipeline/tg_inbox.py "$RUNNER_TEMP/inbox"
+      - name: Encrypt and publish
+        run: |
+          cd "$RUNNER_TEMP"
+          tar czf inbox.tgz inbox
+          openssl rand -out k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in inbox.tgz -out inbox.tgz.enc -pass file:k.bin
+          openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/pipeline/inbox_pub.pem" \
+            -pkeyopt rsa_padding_mode:oaep -in k.bin -out k.bin.enc
+          rm -rf inbox inbox.tgz k.bin
+          mkdir pub && mv inbox.tgz.enc k.bin.enc pub/
+          cd pub && git init -q && git checkout -q -b inbox
+          git config user.name "inbox-bot" && git config user.email "bot@users.noreply.github.com"
+          git add . && git commit -qm "encrypted inbox $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" inbox

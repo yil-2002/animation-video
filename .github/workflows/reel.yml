@@ -1,0 +1,315 @@
+name: Reel autopilot
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # har kuni 06:17 Moskva vaqti atrofida
+    - cron: "47 4 * * *" # zaxira: GitHub rejali ishni o'tkazib yuborsa (kuniga 1 ta reel, pastdagi tekshiruv)
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Ixtiyoriy: aniq YouTube ma'ruza havolasi"
+        required: false
+      audio_url:
+        description: "Ma'ruza ovozi/videosiga to'g'ridan-to'g'ri havola (mp3/m4a/mp4) — YouTube o'rniga"
+        required: false
+      audio_file:
+        description: "Repo ichidagi fayl, masalan inputs/dars1.mp3"
+        required: false
+      auto:
+        description: "Avtomatik ishga tushirish (Cloudflare cron): kuniga 1 ta reel qoidasi qo'llanadi"
+        required: false
+      smoke:
+        description: "Faqat tekshiruv: 'kaggle' = Kaggle GPU sinovi, 'telegram' = botga sinov xabari, 'prepare' = Mac uchun 5 ta reel rasmini navbatga qo'yish"
+        required: false
+      test_seconds:
+        description: "Sinov: faqat birinchi N soniya (masalan 15). Bo'sh = to'liq video"
+        required: false
+      flow:
+        description: "Flow buyurtmasi: N ta reel rasmini Mac'da HOZIR chizdirish (masalan 3). Reel yasalmaydi"
+        required: false
+
+# Security (public repo): this workflow runs ONLY on schedule / workflow_dispatch (write access needed to
+# dispatch). Never add pull_request / pull_request_target: forked PRs must never reach these secrets.
+# Private materials (prompts, config, sources policy, state, brand, music) live only in vault.enc,
+# opened here with secrets.VAULT_KEY and locked again before anything is committed.
+permissions:
+  contents: write
+
+concurrency: reel
+
+jobs:
+  guard:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.g.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            vault.enc
+            scripts/vault.sh
+          sparse-checkout-cone-mode: false
+      - name: Unlock vault
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: bash scripts/vault.sh unlock
+      - id: g
+        name: One reel per day (backup schedules)
+        run: |
+          if { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.auto }}" = "1" ]; } && [ "$(cat state/last_reel_date 2>/dev/null)" = "$(date -u +%F)" ]; then
+            echo "Bugungi reel allaqachon tayyor"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  reel:
+    needs: guard
+    if: needs.guard.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      HAS_COOKIES: ${{ secrets.YT_COOKIES != '' }}
+      HAS_TG: ${{ (secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN) != '' }}
+    steps:
+      - name: Mask derived secrets in logs
+        env:
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          # whole secrets are masked by GitHub; the single keys of a list (and parts of a JSON token) are not
+          for k in $(printf '%s' "$GEMINI_API_KEYS" | tr ',;' '  '); do echo "::add-mask::$k"; done
+          for k in $(printf '%s' "$KAGGLE_API_TOKEN" | tr -c 'A-Za-z0-9_-' ' '); do [ ${#k} -ge 16 ] && echo "::add-mask::$k"; done; true
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Unlock vault
+        id: vault
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: bash scripts/vault.sh unlock
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: video/package-lock.json }
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && ffmpeg -version | head -1
+
+      - uses: denoland/setup-deno@v2 # yt-dlp needs a JS runtime for YouTube
+        with: { deno-version: v2.x }
+
+      - name: Install
+        run: |
+          pip install -r pipeline/requirements.txt
+          cd video && npm ci
+
+      - name: Mac Flow worker alerts -> Telegram (the Mac has no bot token; it leaves them on the flow-jobs branch)
+        if: env.HAS_TG == 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python pipeline/flow_queue.py alerts
+
+      - name: Restore downloaded lectures (audio + transcript), so tests don't hit YouTube again
+        uses: actions/cache/restore@v4
+        with:
+          path: work
+          key: work-${{ github.run_id }}
+          restore-keys: work-
+
+      - name: Depth model cache (Depth-Anything-V2-Small ONNX, ~100 MB)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/depth
+          key: depth-anything-v2-vits-onnx
+
+      - name: YouTube cookies
+        if: env.HAS_COOKIES == 'true'
+        env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
+        run: |
+          printf '%s' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.raw"
+          python pipeline/cookies.py "$RUNNER_TEMP/cookies.raw" "$RUNNER_TEMP/cookies.txt"
+          rm "$RUNNER_TEMP/cookies.raw"
+
+      - name: Pick lecture, transcribe, plan, generate illustrations
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          TGT: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TGC: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TEST_SECONDS: ${{ inputs.test_seconds }}
+          YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
+          LECTURE_URL: ${{ inputs.url }}
+          AUDIO_URL: ${{ inputs.audio_url }}
+          AUDIO_FILE: ${{ inputs.audio_file }}
+        run: |
+          if [ "${{ inputs.smoke }}" = "kaggle" ]; then
+            python pipeline/kaggle_smoke.py; rc=$?
+            TELEGRAM_BOT_TOKEN="$TGT" TELEGRAM_CHAT_ID="$TGC" python pipeline/tg_send.py --album video/public/clips/smoke "Kaggle sinovi: $(python -c "import json;c=json.load(open('pipeline/config.json'));print(c['kaggle_image_model'], c['kaggle_video']['model'].split('/')[-1])")" || true
+            exit $rc
+          fi
+          if [ "${{ inputs.smoke }}" = "telegram" ]; then exit 0; fi
+          if [ "${{ inputs.smoke }}" = "prepare" ]; then python pipeline/run.py --prepare 5; exit $?; fi
+          if [ -n "${{ inputs.flow }}" ]; then
+            python pipeline/run.py --flow "${{ inputs.flow }}" | tee "$RUNNER_TEMP/flow.log"; rc=${PIPESTATUS[0]}
+            msg="Flow buyurtmasi qabul qilindi: $(grep -o '[0-9]* pictures waiting' "$RUNNER_TEMP/flow.log" | grep -o '^[0-9]*') ta rasm Mac'da chiziladi. Mac yoniq bo'lsa darhol boshlaydi."
+            TELEGRAM_BOT_TOKEN="$TGT" TELEGRAM_CHAT_ID="$TGC" python pipeline/tg_send.py --text "$msg" || true
+            exit $rc
+          fi
+          args=()
+          [ -n "$LECTURE_URL" ] && args+=(--url "$LECTURE_URL")
+          [ -n "$AUDIO_URL" ] && args+=(--audio-url "$AUDIO_URL")
+          [ -n "$AUDIO_FILE" ] && args+=(--audio-file "$AUDIO_FILE")
+          [ -n "$TEST_SECONDS" ] && args+=(--test-seconds "$TEST_SECONDS")
+          python pipeline/run.py "${args[@]}"
+
+      - name: Save lecture cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: work
+          key: work-${{ github.run_id }}
+
+      - name: Render with Remotion
+        if: inputs.smoke == '' && inputs.flow == ''
+        working-directory: video
+        run: |
+          for p in out/*.json; do
+            [ -e "$p" ] || { echo "Reel yo'q (xavfsizlik filtri bloklagan yoki ma'ruza topilmadi)"; break; }
+            id=$(basename "$p" .json)
+            npx remotion render Reel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
+            npx remotion still Cover "out/${id}_cover.jpg" --props="$p" --gl=swangle --jpeg-quality=92 || echo "cover failed"
+          done
+
+      - name: Previews (contact sheet, cuts, gif, report)
+        if: inputs.smoke == '' && inputs.flow == ''
+        run: |
+          for v in video/out/*.mp4; do python pipeline/preview.py "$v" --out video/out/previews; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reels
+          path: |
+            video/out/*.mp4
+            video/out/*.json
+            video/out/previews/*
+            video/public/clips/**/*.jpg
+          retention-days: 14
+
+      - name: Publish previews to the 'previews' branch (small files, readable via git)
+        run: |
+          set -e
+          dest=$(mktemp -d)
+          run_dir="$dest/run-${{ github.run_number }}"
+          mkdir -p "$run_dir"
+          cp video/out/previews/* "$run_dir/" 2>/dev/null || true
+          cp video/out/*.json "$run_dir/" 2>/dev/null || true
+          cp video/out/*.mp4 "$run_dir/" 2>/dev/null || true
+          cp video/out/*_cover.jpg "$run_dir/" 2>/dev/null || true
+          # no plan.json here: it holds the full picture prompts and this branch is public
+          # a few generated stills, downscaled
+          i=0; for f in $(ls video/public/clips/*/b*.jpg 2>/dev/null | head -8); do
+            ffmpeg -loglevel error -y -i "$f" -vf scale=360:-1 "$run_dir/still_$i.jpg"; i=$((i+1)); done
+          cd "$dest"
+          git init -q -b previews
+          git config user.name "reel-bot"; git config user.email "reel-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin previews && git reset -q --soft origin/previews || true
+          git add -A && git commit -qm "previews run ${{ github.run_number }}" && git push -q origin HEAD:previews
+
+      - name: Send to Telegram (illustrations + video)
+        if: always() && env.HAS_TG == 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+        run: |
+          if [ "${{ inputs.smoke }}" = "telegram" ]; then
+            python pipeline/tg_send.py --text "SIROAT ESHIGI bot ulandi ✅ Har kungi reel shu yerga keladi."
+            git fetch -q --depth 1 origin previews && mkdir -p /tmp/pv && git --work-tree=/tmp/pv checkout -q FETCH_HEAD -- .
+            last=$(ls -d /tmp/pv/run-* | sort -t- -k2 -n | tail -1)
+            python pipeline/tg_send.py --video "$(ls $last/*.mp4 | head -1)"
+            exit 0
+          fi
+          if [ -n "${{ inputs.flow }}" ]; then exit 0; fi
+          python pipeline/tg_send.py video/out
+
+      - name: Queue the next reels' pictures for the Mac (Google Flow)
+        if: success() && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+        run: python pipeline/run.py --prepare 5
+
+      - name: Save lecture cache (with prepared lectures)
+        if: success() && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''
+        uses: actions/cache/save@v4
+        with:
+          path: work
+          key: work-${{ github.run_id }}-prepared
+
+      - name: Tell Telegram the reel failed
+        if: failure() && env.HAS_TG == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+        run: |
+          python pipeline/tg_send.py --text "SIROAT ESHIGI: bugungi reel chiqmadi (rasmlar yetarli emas yoki xato). Keyingi rejali vaqtda qayta uriniladi. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Lecture stock check (warn when it runs low)
+        if: always() && inputs.smoke == '' && inputs.flow == ''
+        id: stock
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+        run: |
+          n=$(python pipeline/stock.py count | tail -1 | grep -o '[0-9]*')
+          low=$(python -c "import json;print(json.load(open('pipeline/config.json'))['stock_warn_below'])")
+          echo "Zaxirada $n ta ma'ruza qoldi"
+          if [ "$n" -lt "$low" ]; then
+            msg="SIROAT ESHIGI: zaxirada $n ta ma'ruza qoldi. YT_COOKIES ni yangilab, 'Lecture stock' workflow'ini ishga tushiring."
+            echo "::warning::$msg"
+            python pipeline/tg_send.py --text "$msg" || true
+          fi
+
+      - name: Remember processed lecture
+        # always: lectures blocked by the safety filter must be remembered even when no reel came out
+        # (only when the vault was opened: never lock a half-empty state over the real one)
+        if: always() && inputs.smoke == '' && steps.vault.outcome == 'success'
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: |
+          git config user.name "reel-bot"
+          git config user.email "reel-bot@users.noreply.github.com"
+          if [ "${{ job.status }}" = "success" ] && [ -z "${{ inputs.test_seconds }}" ] && [ -z "${{ inputs.flow }}" ]; then date -u +%F > state/last_reel_date; fi
+          bash scripts/vault.sh lock
+          bash scripts/vault.sh check
+          git add vault.enc
+          git commit -m "processed lecture (vault)" || true
+          # vault.enc is binary (no merge): on a race, take origin/main, lock our state on top, retry; fail loudly
+          ok=; for i in 1 2 3; do
+            git push -q origin HEAD:main && { ok=1; break; }
+            git fetch -q origin main && git reset -q --hard origin/main  # plaintext vault files are ignored: they stay
+            bash scripts/vault.sh lock || { echo "::error::vault changed upstream, state not merged"; exit 1; }
+            git add vault.enc && { git commit -qm "processed lecture (vault)" || true; }
+            sleep 5
+          done
+          [ -n "$ok" ] || { echo "::error::state (vault.enc) push failed"; exit 1; }

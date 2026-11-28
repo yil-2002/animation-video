@@ -1,0 +1,20 @@
+work/
+node_modules/
+video/out/
+video/public/clips/
+.env
+public/test/
+__pycache__/
+video/public/test/
+
+# vault: private materials, kept in git only inside vault.enc (scripts/vault.sh; keep in sync with its PATHS)
+/pipeline/style.md
+/pipeline/rules.md
+/pipeline/config.json
+/pipeline/sources_policy.json
+/state/
+/video/public/brand/
+/video/public/music/
+.env
+.env.*
+!.env.example

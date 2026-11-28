@@ -1,0 +1,103 @@
+name: Lecture stock
+
+# Cookie yangilangan kuni bir marta ishga tushiring: ~30 ta ma'ruza audiosini oldindan yuklab,
+# keshda saqlaydi. Kundalik reel'lar shundan keyin YouTube'ga murojaat qilmaydi.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Nechta ma'ruza saqlansin (standart 30)"
+        required: false
+  schedule:
+    - cron: "41 1 * * 0" # har yakshanba: cookie hali tirik bo'lsa, zaxirani to'ldiradi
+
+# Security (public repo): schedule / workflow_dispatch only; never pull_request(_target). See reel.yml.
+permissions:
+  contents: write
+
+concurrency: reel
+
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Unlock vault
+        id: vault
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: bash scripts/vault.sh unlock && cp pipeline/config.json "$RUNNER_TEMP/config.orig.json"
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -r pipeline/requirements.txt
+
+      - name: Restore lecture cache
+        uses: actions/cache/restore@v4
+        with:
+          path: work
+          key: work-${{ github.run_id }}
+          restore-keys: work-
+
+      - name: YouTube cookies
+        env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
+        run: |
+          printf '%s' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.raw"
+          python pipeline/cookies.py "$RUNNER_TEMP/cookies.raw" "$RUNNER_TEMP/cookies.txt"
+          rm "$RUNNER_TEMP/cookies.raw"
+
+      - name: Fill the stock
+        id: fill
+        env:
+          YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
+          TARGET: ${{ inputs.target }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+        run: |
+          if [ -n "$TARGET" ]; then python - <<PY
+          import json; p='pipeline/config.json'; c=json.load(open(p)); c['stock_target']=int("$TARGET"); json.dump(c, open(p,'w'), indent=2)
+          PY
+          fi
+          python pipeline/stock.py fill
+          rm -f "$RUNNER_TEMP/cookies.txt"
+
+      - name: Remember lectures blocked by the source filter
+        if: always() && steps.vault.outcome == 'success'
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: |
+          git config user.name "reel-bot"; git config user.email "reel-bot@users.noreply.github.com"
+          cp "$RUNNER_TEMP/config.orig.json" pipeline/config.json  # the stock target change is for this run only
+          bash scripts/vault.sh lock
+          bash scripts/vault.sh check
+          git add vault.enc
+          git diff --cached --quiet && exit 0
+          git commit -qm "source filter: blocked lectures (vault)"
+          # vault.enc is binary (no merge): on a race, take origin/main, lock our state on top, retry; fail loudly
+          ok=; for i in 1 2 3; do
+            git push -q origin HEAD:main && { ok=1; break; }
+            git fetch -q origin main && git reset -q --hard origin/main  # plaintext vault files are ignored: they stay
+            bash scripts/vault.sh lock || { echo "::error::vault changed upstream, state not merged"; exit 1; }
+            git add vault.enc && { git commit -qm "source filter: blocked lectures (vault)" || true; }
+            sleep 5
+          done
+          [ -n "$ok" ] || { echo "::error::state (vault.enc) push failed"; exit 1; }
+
+      - name: Save lecture cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: work
+          key: work-${{ github.run_id }}
+
+      - name: Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+          N: ${{ steps.fill.outputs.count }}
+        run: |
+          python pipeline/tg_send.py --text "SIROAT ESHIGI: zaxirada ${N:-?} ta ma'ruza bor."

@@ -1,0 +1,54 @@
+name: Flow pictures to Telegram
+
+# Mac'da Flow chizgan bitta navbat ishini (masalan brand-avatar_1) kutadi, kvadrat qilib botga yuboradi
+# va uni navbatdan oladi (asl rasmlar branch tarixida qoladi).
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: "flow-jobs dagi ish nomi, masalan brand-avatar_1"
+        required: true
+      square:
+        description: "1 = markazdan kvadrat (avatar uchun)"
+        required: false
+        default: "1"
+
+permissions:
+  contents: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the Mac and send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+          ID: ${{ inputs.id }}
+        run: |
+          git fetch -q origin flow-jobs && git worktree add -q /tmp/fj FETCH_HEAD
+          cd /tmp/fj
+          for i in $(seq 1 100); do
+            git fetch -q origin flow-jobs && git checkout -q FETCH_HEAD
+            [ -f "results/$ID/done.json" ] && break
+            # the Mac clears its order when a run ends; re-order while this job still waits (no rewrite of a live GO)
+            if [ ! -f mac/GO.json ] && [ -f "jobs/$ID.json" ]; then
+              git checkout -q -B flow-jobs FETCH_HEAD && mkdir -p mac && echo "{\"ts\": $(date +%s), \"reels\": 1}" > mac/GO.json && \
+                git add mac/GO.json && git -c user.name=reel-bot -c user.email=reel-bot@users.noreply.github.com commit -qm "GO: $ID" && git push -q origin flow-jobs || true
+            fi
+            sleep 60
+          done
+          [ -f "results/$ID/done.json" ] || { echo "::error::Mac hali chizmadi"; exit 1; }
+          sudo apt-get -qq install -y ffmpeg >/dev/null
+          mkdir -p /tmp/out
+          for f in results/$ID/b*.jpg; do
+            if [ "${{ inputs.square }}" = "1" ]; then
+              ffmpeg -loglevel error -y -i "$f" -vf "crop=min(iw\,ih):min(iw\,ih):(iw-min(iw\,ih))/2:(ih-min(iw\,ih))/2,scale=1080:1080:flags=lanczos" -q:v 2 "/tmp/out/$(basename $f)"
+            else cp "$f" /tmp/out/; fi
+          done
+          cd "$GITHUB_WORKSPACE"
+          python pipeline/tg_send.py --album /tmp/out "SIROAT ESHIGI – $ID ($(ls /tmp/out | wc -l) ta variant). Yoqqanining raqamini yozing."
+          cd /tmp/fj && git checkout -q -B flow-jobs FETCH_HEAD && git rm -q "jobs/$ID.json" && \
+            git -c user.name=reel-bot -c user.email=reel-bot@users.noreply.github.com commit -qm "sent $ID to Telegram" && git push -q origin flow-jobs || true

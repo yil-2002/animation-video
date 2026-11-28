@@ -1,0 +1,1760 @@
+"""Autopilot: YouTube lecture -> 1-2 min clip -> illustrated beats -> Remotion props.
+
+Style target (from the reference reels): every 2-4 s phrase gets its own hand-drawn
+watercolour illustration that literally shows what is being said, with a slow camera move,
+floating dust/leaves, and a word-by-word caption on a cream glow.
+
+Stages (each caches to work/<video_id>/ so a failed run resumes):
+  1. pick        newest lecture not in state/processed.json
+  2. fetch       audio only (yt-dlp)
+  3. transcribe  word timestamps (Groq Whisper API or local faster-whisper)
+  4. beats       words -> 2-4 s phrases
+  5. plan        Claude: choose clips, write one illustration prompt per beat
+  6. generate    fal.ai: image per beat (+ optional image-to-video for some beats)
+  7. props       cut audio, write video/out/<clip>.json for `remotion render`
+
+python pipeline/run.py [--url <youtube url>] [--plan-only]
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = json.loads((ROOT / "pipeline" / "config.json").read_text())
+STYLE = (ROOT / "pipeline" / "style.md").read_text()
+RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
+STATE = ROOT / "state" / "processed.json"
+WORK = ROOT / "work"
+PUBLIC = ROOT / "video" / "public"
+OUT = ROOT / "video" / "out"
+# One key per Google account, comma separated; the next one is used when a key runs out of quota.
+_KEYS = [k.strip() for k in (os.environ.get("GEMINI_API_KEYS") or os.environ.get("GEMINI_API_KEY") or "").split(",")
+         if k.strip()]
+
+
+def sh(*args: str) -> str:
+    print("$", " ".join(args)[:200], flush=True)
+    r = subprocess.run(args, capture_output=True, text=True)
+    if r.returncode:
+        print(r.stderr[-3000:], file=sys.stderr, flush=True)
+        if "confirm you" in r.stderr and "bot" in r.stderr:
+            print("::error::YouTube cookie eskirgan yoki yo'q. Yangi cookies.txt ni YT_COOKIES secret'iga qo'ying.",
+                  flush=True)
+        raise subprocess.CalledProcessError(r.returncode, args[0])
+    return r.stdout
+
+
+def ytdlp() -> list[str]:
+    base = ["yt-dlp", "--no-warnings"]
+    c = os.environ.get("YT_COOKIES_FILE")
+    return base + (["--cookies", c] if c and Path(c).exists() and Path(c).stat().st_size else [])
+
+
+# ------------------------------------------------------------------ 1-2
+def source_meta(vid: str, listed: bool = False) -> dict:
+    """Channel/title of a lecture before downloading it: cached meta.json (written by stock.py), else yt-dlp
+    metadata. If YouTube refuses: a lecture taken from our own source channel listing (stock / Flow queue,
+    listed=True) keeps that channel; anything else (--url, cached test lecture) is "unknown" -> fail closed."""
+    import policy
+
+    try:
+        return policy.youtube_meta(vid, ytdlp(), WORK / vid / "meta.json")
+    except Exception as e:  # noqa: BLE001
+        print("metadata unavailable:", str(e)[:160], flush=True)
+        handle = re.search(r"/(@[\w.-]+)", CFG["source_url"])
+        if listed and handle:
+            return {"id": vid, "uploader_id": handle.group(1), "_fallback": True}
+        return {"id": vid, "unknown": True}
+
+
+def pick_video(skip: set[str] = frozenset()) -> dict:
+    import policy
+
+    done = (set(json.loads(STATE.read_text())) if STATE.exists() else set()) | set(skip)
+    stock = WORK / "stock.json"
+    try:
+        import flow_queue
+
+        for vid in flow_queue.ready_lectures():
+            if vid not in done and not policy.is_blocked(vid) and (WORK / vid / "audio.mp3").exists():
+                print("Mac/Flow rasmlari tayyor:", vid, flush=True)
+                return {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}"}
+    except Exception as e:  # noqa: BLE001 – the queue is optional
+        print("flow queue unavailable:", e, flush=True)
+    for vid in (json.loads(stock.read_text()) if stock.exists() else []):
+        if vid not in done and not policy.is_blocked(vid) and (WORK / vid / "audio.mp3").exists():
+            print("zaxiradan:", vid, flush=True)  # no YouTube call needed
+            return {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}"}
+    raw = json.loads(sh(*ytdlp(), "--flat-playlist", "-J", "--playlist-end", str(CFG["lookback_videos"]),
+                        CFG["source_url"]))
+    for e in raw.get("entries", []):
+        if e["id"] not in done and not policy.is_blocked(e["id"]) and (e.get("duration") or 9999) > 5 * 60:
+            meta = policy.listing_meta(raw, e)
+            if (why := policy.check_source(meta)):  # stopped before yt-dlp downloads anything
+                policy.block(e["id"], why, meta)
+                continue
+            return {"id": e["id"], "url": f"https://www.youtube.com/watch?v={e['id']}"}
+    sys.exit("Yangi ma'ruza topilmadi.")
+
+
+def fetch_audio(v: dict, d: Path) -> Path:
+    out = d / "audio.mp3"
+    if not out.exists():
+        sh(*ytdlp(), "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "5",
+           "-o", str(d / "audio.%(ext)s"), v["url"])
+    return out
+
+
+# ------------------------------------------------------------------ 3
+def transcribe(audio: Path, d: Path) -> list[dict]:
+    out = d / "words.json"
+    if out.exists():
+        return json.loads(out.read_text())
+    words = transcribe_groq(audio, d) if CFG["transcriber"] == "groq" else transcribe_local(audio)
+    out.write_text(json.dumps(words, ensure_ascii=False))
+    return words
+
+
+def transcribe_groq(audio: Path, d: Path) -> list[dict]:
+    from groq import Groq
+
+    client, chunk_s, words = Groq(), 600, []
+    total = float(sh("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(audio)))
+    for i, start in enumerate(range(0, int(total) + 1, chunk_s)):
+        part = d / f"chunk{i}.mp3"
+        sh("ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(chunk_s), "-i", str(audio),
+           "-ac", "1", "-ar", "16000", "-b:a", "48k", str(part))
+        r = client.audio.transcriptions.create(
+            file=(part.name, part.read_bytes()), model=CFG["groq_model"], language=CFG["language"],
+            response_format="verbose_json", timestamp_granularities=["word"])
+        for w in getattr(r, "words", None) or []:
+            w = w if isinstance(w, dict) else w.__dict__
+            words.append({"text": w["word"].strip(), "start": w["start"] + start, "end": w["end"] + start})
+    return words
+
+
+def transcribe_local(audio: Path) -> list[dict]:
+    from faster_whisper import WhisperModel
+
+    m = WhisperModel(CFG["local_whisper_model"], device="cpu", compute_type="int8")
+    segs, _ = m.transcribe(str(audio), language=CFG["language"], word_timestamps=True, vad_filter=True)
+    return [{"text": w.word.strip(), "start": w.start, "end": w.end} for s in segs for w in s.words]
+
+
+FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so'zma-so'z raqamlangan.
+1) Har bir so'zni to'g'ri o'zbek lotin imlosida yoz: oʻ, gʻ (ʻ belgisi), tutuq belgisi ʼ (ma'ruza -> maʼruza),
+   kirill/rus harflarini lotinga o'gir, Whisper adashgan so'zlarni kontekstdan tikla.
+   Diniy atamalar: Alloh, Qurʼon, Rasululloh, Paygʻambar, namoz, roʻza, zakot, hadis, sunnat, iymon, jannat,
+   doʻzax, savob, gunoh, duo, zikr, tavba, sabr, shukr, taqvo, ixlos, Ramazon, haj, masjid, oyat, sura, ummat.
+2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: so'zlarni birlashtirma, bo'lma, tashlab ketma.
+   Tinish belgilarini so'zga yopishtirib qoldir.
+3) "keys": ma'no jihatdan eng muhim so'zlarning raqamlari (har 5–8 so'zga ko'pi bilan 1 ta; olmosh, bog'lovchi emas).
+Faqat JSON: {{"words": ["..."], "keys": [3, 17]}}
+
+{tokens}"""
+
+
+def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
+    """Gemini spelling pass over the clip's words, one corrected token per Whisper token – the timestamps
+    stay exactly where Whisper put them. Returns (texts, key indices) or None (then the planner's fix is used)."""
+    if cache.exists():  # valid only for the same clip span (a new plan can move the clip)
+        c = json.loads(cache.read_text())
+        if len(c["words"]) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None):
+            return c["words"], set(c["keys"])
+    if not ws:
+        return None
+    try:
+        r = _loads_lenient(_ask_planner(FIX_PROMPT.format(
+            n=len(ws), tokens="\n".join(f"{k}: {w['text']}" for k, w in enumerate(ws)))))
+        fixed = [str(t).strip() for t in r.get("words", [])]
+        if len(fixed) != len(ws) or not all(fixed):
+            print(f"spelling: {len(fixed)}/{len(ws)} tokens back – ignored", flush=True)
+            return None
+        keys = {int(k) for k in r.get("keys", []) if 0 <= int(k) < len(ws)}
+    except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
+        print("spelling pass failed:", str(e)[:160], flush=True)
+        return None
+    changed = sum(a != w["text"] for a, w in zip(fixed, ws))
+    print(f"spelling: {changed}/{len(ws)} words corrected, {len(keys)} keywords", flush=True)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"words": fixed, "keys": sorted(keys), "first": ws[0]["start"]}, ensure_ascii=False))
+    return fixed, keys
+
+
+# ------------------------------------------------------------------ 4
+def make_beats(words: list[dict]) -> list[dict]:
+    """Phrases of ~2-4 s / max 6 words (caption fits 2 lines): cut on punctuation, pauses or length."""
+    beats, cur = [], []
+    for i, w in enumerate(words):
+        cur.append(w)
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        span = w["end"] - cur[0]["start"]
+        pause = (nxt["start"] - w["end"]) if nxt else 9
+        punct = re.search(r"[.!?…,;:]$", w["text"])
+        if (span >= 1.8 and (punct or pause > 0.45)) or span >= 4.0 or len(cur) >= 6 or pause > 1.2 or nxt is None:
+            beats.append({"i": len(beats), "start": round(cur[0]["start"], 2), "end": round(cur[-1]["end"], 2),
+                          "w0": i - len(cur) + 1, "w1": i, "text": " ".join(x["text"] for x in cur)})
+            cur = []
+    return beats
+
+
+# ------------------------------------------------------------------ 5
+PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun rejissyorsan. Uslub: har 2-4 soniyalik ibora uchun
+ALOHIDA qo'lda chizilgan illyustratsiya; rasm aytilayotgan gapni TO'G'RIDAN-TO'G'RI yoki aniq metafora bilan
+ko'rsatadi (masalan "xulq" -> yer ostidagi daraxt ildizlari; "o'n milliard" -> pul pachkalaridan zinapoya;
+"jihoz funksiyalari" -> tishli g'ildiraklar yaqindan). Kadr turlarini almashtirib tur: umumiy plan, o'rta plan,
+yaqin detal, tepadan ko'rinish. Sahnalarning kamida 60% ida odam yoki hayotiy vaziyat bo'lsin (orqadan/uzoqdan);
+yolg'iz buyum (kalit, tanga, chizma) faqat qisqa yaqin-detal kadri sifatida, ketma-ket ikki marta emas.
+RASM = GAPNING O'ZI: har kadr iboradagi ANIQ harakat yoki oqibatni ko'rsatsin, umumiy "yigit ko'chada turibdi"
+emas. "zulm qilmasa" -> sotuvchi tarozida kam tortmoqda; "yolg'on gapirsa" -> telefonda gapirib, orqasida
+boshqa narsa qilayotgan odam; "va'da berib bajarmasa" -> soatga qarab kutib qolgan odam. Har kadrda ikki
+tomon/ziddiyat yoki his-tuyg'u (kutish, ranjish, xijolat, quvonch) gavda tili bilan ko'rinsin.
+OCHUVCHI KADR ("hook_frame": true): BIRINCHI ibora rasmi lentada barmoqni to'xtatadigan kadr – u muqova ham
+bo'ladi. Bitta katta obyekt yoki yaqin plan, kuchli yorug'lik-soya. Eng yaxshi shakl – BO'LINGAN kompozitsiya:
+chap yarmi qorong'i, yomg'irli, sovuq ko'k-kulrang; o'ng yarmi iliq oltin nurda – "yomon -> yaxshi"ni bir qarashda
+ko'rsatadi (masalan: yomg'irli qorong'i ko'cha oltin nur tushgan eshikka olib boradi; qurigan shox va undan chiqqan
+yashil nihol nurda). Metafora shu iboraning gapiga mos bo'lsin. Odam bo'lsa – faqat orqadan, yuz ko'rinmaydi.
+"prompt"ga kompozitsiya va yorug'likni yoz ("split composition: left half dark rainy ..., right half warm golden
+light ..."). Parchada hook_frame ko'pi bilan 2 ta: birinchi ibora + ixtiyoriy kulminatsiya; qolganlari false.
+"O'ZIM" SAHNALARI (qolgan ~70% kadr): tomoshabin o'zini ko'radigan BUGUNGI hayot – telefon ekraniga qarab o'tirgan
+odam, choyxona, ofis stoli, avtobus, mahalla ko'chasi, kvartira oshxonasi, kechki shahar. Yuzsiz qahramon (cast)
+orqadan yoki yelka ustidan. Har beat'ga "shot" yoz:
+   over_shoulder – yelka ortidan, qahramon nima qarayotgani ko'rinadi (ekran, deraza, ko'cha);
+   hands_phone   – yelka ustidan pastga: ikki qo'lda telefon, o'rta masofa (makro emas), ekran yorug', yozuvsiz;
+   wide_small    – keng joy, qahramon kichik figura (shahar, yo'l, bekat, tom);
+   top_down      – tepadan pastga (stol, piyola, hovli, chorraha);
+   symbol        – ramziy buyum/metafora (kalit, nihol, yopiq kitob, eshik, chiroq) – faqat urg'u uchun.
+Qoidalar: bir xil "shot" ketma-ket 2 tadan ko'p emas; symbol ketma-ket ikki marta emas va parchada kam; "orqadan
+turgan yolg'iz odam" kadri parchada 3 tadan oshmasin – qolganlari harakat, vaziyat, ikki kishi, joy.
+
+Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
+
+1) {n} ta mustaqil parcha tanla ({min_s}-{max_s} s). BIRINCHI IBORA – HOOK: savol, kutilmagan da'vo,
+   ogohlantirish, "siz"ga murojaat yoki aniq hayotiy holat bilan boshlanadigan gap. Oldingi gapning davomi
+   ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
+   tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
+2) Parcha ichidagi HAR bir ibora uchun:
+   - "prompt": INGLIZ tilida rasm tavsifi (sahna, kim nima qilyapti, kadr turi, joy, yorug'lik). Uslubni yozma –
+     u avtomatik qo'shiladi. Matn/harf/yozuv so'rama.
+   - "cast": shu rasmda qatnashadigan doimiy qahramon kalitlari (quyidagi cast ro'yxatidan), bo'lmasa [].
+   - "shot": over_shoulder|hands_phone|wide_small|top_down|symbol (yuqoridagi qoidalar bilan).
+   - "hook_frame": birinchi ibora uchun true (+ ixtiyoriy bitta kulminatsiya), qolganlari false.
+   - "motion": zoomIn|zoomOut|panUp ; "particles": dust|leaves|none. (Yon tomonga surilish – panLeft/panRight – ISHLATILMAYDI.)
+     Ketma-ket sahnalarda motion takrorlanmasin (zoomIn va zoomOut almashib tursin), yangi fikr zoomIn bilan boshlansin.
+   - "animate": har doim false (kod o'zi hook va yakuniy sahnalarni jonlantiradi). Lekin birinchi 2 va oxirgi 2
+     beat uchun "motion_prompt" yoz: inglizcha 1 jumla, faqat sekin tabiiy harakat (mato, nur, barg, suv, bug'),
+     kamera qimirlamaydi, yangi narsa paydo bo'lmaydi. Boshqa beatlar uchun "".
+   - "highlight": ibora ichidagi 0-2 ta asosiy so'z ("fix" dagi to'g'ri imloda).
+   - "leak": true faqat yangi fikr/bo'lim boshlanadigan iboralarda (parchada 2-3 ta), qolganlarida false.
+   - "fix": iborani to'g'ri o'zbek lotin imlosida (oʻ, gʻ) – so'zlar soni o'zgarmasin.
+3) "cast": parcha uchun 1-3 doimiy qahramon: {{"key":"man1","look":"ingliz tilida tashqi ko'rinish: yosh, BUGUNGI kiyim, rang"}}
+   (masalan "young man in his 20s, dark short hair, grey hoodie and jeans, white sneakers").
+
+ZAMON VA JOY (bashar.uz kabi): hamma sahna BUGUNGI O'zbekistonda, 2020-yillarda. Toshkent va viloyat shaharlari:
+ko'p qavatli uylar, zamonaviy mahalla hovlisi, ofis, kafe, do'kon, bozor, metro, avtobus bekati, mashina, yo'l,
+universitet, kvartira oshxonasi, telefon va noutbuk. Kiyim: hozirgi oddiy kiyim (ko'ylak, kurtka, shim, jinsi,
+kostyum; erkakda ba'zan do'ppi; ayollar zamonaviy hijobda). Ma'ruzachi misol keltirsa (usta, tadbirkor, talaba,
+ota-ona, haydovchi, sotuvchi) – uni bugungi hayotda ko'rsat. Tarixiy kiyim, karvon, qadimiy shahar, qilich, chopon
+kiygan qadimgi odamlar YO'Q. Faqat ma'ruzachi aniq tarixiy voqea yoki o'tgan zamon haqida gapirsa, o'sha iboraga
+tarixiy kadr ber; metaforalar (ildiz, zinapoya, daraxt) zamonsiz bo'lishi mumkin.
+
+QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi – ular haqida gap ketsa
+manzara, masjid, yopiq kitob, yo'l, osmon kabi ramziy kadr ber.
+YUZ KO'RINMASIN: odamni faqat orqadan, uzoqdan kichik figura, siluet yoki faqat qo'llar/yelka kadrda
+qilib tasvirla ("seen from behind", "close-up of hands", "small distant figure"). Yuzga yaqin plan berma.
+Yon tomondan (profil) va yarim-orqadan (3/4) ko'rinish ham TAQIQ – faqat sof orqadan, bosh sahna ichiga qaragan.
+"cast.look"da yuz belgilari (soqol, ko'z, burun, yuz ifodasi) YOZILMASIN – faqat soch, bosh kiyim, kiyim, gavda.
+YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati so'rama – kitob bo'lsa faqat yopiq.
+ANATOMIYA (rasm modeli zaif): qo'l va barmoqlarni makro yaqin planda KO'RSATMA (kaft yaqindan – yo'q); qo'l faqat
+hands_phone kadrida, yelka ustidan o'rta masofada, telefonni ikki qo'lda oddiy ushlagan holda. Odamni o'rta yoki
+umumiy planda, oddiy pozada (turibdi, yuribdi, o'tiribdi) ber. Bir kadrda ko'pi bilan 2 odam. Har "prompt"ni aniq yoz: kim, qayerda, qanday poza, kamera qayerdan, nima kadrda – 1-2 jumla.
+Mavhum so'zlar ("gratitude", "blessing", "soul") yozma – faqat ko'rinadigan narsalarni tasvirla.
+Ayollar hijobda. Alkogol, musiqa asboblari, nomahram yaqinlik tasvirlanmaydi.
+
+Faqat JSON qaytar:
+{{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"Instagram izohi + 5 hashtag",
+  "cast":[{{"key":"man1","look":"..."}}],
+  "beats":[{{"i":0,"prompt":"...","cast":["man1"],"shot":"over_shoulder","hook_frame":true,"motion":"zoomIn",
+            "particles":"dust","animate":false,"motion_prompt":"","highlight":["..."],"leak":false,"fix":"..."}}]}}]}}
+
+IBORALAR:
+{transcript}
+"""
+
+
+def _ask_groq_text(prompt: str) -> str:
+    from groq import Groq
+
+    client = Groq()
+    try:
+        ids = [m.id for m in client.models.list().data]
+    except Exception:  # noqa: BLE001
+        ids = []
+    prefs = CFG.get("groq_planner_models", ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b"])
+    model = next((m for m in prefs if m in ids), prefs[0])
+    print("planner: groq", model, flush=True)
+    head, sep, tail = prompt.partition("IBORALAR:\n")
+    budget = CFG.get("groq_prompt_chars", 15000) - len(head)
+    if sep and len(tail) > budget:  # free tier: ~8k tokens per minute – plan from a window of the lecture
+        lines = tail.splitlines()
+        start = max(0, (len(lines) - budget // 60) // 3)
+        cut, used = [], 0
+        for ln in lines[start:]:
+            if used + len(ln) > budget:
+                break
+            cut.append(ln)
+            used += len(ln) + 1
+        prompt = head + sep + "\n".join(cut)
+        print(f"planner: groq sees {len(cut)}/{len(lines)} phrases", flush=True)
+    r = client.chat.completions.create(model=model, response_format={"type": "json_object"},
+                                       messages=[{"role": "user", "content": prompt}], temperature=0.6)
+    return r.choices[0].message.content
+
+
+def _ask_planner(prompt: str) -> str:
+    if CFG["planner"] == "gemini":
+        from google.genai import types
+
+        last = None
+        models = [CFG["gemini_text_model"]] + CFG.get("gemini_planner_fallbacks", [])
+        for model in dict.fromkeys(models):
+            for key in _KEYS:  # quotas are per key and per model; yesterday's busy day must not stop today's reel
+                for wait in (0, 30, 90):  # 503 "model overloaded" is temporary – wait instead of downgrading
+                    time.sleep(wait)
+                    try:
+                        r = _client(key).models.generate_content(
+                            model=model, contents=prompt,
+                            config=types.GenerateContentConfig(response_mime_type="application/json",
+                                                               max_output_tokens=60000))
+                        if not r.text:  # empty answer (cut by token limit / filtered) – try again, not crash
+                            why = getattr((r.candidates or [None])[0], "finish_reason", "?")
+                            raise RuntimeError(f"empty response ({why}) 503")
+                        return r.text
+                    except Exception as e:  # noqa: BLE001
+                        last = e
+                        print(f"planner: {model} failed: {str(e)[:90]}", flush=True)
+                        if "503" not in str(e) and "UNAVAILABLE" not in str(e):
+                            break
+        if os.environ.get("GROQ_API_KEY"):
+            return _ask_groq_text(prompt)
+        raise last
+    import anthropic
+
+    with anthropic.Anthropic().messages.stream(model=CFG["claude_model"], max_tokens=32000,
+                                               messages=[{"role": "user", "content": prompt}]) as st:
+        return st.get_final_message().content[0].text
+
+
+def _loads_lenient(text: str):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
+        a = min(starts)
+        b = max(text.rfind("}"), text.rfind("]"))
+        return json.loads(text[a: b + 1])
+
+
+def _normalise_plan(data, n_beats: int | None = None) -> dict:
+    """Accept the shapes LLMs actually return: {"clips":[...]}, [...], {"clip":{...}}, {"x":[...]}."""
+    if isinstance(data, list):
+        data = {"clips": data}
+    if "clips" not in data:
+        lists = [v for v in data.values() if isinstance(v, list) and v and isinstance(v[0], dict)]
+        if "beats" in data:
+            data = {"clips": [data]}
+        elif lists and "beats" in lists[0][0]:
+            data = {"clips": lists[0]}
+        elif any(isinstance(v, dict) and "beats" in v for v in data.values()):
+            data = {"clips": [v for v in data.values() if isinstance(v, dict) and "beats" in v]}
+    clips = data.get("clips") or []
+    if not clips or not all("beats" in c and "start_i" in c and "end_i" in c for c in clips):
+        raise ValueError(f"unexpected plan shape: keys={list(data)[:6]}")
+    if n_beats is not None:  # drop clips/beats that point outside the transcript
+        good = []
+        for c in clips:
+            c["start_i"], c["end_i"] = int(c["start_i"]), int(c["end_i"])
+            if not (0 <= c["start_i"] <= c["end_i"] < n_beats):
+                print(f"plan: clip {c['start_i']}-{c['end_i']} outside 0-{n_beats - 1}, dropped", flush=True)
+                continue
+            c["beats"] = [b for b in c["beats"] if c["start_i"] <= int(b.get("i", -1)) <= c["end_i"]]
+            if c["beats"]:
+                good.append(c)
+        if not good:
+            raise ValueError("no clip with valid beat indices")
+        data["clips"] = good
+    return data
+
+
+FILL_PROMPT = """Reels rejasida quyidagi iboralar uchun sahna yetishmayapti. Har biri uchun xuddi shu JSON
+shaklida bitta beat yoz (qoidalar o'sha: rasm INGLIZcha, yuz ko'rinmaydi – faqat sof orqadan, yozuv yo'q,
+anatomiya oddiy). Qahramonlar: {cast}. Oldingi va keyingi sahnalar uslubiga mos bo'lsin.
+"shot": over_shoulder|hands_phone|wide_small|top_down|symbol (yuzsiz qahramon bugungi shaharda; symbol kam).
+Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","cast":[],"shot":"over_shoulder","hook_frame":false,"motion":"zoomIn",
+"particles":"dust","animate":false,"motion_prompt":"","highlight":[],"leak":false,"fix":""}}]}}
+
+IBORALAR:
+{lines}
+"""
+
+
+def _fill_missing(data: dict, beats: list[dict]) -> dict:
+    for c in data["clips"]:
+        have = {int(b["i"]) for b in c["beats"]}
+        miss = [i for i in range(c["start_i"], c["end_i"] + 1) if i not in have]
+        for _ in range(2):
+            if not miss:
+                break
+            print(f"plan: filling {len(miss)} missing beats", flush=True)
+            lines = "\n".join(f"[{i}] {beats[i]['text']}" for i in miss)
+            try:
+                got = _loads_lenient(_ask_planner(FILL_PROMPT.format(cast=json.dumps(c.get("cast", []),
+                                                                       ensure_ascii=False), lines=lines)))
+                new = [b for b in (got.get("beats", []) if isinstance(got, dict) else got)
+                       if isinstance(b, dict) and int(b.get("i", -1)) in miss]
+            except Exception as e:  # noqa: BLE001
+                print("plan fill failed:", str(e)[:120], flush=True)
+                new = []
+            c["beats"] = sorted(c["beats"] + new, key=lambda b: int(b["i"]))
+            have = {int(b["i"]) for b in c["beats"]}
+            miss = [i for i in miss if i not in have]
+    return data
+
+
+def _check_plan(data: dict, beats: list[dict]) -> dict:
+    """A weak/overloaded model sometimes returns a 15-second clip or skips most beats – reject that."""
+    for c in data["clips"]:
+        span = beats[c["end_i"]]["end"] - beats[c["start_i"]]["start"]
+        want = c["end_i"] - c["start_i"] + 1
+        if span < 0.75 * CFG["min_clip_s"]:
+            raise ValueError(f"clip too short: {span:.0f}s")
+        if len(c["beats"]) < 0.8 * want:
+            raise ValueError(f"only {len(c['beats'])}/{want} beats planned")
+    return data
+
+
+STYLE_V = 3  # 2026-11-19 v2: present-day Uzbekistan; 2026-11-24 v3: contrasting hook frame + "shot" mix
+# (older cached plans are re-made – unless their pictures are already drawn, see plan())
+
+SHOTS = {"over_shoulder": "os", "hands_phone": "hp", "wide_small": "ws", "top_down": "td", "symbol": "sym"}
+MAX_HOOK_FRAMES = 2  # the opening picture + at most one climax
+
+
+def _shape_plan(data: dict) -> dict:
+    """New plans only: the first beat of every clip is the hook frame, at most one more (the climax);
+    unknown "shot" values are dropped. Shot-rule slips are logged, never a reason to re-plan."""
+    for c in data["clips"]:
+        c["beats"].sort(key=lambda b: int(b["i"]))
+        hooks = 0
+        for k, b in enumerate(c["beats"]):
+            # only a real JSON true counts: models sometimes write the string "false"
+            want = k == 0 or (b.get("hook_frame") is True and hooks < MAX_HOOK_FRAMES)
+            b["hook_frame"] = want
+            hooks += want
+            if b.get("shot") not in SHOTS:
+                b.pop("shot", None)
+        shots = [b.get("shot") for b in c["beats"]]
+        for k in range(2, len(shots)):
+            if shots[k] and shots[k] == shots[k - 1] == shots[k - 2]:
+                print(f"plan: shot '{shots[k]}' three times in a row at beat {c['beats'][k]['i']}", flush=True)
+        for k in range(1, len(shots)):
+            if shots[k] == shots[k - 1] == "symbol":
+                print(f"plan: two symbol shots in a row at beat {c['beats'][k]['i']}", flush=True)
+        print(f"plan: shot mix {shot_mix(c)}", flush=True)
+    return data
+
+
+def shot_mix(clip: dict) -> str:
+    """'os:9,hp:4,ws:3,sym:2' for analytics (beats without a shot are left out)."""
+    n: dict[str, int] = {}
+    for b in clip.get("beats", []):
+        if b.get("shot") in SHOTS:
+            n[SHOTS[b["shot"]]] = n.get(SHOTS[b["shot"]], 0) + 1
+    return ",".join(f"{k}:{v}" for k, v in sorted(n.items(), key=lambda kv: -kv[1]))
+
+
+def hook_beat(clip: dict) -> dict | None:
+    """The opening hook-frame beat of a clip (None for plans made before STYLE_V 3)."""
+    return next((b for b in sorted(clip.get("beats", []), key=lambda b: int(b["i"])) if b.get("hook_frame")), None)
+
+
+PICK_PROMPT = """Sen Instagram Reels muharririsan. Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
+Reels uchun {min_s}-{max_s} soniyalik 5 ta ENG YAXSHI nomzod parchani top (bir-biriga kirmasin). Har biri gap
+boshidan boshlansin, nuqta bilan tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
+Tomoshabin: 18-44 yoshli (asosan 25-34) o'zbek yoshlari – ish, qarz, oila, sinov va charchoq bilan yashayotgan
+shahar odami. Eng yaxshi ishlagan reel: "Sen yomon deb o'ylagan narsang orqasida yaxshilik bor" – tasalli beruvchi,
+"sen"ga to'g'ridan gapiruvchi, hamma o'zini topadigan fikr; odamlar uni og'ir damdagi yaqiniga yuborgan va saqlagan.
+Har birini 1-10 baholа:
+- "hook": birinchi ibora qanchalik darhol ushlaydi (savol, kutilmagan da'vo, "siz"ga murojaat, aniq holat)
+- "clear": oldingi kontekstsiz to'liq tushunarlimi, bitta fikr oxirigacha yetkazilganmi
+- "emotion": his-tuyg'u, hayotiylik, tomoshabin o'zini ko'radimi
+- "send": odam buni qiyin damdagi yaqiniga YUBORARMIDI yoki keyin o'qish uchun SAQLARMIDI? (tasalli, umid, nazarni
+  o'zgartiruvchi bir jumla; "sen/siz"ga murojaat; hamma o'zini topadigan holat). Uchinchi shaxsni (yoshlar, ayollar,
+  boylar) tanqid qiluvchi, nasihat-ayblov ohangidagi parchalarga past ber.
+- "arabic_s": parchada tomoshabin o'qib tushunmaydigan arabcha tilovat/transliteratsiya necha soniya (taxminan)
+Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"hook":0,"clear":0,"emotion":0,"send":0,"arabic_s":0,"why":"..."}}]}}
+
+IBORALAR:
+{transcript}
+"""
+
+
+def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
+    """Score 5 candidate clips of the lecture, return the best one's beat range (cached in pick.json)."""
+    out = d / "pick.json"
+    if not out.exists():
+        transcript = "\n".join(f"[{b['i']}] {b['start']:.1f}-{b['end']:.1f} {b['text']}" for b in beats)
+        try:
+            data = _loads_lenient(_ask_planner(PICK_PROMPT.format(
+                speaker=CFG["speaker"], min_s=CFG["min_clip_s"], max_s=CFG["max_clip_s"], transcript=transcript)))
+            cands = data.get("candidates", data) if isinstance(data, dict) else data
+        except Exception as e:  # noqa: BLE001
+            print("pick: failed, the planner chooses on its own:", str(e)[:120], flush=True)
+            return None
+        good = []
+        for c in cands if isinstance(cands, list) else []:
+            try:
+                a, z = int(c["start_i"]), int(c["end_i"])
+                sc = (1.5 * float(c.get("hook", 0)) + float(c.get("clear", 0)) + float(c.get("emotion", 0))
+                      + 1.5 * float(c.get("send", 0)))
+                sc -= 0.4 * max(0.0, float(c.get("arabic_s", 0)) - 6)  # unreadable recitation = viewers leave
+            except (KeyError, TypeError, ValueError):
+                continue
+            # dense speech kept viewers moving in the best reel (2.3 words/s vs 1.4-1.8 in the older ones)
+            if 0 <= a < z < len(beats):
+                words = sum(len(b["text"].split()) for b in beats[a:z + 1])
+                rate = words / max(1.0, beats[z]["end"] - beats[a]["start"])
+                sc += 2 * min(1.0, max(0.0, (rate - 1.6) / 0.7))
+            if 0 <= a < z < len(beats) and beats[z]["end"] - beats[a]["start"] >= 0.75 * CFG["min_clip_s"]:
+                good.append({**c, "start_i": a, "end_i": z, "score": round(sc, 1)})
+        good.sort(key=lambda c: -c["score"])
+        out.write_text(json.dumps(good, ensure_ascii=False, indent=1))
+        for c in good:
+            print(f"pick: {c['start_i']}-{c['end_i']} score {c['score']} – {str(c.get('why', ''))[:80]}", flush=True)
+    good = json.loads(out.read_text())
+    return (good[0]["start_i"], good[0]["end_i"]) if good else None
+
+
+def plan(beats: list[dict], d: Path) -> dict:
+    out = d / "plan.json"
+    if out.exists() and (old := json.loads(out.read_text())).get("style_v", 1) < STYLE_V:
+        if any((PUBLIC / "clips").glob(f"{d.name}_*/b*.jpg")):
+            old["style_v"] = STYLE_V  # its pictures are already drawn: keep it, never redraw for a style bump
+            out.write_text(json.dumps(old, ensure_ascii=False, indent=1))
+            print("plan: cached plan is older but already drawn – kept", flush=True)
+        else:
+            out.unlink()  # planned in an older style
+            print("plan: cached plan is in the old style – planning again", flush=True)
+    if not out.exists():
+        try:
+            import flow_queue
+
+            if (queued := flow_queue.plan_for(d.name)):
+                queued["style_v"] = STYLE_V  # its pictures are already drawn: use it whatever its style
+                out.write_text(json.dumps(queued, ensure_ascii=False, indent=1))
+                print("plan: taken from the Flow queue (pictures already drawn for it)", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("flow queue unavailable:", e, flush=True)
+    if out.exists():
+        try:
+            return _check_plan(json.loads(out.read_text()), beats)
+        except Exception as e:  # noqa: BLE001 – a bad cached plan is re-made
+            print("cached plan rejected:", e, flush=True)
+    win = pick_window(beats, d)
+    # plan only around the best candidate (a few phrases of slack on both sides for clean sentence edges)
+    shown = beats[max(0, win[0] - 3): win[1] + 4] if win else beats
+    transcript = "\n".join(f"[{b['i']}] {b['start']:.1f}-{b['end']:.1f} {b['text']}" for b in shown)
+    prompt = PLAN_PROMPT.format(speaker=CFG["speaker"], n=CFG["clips_per_lecture"], min_s=CFG["min_clip_s"],
+                                max_s=CFG["max_clip_s"], max_anim=CFG["max_animated_beats"], transcript=transcript)
+    if CFG["planner"] == "gemini" or CFG["image_providers"][0] == "gemini":
+        if not _KEYS:
+            sys.exit("::error::Gemini kaliti yo'q: repo Settings → Secrets → Actions → 'Repository secrets' ga "
+                     "GEMINI_API_KEYS nomi bilan qo'ying (Environment secrets emas).")
+    data = None
+    for attempt in range(3):
+        text = None
+        try:
+            text = _ask_planner(prompt)
+            data = _normalise_plan(_loads_lenient(text), len(beats))
+            if any(c["end_i"] - c["start_i"] + 1 > len(c["beats"]) for c in data["clips"]):
+                data = _fill_missing(data, beats)
+            data = _check_plan(data, beats)
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"plan rejected (attempt {attempt + 1}): {e}; head: {(text or '')[:200]!r}", flush=True)
+            data = None
+    if not data:
+        sys.exit("::error::Reja JSON'ini o'qib bo'lmadi")
+    data = _shape_plan(data)
+    data["style_v"] = STYLE_V
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    return data
+
+
+# ------------------------------------------------------------------ 6
+def download(url: str, dest: Path) -> None:
+    with urllib.request.urlopen(url, timeout=120) as r:
+        dest.write_bytes(r.read())
+
+
+def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
+    """Tries the providers in CFG["image_providers"] in order. Saves to dest.
+    Returns a hosted URL when the provider gives one (needed for fal image-to-video)."""
+    last = None
+    for prov in [p for p in CFG["image_providers"] if p != "kaggle"]:
+        try:
+            if prov == "cloudflare":
+                cloudflare_image(prompt, dest)
+                return None
+            if prov == "gemini":
+                gemini_image(prompt, dest, ref)
+                return None
+            if prov == "fal":
+                return fal_image(prompt, dest)
+        except Exception as e:  # noqa: BLE001 – fall through to the next provider
+            last = e
+            print(f"{prov} failed: {str(e)[:200]}", flush=True)
+    raise RuntimeError(f"all image providers failed: {last}")
+
+
+QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
+             '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false}. The second image is the bottom edge of the same picture, enlarged. face = ANY part of a human face is '
+             "visible: eyes, eyebrows, nose, mouth, cheek, jaw or beard line – side profiles and 3/4 rear views where "
+             "the cheek or nose shows DO count. Only a pure back view (back of the head, hair, ears) or a figure "
+             "smaller than 1/10 of the picture height is allowed. Be strict: if unsure, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems. "
+             "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
+             "(check the enlarged bottom edge carefully). "
+             "anatomy = any person has wrong proportions: oversized or tiny hands/arms, extra or missing fingers "
+             "or limbs, twisted or merged body parts, head too big or too small for the body.")
+
+
+def crop_signature(path: Path) -> None:
+    tmp = path.with_suffix(".crop.jpg")
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vf",
+       "crop=iw*0.84:ih*0.84:iw*0.08:0,scale=1080:1920:flags=lanczos", "-q:v", "3", str(tmp))
+    tmp.replace(path)
+
+
+_GROQ_VISION: list[str] = []
+
+
+def groq_vision_model() -> str:
+    """Pick a vision model that Groq actually serves today (their line-up changes)."""
+    if not _GROQ_VISION:
+        from groq import Groq
+
+        want = CFG.get("groq_vision_model", "")
+        try:
+            ids = [m.id for m in Groq().models.list().data]
+        except Exception:  # noqa: BLE001
+            ids = []
+        hints = ("vision", "scout", "maverick", "-vl", "vl-", "llava", "pixtral", "gemma-3")
+        pick = want if want in ids else next((i for i in ids if any(h in i.lower() for h in hints)), want)
+        print("qa: groq vision model ->", pick, flush=True)
+        _GROQ_VISION.append(pick)
+    return _GROQ_VISION[0]
+
+
+def qa_groq(path: Path, strip: Path) -> dict | None:
+    if not os.environ.get("GROQ_API_KEY"):
+        return None
+    import base64
+
+    from groq import Groq
+
+    def url(p: Path) -> str:
+        return "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
+    try:
+        r = Groq().chat.completions.create(
+            model=groq_vision_model(),
+            response_format={"type": "json_object"},
+            messages=[{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": url(path)}},
+                {"type": "image_url", "image_url": {"url": url(strip)}},
+                {"type": "text", "text": QA_PROMPT}]}])
+        return _loads_lenient(r.choices[0].message.content)
+    except Exception as e:  # noqa: BLE001
+        print("groq qa failed:", str(e)[:120], flush=True)
+        return None
+
+
+def qa_image(path: Path) -> list[str]:
+    """Free Gemini Flash vision check. Returns the problems found ([] = ok, also when the check itself fails)."""
+    if not CFG.get("qa_images") or not _KEYS:
+        return []
+    from google.genai import types
+
+    try:
+        strip = path.with_suffix(".strip.jpg")
+        sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vf", "crop=iw:ih*0.16:0:ih*0.84,scale=1600:-2",
+           str(strip))
+        v = None
+        models = [m for m in [CFG.get("gemini_qa_model")] + CFG.get("gemini_qa_fallbacks", []) + [CFG["gemini_text_model"]] if m]
+        for model in dict.fromkeys(models):  # lite models have a much larger free daily quota
+            for key in _KEYS:  # every free key has its own daily quota
+                try:
+                    r = _client(key).models.generate_content(
+                        model=model,
+                        contents=[types.Part.from_bytes(data=path.read_bytes(), mime_type="image/jpeg"),
+                                  types.Part.from_bytes(data=strip.read_bytes(), mime_type="image/jpeg"), QA_PROMPT],
+                        config=types.GenerateContentConfig(response_mime_type="application/json"))
+                    v = _loads_lenient(r.text)
+                    break
+                except Exception as e:  # noqa: BLE001
+                    last = e
+            if v is not None:
+                break
+        if v is None:
+            v = qa_groq(path, strip)  # free Groq vision as the second opinion
+        if v is None:
+            raise last
+        strip.unlink(missing_ok=True)
+        v = _loads_lenient(r.text)
+        if v.get("signature") and not v.get("text"):
+            crop_signature(path)  # cheap fix: zoom in from the top, the edge with the scribble falls outside
+            print(f"qa: {path.name} signature cropped away", flush=True)
+        return [k for k in ("face", "text", "anatomy") if v.get(k)]
+    except Exception as e:  # noqa: BLE001 – QA must never block the video
+        print("qa skipped:", str(e)[:120], flush=True)
+        return []
+
+
+def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
+    """Generate, QA, regenerate (max CFG['qa_retries'] times) when a face or text shows up."""
+    extra = ""
+    url = None
+    for attempt in range(CFG.get("qa_retries", 2) + 1):
+        url = gen_image(prompt + extra, dest, ref)
+        problems = qa_image(dest)
+        if not problems:
+            return url
+        print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
+        extra = (" IMPORTANT: absolutely no visible faces, show people only from behind." if "face" in problems else "")
+        extra += (" IMPORTANT: absolutely no letters, symbols or writing anywhere." if "text" in problems else "")
+        extra += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
+                  "hands not in focus, correct proportions." if "anatomy" in problems else "")
+    return url
+
+
+def cloudflare_image(prompt: str, dest: Path) -> None:
+    """Cloudflare Workers AI FLUX.1 [schnell] – free daily allowance (10k neurons ≈ 100 images at 8 steps).
+    The model only returns square images, so the prompt asks for a centred subject and we crop to 9:16."""
+    import base64
+    import time
+
+    acc = (os.environ.get("CF_ACCOUNT_ID") or "").strip()
+    tok = (os.environ.get("CF_API_TOKEN") or "").strip()
+    if not acc or not tok:
+        raise RuntimeError("CF_ACCOUNT_ID / CF_API_TOKEN not set")
+    if not re.fullmatch(r"[0-9a-f]{32}", acc):
+        m = re.search(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])", acc)
+        if m:  # e.g. a dashboard URL or "Account ID: ..." was pasted
+            acc = m.group(0).lower()
+        else:
+            kinds = {"hex": sum(c in "0123456789abcdef" for c in acc), "UPPER": sum(c.isupper() for c in acc),
+                     "other_letters": sum(c.isalpha() and c.lower() not in "abcdef" for c in acc),
+                     "symbols": "".join(sorted({c for c in acc if not c.isalnum()}))}
+            raise RuntimeError(f"CF_ACCOUNT_ID formati noto'g'ri: {len(acc)} belgi, tarkibi {kinds} "
+                               "(32 ta 0-9a-f bo'lishi kerak)")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{CFG['cloudflare_model']}"
+    body = {"prompt": (prompt + " Main subject centred in a tall vertical composition.")[:2048],
+            "steps": CFG["cloudflare_steps"]}
+    for attempt in range(4):
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:300]
+            if e.code == 429 and attempt < 3:
+                time.sleep(15 * (attempt + 1))
+                continue
+            if "NSFW" in msg and attempt < 3:
+                # false positive on an innocent prompt: fall back to a calm, generic scene in the same style
+                body["prompt"] = ("A calm landscape with a small distant figure walking on a path, seen from behind. "
+                                  + STYLE)[:2048]
+                print("cloudflare: NSFW false positive, using a generic scene", flush=True)
+                continue
+            raise RuntimeError(f"cloudflare {e.code}: {msg}") from None
+    img = (data.get("result") or {}).get("image")
+    if not img:
+        raise RuntimeError(f"cloudflare: no image ({str(data)[:200]})")
+    raw = dest.with_suffix(".square.jpg")
+    raw.write_bytes(base64.b64decode(img))
+    # centre crop to 9:16 and upscale to 1080x1920
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-vf",
+       "crop=ih*9/16:ih,scale=1080:1920:flags=lanczos", "-q:v", "3", str(dest))
+    raw.unlink()
+
+
+def fal_image(prompt: str, dest: Path) -> str:
+    import fal_client
+
+    res = fal_client.subscribe(CFG["image_model"], arguments={
+        "prompt": prompt, "image_size": {"width": 1080, "height": 1920}, "num_images": 1,
+        "enable_safety_checker": True})
+    url = res["images"][0]["url"]
+    download(url, dest)
+    return url
+
+
+_CLIENTS: dict = {}
+
+
+def _client(key: str):
+    from google import genai
+
+    if key not in _CLIENTS:
+        _CLIENTS[key] = genai.Client(api_key=key)
+    return _CLIENTS[key]
+
+
+def gemini_image(prompt: str, dest: Path, ref: Path | None) -> None:
+    """Nano Banana 2. `ref` = the clip's first image, passed as a style/character anchor.
+    Several keys (one per Google account) are tried in turn when one runs out of quota."""
+    import time
+    from google import genai
+    from google.genai import types
+
+    contents: list = []
+    if ref and ref.exists():
+        contents.append(types.Part.from_bytes(data=ref.read_bytes(), mime_type="image/jpeg"))
+        prompt = ("Use the attached image ONLY as the reference for drawing style, palette, line work and the "
+                  "look of recurring characters. Draw a NEW scene: " + prompt)
+    contents.append(prompt)
+    last = None
+    for attempt in range(3):
+        for key in _KEYS:
+            try:
+                client = _client(key)
+                r = client.models.generate_content(
+                    model=CFG["gemini_image_model"], contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["IMAGE"],
+                        image_config=types.ImageConfig(aspect_ratio="9:16", image_size="2K")))
+                for part in r.candidates[0].content.parts:
+                    if part.inline_data is not None:
+                        dest.write_bytes(part.inline_data.data)
+                        return
+                last = RuntimeError("no image in response (safety block?)")
+            except Exception as e:  # noqa: BLE001 – quota / transient: try the next key
+                last = e
+                print("gemini key failed:", str(e)[:160])
+        time.sleep(10 * (attempt + 1))
+    raise RuntimeError(f"gemini image failed: {last}")
+
+
+def gen_video(image: str | Path, motion_prompt: str, dest: Path) -> None:
+    """fal.ai image-to-video (optional, needs FAL_KEY). CFG["i2v_model"] picks Kling / Hailuo / Veo;
+    a local picture is uploaded first."""
+    import fal_client
+
+    url = image if isinstance(image, str) else fal_client.upload_file(str(image))
+    model = CFG["i2v_model"]
+    args = {"image_url": url, "prompt": motion_prompt + ". " + CFG["i2v_suffix"]}
+    if "kling" in model:
+        args |= {"duration": "5", "negative_prompt": "face, facial features, text, distortion, morphing, fast camera"}
+    elif "veo" in model:
+        args |= {"duration": "8s", "generate_audio": False}
+    res = fal_client.subscribe(model, arguments=args)
+    download(res["video"]["url"], dest)
+
+
+def mark_key_beats(beats: list[dict], n: int) -> list[dict]:
+    """Hook + ending get real motion: the first two and the last two beats (at most n). The planner's own
+    choice no longer matters – these are the frames that decide whether people watch and remember."""
+    if n <= 0 or not beats:
+        return []
+    head = beats[: (n + 1) // 2]
+    tail = [b for b in beats[-(n // 2):] if b not in head] if n // 2 else []
+    keys = (head + tail)[:n]
+    for b in keys:
+        b["animate"] = True
+        b["motion_prompt"] = b.get("motion_prompt") or "subtle natural motion: cloth, light and leaves gently moving"
+    return keys
+
+
+SPARE = 1000  # beat index offset for spare Kaggle variants
+
+
+def beat_durations(beats: list[dict]) -> dict[int, float]:
+    out = {}
+    for a, b in zip(beats, beats[1:]):
+        out[a["i"]] = max(0.5, b.get("_t", 0) - a.get("_t", 0))
+    if beats:
+        out[beats[-1]["i"]] = 3.0
+    return out
+
+
+def fit_clip(src: Path, dest: Path, target_s: float) -> None:
+    """Upscale a Wan clip to 1080x1920 and fit it to the beat: slow down up to 1.6x, then hold the last frame."""
+    dur = float(sh("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)).strip())
+    slow = min(max(target_s / dur, 1.0), 1.6)
+    hold = max(0.0, target_s - dur * slow) + 0.2
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-an", "-vf",
+       f"deshake=rx=32:ry=32:edge=mirror,setpts={slow:.3f}*PTS,scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,"
+       f"tpad=stop_mode=clone:stop_duration={hold:.2f},fps=30",
+       "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(dest))
+
+
+def flow_fix(src: Path, tmp: Path) -> Path | None:
+    """Flow sometimes returns a landscape picture or paints a white passe-partout around it.
+    Landscape -> None (redrawn elsewhere). A light margin on all four sides is cut off."""
+    from PIL import Image, ImageOps
+
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    if w > h * 0.75:  # not a vertical picture
+        return None
+    # near-white pixels -> 0, everything else -> 255; the bounding box is the painting without its frame
+    mask = ImageOps.grayscale(im).point(lambda v: 0 if v > 232 else 255)
+    box = mask.getbbox()
+    if not box:
+        return src
+    l, t, r, btm = box
+    margins = (l, t, w - r, h - btm)
+    if min(margins) < max(4, w // 200) or max(margins) > 0.18 * max(w, h):
+        return src  # no frame on every side (a pale sky on one edge is fine), or the "frame" is the picture
+    pad = max(4, w // 150)
+    im.crop((l + pad, t + pad, r - pad, btm - pad)).save(tmp)
+    print(f"flow: trimmed a white frame {margins} off {src.name}", flush=True)
+    return tmp
+
+
+def _hook_style(style: str) -> str:
+    """The same watercolour style, but saturated and high-contrast: the opening picture must stop the scroll
+    in a feed of pale beige reels. Only the hook-frame beats get it."""
+    s = style.strip()
+    for old, new in (("flat muted shading", "deep rich shading"),
+                     ("warm desaturated palette", "saturated, vivid palette"),
+                     ("soft golden light, calm mood", "strong contrast, dramatic light, glowing golden highlights "
+                                                      "against deep cool shadows")):
+        s = s.replace(old, new)
+    if "strong contrast" not in s:  # style.md was reworded: still say it
+        s = s.rstrip(".") + ". Saturated, vivid palette, strong contrast, dramatic light."
+    return s
+
+
+HOOK_STYLE = _hook_style(STYLE)
+
+
+def beat_prompt(clip: dict, b: dict) -> str:
+    cast = {c["key"]: c["look"] for c in clip.get("cast", [])}
+    people = "; ".join(f"{cast[k]}" for k in b.get("cast", []) if k in cast)
+    # FLUX reads at most 256 T5 tokens (CLIP only 77): style first, then the scene, then the hard rules
+    # say the head count outright: a plural "People ..." made the model add crowds and women nobody asked for
+    n = len(b.get("cast", []))
+    if n == 1:
+        back = (" Exactly one person in the picture, alone, seen only from directly behind, back of the head,"
+                " face never visible; no other people anywhere, no crowd, no passers-by.")
+    elif n > 1:
+        back = (f" Exactly {n} people in the picture, all seen only from directly behind, backs of the heads,"
+                " faces never visible; no other people anywhere, no crowd, no passers-by.")
+    else:
+        back = " No people in the picture."
+    if n:
+        back += (" Feet firmly on the ground, never floating, realistic human scale."
+                 " Modest clothing" + (" (a hijab if the character is a woman)." if n == 1
+                                         else " (a hijab for any of these characters who is a woman)."))
+    style = HOOK_STYLE if b.get("hook_frame") else STYLE.strip()
+    return f"{style} {b['prompt'].rstrip('.')}.{back} {('Characters: ' + people + '. ') if people else ''}{RULES}"
+
+
+def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int, str]:
+    folder = PUBLIC / "clips" / clip_id
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def full_prompt(b: dict) -> str:
+        return beat_prompt(clip, b)
+
+    def one(b: dict, ref: Path | None = None) -> tuple[int, str]:
+        img = folder / f"b{b['i']:03d}.jpg"
+        vid = folder / f"b{b['i']:03d}.mp4"
+        if vid.exists():
+            return b["i"], f"clips/{clip_id}/{vid.name}"
+        prompt = full_prompt(b)
+        url = None
+        if not img.exists():
+            try:
+                url = gen_checked(prompt, img, ref)
+            except Exception as e:  # noqa: BLE001 – one bad beat must not kill the video
+                print("image failed", b["i"], e)
+                return b["i"], "placeholder.jpg"
+        return b["i"], f"clips/{clip_id}/{img.name}"
+
+    keys = mark_key_beats(clip["beats"], CFG["max_animated_beats"])
+    beats = clip["beats"]
+    if limit_s:  # test mode: only the first N seconds of the clip get real images
+        beats = [b for b in beats if b.get("_t", 0) < limit_s]
+    if not beats:
+        return {}
+
+    # 0) pictures the Mac already drew with Google Flow (Nano Banana Pro, 2K) – QA them like any other
+    try:
+        import flow_queue
+
+        # Mac first: if it is online, order exactly the missing pictures of this clip and wait for them
+        need = {b["i"]: full_prompt(b) for b in beats if not (folder / f"b{b['i']:03d}.jpg").exists()
+                and not (folder / f"b{b['i']:03d}.mp4").exists()}
+        have = flow_queue.results(clip_id)
+        need = {i: pr for i, pr in need.items() if i not in have}
+        if need and CFG.get("flow_first", True):
+            flow_queue.order_now(clip_id, need, {i: HOOK_STYLE for i in need
+                                                 if next((b for b in beats if b["i"] == i), {}).get("hook_frame")},
+                                 alive_min=CFG.get("flow_alive_min", 25))
+        if need:  # wait for the Mac to hold every picture this run still lacks
+            flow_queue.wait_for(clip_id, len(have) + len(need), CFG.get("flow_wait_min", 0))
+        flow = flow_queue.results(clip_id)
+        if flow:
+            kept = 0
+            for b in beats:
+                dest = folder / f"b{b['i']:03d}.jpg"
+                if dest.exists() or b["i"] not in flow:
+                    continue
+                src = flow_fix(flow[b["i"]], folder / f"_flow{b['i']:03d}.png")
+                if src is None:
+                    print(f"flow: b{b['i']:03d} is horizontal -> Kaggle redraws it", flush=True)
+                    continue
+                sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
+                   "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
+                   "-q:v", "2", str(dest))
+                problems = qa_image(dest)
+                if problems:
+                    print(f"qa: flow b{b['i']:03d} has {problems} -> Kaggle redraws it", flush=True)
+                    dest.unlink()
+                else:
+                    kept += 1
+            print(f"flow: {kept}/{len(beats)} pictures from the Mac", flush=True)
+    except Exception as e:  # noqa: BLE001 – the Mac is a bonus, never a dependency
+        print("flow pictures unavailable:", e, flush=True)
+
+    # 1) free Kaggle GPU: the whole clip in one batch, then QA every picture; rejects fall through to step 2
+    if "kaggle" in CFG["image_providers"]:
+        from kaggle_gpu import available, generate_batch
+
+        todo = [b for b in beats if not (folder / f"b{b['i']:03d}.jpg").exists()]
+        if todo and available():
+            # Wan 2.2 clips for the beats the planner marked "animate" (free, same Kaggle session)
+            anim = [{"i": b["i"], "motion": b.get("motion_prompt") or "subtle natural motion"}
+                    for b in todo if b.get("animate")][:CFG["max_animated_beats"]] if CFG.get("kaggle_video") else []
+            try:
+                # spare variant (other seed) for scenes with people – they fail QA most often;
+                # a spare avoids holding the previous picture when the daily fallback quotas are gone
+                spares = [{"i": SPARE + b["i"], "prompt": full_prompt(b)} for b in todo if b.get("cast")]
+                got, vids = generate_batch([{"i": b["i"], "prompt": full_prompt(b)} for b in todo] + spares, folder,
+                                           width=CFG["kaggle_width"], height=CFG["kaggle_height"],
+                                           steps=CFG["kaggle_steps"], animate=anim, video=CFG.get("kaggle_video"))
+                def place(src: Path, dest: Path) -> list[str]:
+                    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
+                       "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
+                       "-q:v", "3", str(dest))
+                    return qa_image(dest)
+
+                for i, src in got.items():
+                    if i >= SPARE:
+                        continue
+                    dest = folder / f"b{i:03d}.jpg"
+                    problems = place(src, dest)
+                    if problems and SPARE + i in got:
+                        print(f"qa: kaggle b{i:03d} has {problems} -> spare variant", flush=True)
+                        problems = place(got[SPARE + i], dest)
+                        vids.pop(i, None)  # the clip was made from the rejected picture
+                    if problems:
+                        print(f"qa: kaggle b{i:03d} has {problems} -> regenerate with fallback", flush=True)
+                        dest.unlink()
+                durs = beat_durations(beats)
+                for i, src in vids.items():
+                    if not (folder / f"b{i:03d}.jpg").exists():
+                        continue  # its still was rejected by QA -> the clip is rejected too
+                    try:
+                        fit_clip(src, folder / f"b{i:03d}.mp4", durs.get(i, 3.0))
+                    except Exception as e:  # noqa: BLE001 – the still stays usable
+                        print(f"clip b{i:03d} skipped: {e}", flush=True)
+                # second Kaggle round for whatever QA rejected – Kaggle has no daily quota, the fallbacks do
+                missing = [b for b in todo if not (folder / f"b{b['i']:03d}.jpg").exists()]
+                if missing and len(missing) <= CFG.get("kaggle_retry_max", 12):
+                    print(f"kaggle: round 2 for {len(missing)} rejected pictures", flush=True)
+                    R2 = 2 * SPARE
+                    batch = [{"i": R2 + b["i"] + k * SPARE, "prompt": full_prompt(b)} for b in missing for k in (0, 1)]
+                    try:
+                        got2, _ = generate_batch(batch, folder, width=CFG["kaggle_width"],
+                                                 height=CFG["kaggle_height"], steps=CFG["kaggle_steps"])
+                        for b in missing:
+                            dest = folder / f"b{b['i']:03d}.jpg"
+                            for k in (0, 1):
+                                src = got2.get(R2 + b["i"] + k * SPARE)
+                                if src and not place(src, dest):
+                                    break
+                            else:
+                                dest.unlink(missing_ok=True)
+                    except Exception as e:  # noqa: BLE001
+                        print("kaggle round 2 failed:", str(e)[:200], flush=True)
+                kept = sum((folder / f"b{b['i']:03d}.jpg").exists() for b in todo)
+                print(f"kaggle: kept {kept}/{len(todo)}", flush=True)
+            except Exception as e:  # noqa: BLE001 – Kaggle down/quota: use the other providers
+                print("kaggle batch failed:", str(e)[:400], flush=True)
+
+    # 2) anything still missing: per-image providers (cloudflare / gemini / fal)
+    # first ordinary beat alone -> becomes the style anchor for all others. The contrasting hook frame is
+    # never the anchor (every picture would turn dramatic) and is drawn without one (it would turn pale)
+    plain = [b for b in beats if not b.get("hook_frame")] or beats
+    first = one(plain[0])
+    anchor = folder / f"b{plain[0]['i']:03d}.jpg"
+    out = {first[0]: first[1]}
+    use = CFG["use_style_anchor"]
+    with cf.ThreadPoolExecutor(CFG["parallel"]) as ex:
+        out.update(dict(ex.map(lambda b: one(b, anchor if use and not b.get("hook_frame") else None),
+                               [b for b in beats if b is not plain[0]])))
+
+    # 3) key scenes Kaggle did not animate (e.g. Flow pictures, Kaggle down): fal.ai if FAL_KEY is set.
+    # Every clip is cached as b###.mp4; anything that fails keeps its still (camera + parallax).
+    keys = [b for b in keys if b in beats]
+    durs = beat_durations(beats)
+    for b in keys:
+        img, vid = folder / f"b{b['i']:03d}.jpg", folder / f"b{b['i']:03d}.mp4"
+        if not vid.exists() and img.exists() and os.environ.get("FAL_KEY"):
+            raw = folder / f"b{b['i']:03d}.fal.mp4"
+            try:
+                if not raw.exists():
+                    gen_video(img, b["motion_prompt"], raw)
+                fit_clip(raw, vid, durs.get(b["i"], 3.0))
+            except Exception as e:  # noqa: BLE001 – the still stays
+                print(f"fal i2v b{b['i']:03d} failed -> still: {str(e)[:160]}", flush=True)
+        if vid.exists():
+            out[b["i"]] = f"clips/{clip_id}/{vid.name}"
+    print(f"animate: {sum(out.get(b['i'], '').endswith('.mp4') for b in keys)}/{len(keys)} key scenes move", flush=True)
+    return out
+
+
+# ------------------------------------------------------------------ 7
+def _is_highlight(word: str, hl: list[str]) -> bool:
+    import difflib
+
+    w = word.lower().strip(",.!?«»\"")
+    return any(w == h or (len(w) > 3 and difflib.SequenceMatcher(None, w, h).ratio() > 0.75) for h in hl)
+
+
+def voice_envelope(audio: Path, t0: float, dur: float):
+    """10 ms RMS envelope of the clip's voice."""
+    import numpy as np
+
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", str(audio),
+                          "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, dtype=np.int16).astype(np.float32)
+    n = len(x) // 160
+    return np.sqrt((x[: n * 160].reshape(n, 160) ** 2).mean(axis=1) + 1e-9)
+
+
+def beat_emphasis(audio: Path, t0: float, dur: float, out_beats: list[dict], key: str = "startMs") -> None:
+    """beat["emph"] 0..1 = how hard the speaker hits the start of the phrase: loudness of its first 0.5 s
+    compared with the other phrases of the clip (1.6x the typical phrase = 1). The video uses it for the
+    cut type, the camera punch and the zoom range."""
+    import numpy as np
+
+    rms = voice_envelope(audio, t0, dur)
+    peaks = []
+    for b in out_beats:
+        win = rms[b[key] // 10: b[key] // 10 + 50]
+        peaks.append(float(np.percentile(win, 90)) if len(win) else 0.0)
+    typical = float(np.median(peaks)) or 1.0
+    for b, pk in zip(out_beats, peaks):
+        b["emph"] = round(min(1.0, max(0.0, (pk / typical - 1.0) / 0.6)), 2)
+    print("rhythm: emphasis", [b["emph"] for b in out_beats], flush=True)
+
+
+def snap_word_starts(audio: Path, t0: float, dur: float, out_beats: list[dict]) -> None:
+    """Whisper word starts can be ~50-150 ms off. After a pause, move each word start to the real
+    voice onset (10 ms energy envelope), so the letters appear exactly when the sound starts."""
+    import numpy as np
+
+    rms = voice_envelope(audio, t0, dur)
+    n = len(rms)
+    speech = np.median(rms[rms > np.percentile(rms, 50)])
+    thr = 0.22 * speech
+    words = [w for b in out_beats for w in b["words"]]
+    moved = 0
+    for k, w in enumerate(words):
+        gap = w["startMs"] - (words[k - 1]["endMs"] if k else -1000)
+        if gap < 120:
+            continue  # inside continuous speech the energy can't separate words
+        lo, hi = max(0, (w["startMs"] - 150) // 10), min(n - 3, (w["startMs"] + 150) // 10)
+        for f in range(lo, hi):
+            if rms[f] >= thr and rms[f + 1] >= thr and rms[f + 2] >= thr:
+                new = max(f * 10 - 20, words[k - 1]["endMs"] if k else 0)
+                if abs(new - w["startMs"]) > 15:
+                    w["startMs"] = new
+                    w["endMs"] = max(w["endMs"], new + 80)
+                    moved += 1
+                break
+    print(f"captions: {moved} word starts snapped to voice onsets", flush=True)
+
+
+AMBIENT = ("sine=f=110:d={d}[a];sine=f=164.81:d={d}[b];sine=f=220:d={d}[c];sine=f=329.63:d={d}[e];"
+           "anoisesrc=c=pink:a=0.05:d={d}[n];[n]lowpass=f=500[w];"
+           "[a][b][c][e][w]amix=inputs=5:normalize=0,volume=0.18,tremolo=f=0.15:d=0.35,lowpass=f=900,"
+           "aecho=0.8:0.7:240|520:0.35|0.25")
+
+
+def music_bed(d: float) -> Path | None:
+    """Background bed. Religious content: no instrumental music by default.
+    CFG["music"]: "none" (default) = only a track YOU put in video/public/music/ (e.g. a vocal-only nashid);
+    "off" = never any bed; "ambient" = also allow the synthesized pad when the folder is empty."""
+    mode = CFG.get("music", "none")
+    if mode == "off":
+        return None
+    own = sorted((PUBLIC / "music").glob("*.mp3")) + sorted((PUBLIC / "music").glob("*.m4a"))
+    if own:
+        return own[round(d) % len(own)]
+    if mode != "ambient":
+        return None
+    amb = WORK / f"ambient_{round(d)}.mp3"
+    if not amb.exists():
+        WORK.mkdir(exist_ok=True)
+        sh("ffmpeg", "-y", "-loglevel", "error", "-filter_complex", AMBIENT.format(d=round(d) + 1),
+           "-ac", "2", "-ar", "44100", "-b:a", "128k", str(amb))
+    return amb
+
+
+def _lufs(path: Path) -> float | None:
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    m = re.findall(r"I:\s+(-?[\d.]+) LUFS", err)
+    return float(m[-1]) if m else None
+
+
+def loudnorm_2pass(src: Path, dest: Path, target: float = -14.0) -> None:
+    """Exact gain to `target` LUFS under a -1.5 dBFS limiter; the limiter eats a little loudness, so measure the
+    result once more and correct (one-pass loudnorm undershoots short clips and pumps the pauses)."""
+    dest.unlink(missing_ok=True)
+    gain = 0.0
+    for _ in range(4):
+        cur = _lufs(src) if gain == 0.0 else _lufs(dest)
+        if cur is None:
+            break
+        if gain and abs(target - cur) < 0.15:
+            break
+        gain = max(-20.0, min(30.0, gain + target - cur))
+        sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af",
+           f"volume={gain:.2f}dB,alimiter=limit=0.84:attack=3:release=60:level=false",
+           "-ar", "44100", "-ac", "2", "-b:a", "160k", str(dest))
+    if not dest.exists():
+        sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-ar", "44100", "-ac", "2", "-b:a", "160k", str(dest))
+
+
+def finish_audio(voice: Path, dur: float, outro: float, dest: Path) -> None:
+    """The cleaned voice (already padded with `outro` s of silence) + optional music bed (only a track the user
+    put in video/public/music; levelled to music_lufs, ducked under the voice by a sidechain, fades in/out and
+    carries the brand card), then exactly -14 LUFS (measured gain + limiter)."""
+    total = dur + outro
+    bed = music_bed(total)
+    src = voice
+    if bed:
+        lufs = CFG.get("music_lufs", -34)
+        src = dest.with_suffix(".mix.wav")
+        graph = ("[0:a]aresample=44100,asplit=2[v][sc];"
+                 f"[1:a]atrim=0:{total:.2f},loudnorm=I={lufs}:LRA=7,aresample=44100,afade=t=in:d=1.5,"
+                 f"afade=t=out:st={max(0.0, total - 1.2):.2f}:d=1.2[m];"
+                 "[m][sc]sidechaincompress=threshold=0.015:ratio=12:attack=15:release=450:makeup=1[md];"
+                 "[v][md]amix=inputs=2:duration=first:normalize=0[out]")
+        sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(voice), "-stream_loop", "-1", "-i", str(bed),
+           "-filter_complex", graph, "-map", "[out]", "-ac", "2", str(src))
+    try:
+        loudnorm_2pass(src, dest)
+    finally:
+        if src != voice:
+            src.unlink(missing_ok=True)
+
+
+# ------------------------------------------------------------------ 5b  retention: hook, length, dead air
+HOOK_PROMPT = """Sen Instagram Reels montajchisisan. Quyida {speaker} ma'ruzasidan tanlangan parcha:
+Tomoshabin: 18-44 yoshli (asosan 25-34) o'zbek yoshlari – ish, qarz, oila, sinov va charchoq bilan yashayotgan
+shahar odami. Eng yaxshi ishlagan reel: "Sen yomon deb o'ylagan narsang orqasida yaxshilik bor" – tasalli beruvchi,
+"sen"ga to'g'ridan gapiruvchi, hamma o'zini topadigan fikr; odamlar uni og'ir damdagi yaqiniga yuborgan va saqlagan.
+[index] start-end ibora. Maqsad: odam birinchi 1-2 soniyada surib o'tib ketmasin va oxirigacha ko'rsin.
+
+Qaytar (faqat JSON):
+1) "start_i","end_i": parcha ICHIDA eng kuchli {min_s}-{max_s} soniyalik qism. Gap boshidan boshlansin, nuqta bilan
+   tugasin. Kirish so'zlari, takrorlar, "endi buning..." kabi davomlar bilan boshlanmasin. Birinchi ibora
+   tinglovchini darhol ushlasin. ENG YAXSHI hook: "sen/siz"ga to'g'ridan murojaat qilgan tasalli yoki fikrni
+   o'zgartiruvchi da'vo ("Sen yomon deb o'ylagan narsang orqasida yaxshilik bor"). Keyin: savol, kutilmagan da'vo,
+   aniq holat. Yoshlarni/odamlarni uchinchi shaxsda tanqid qilish bilan boshlama.
+2) "cold_open": [i0,i1] – parchadagi ENG ta'sirli 1-2 ibora (jami 2-7 s, GAP BOSHIDAN boshlanadigan,
+   o'zi alohida tushunarli to'liq gap),
+   video boshida "teaser" sifatida takrorlanadi. Agar start_i ning o'zi juda kuchli bo'lsa – [].
+3) "cover_title": profil setkasidagi muqova uchun mavzu nomi, 2-4 so'z, o'zbek lotinida, savolsiz
+   ("Internetdagi soxta baxt", "Va'daga vafo"). Qisqa, chiroyli, esda qoladigan.
+4) "hook_title": birinchi 2.5 s ekranning tepasida turadigan sarlavha, o'zbek lotinida, 3-7 so'z. Tomoshabinning
+   O'Z hayotiga tegadigan savol ("Yomon deb o'ylagan narsangiz yaxshilik bo'lishi mumkinmi?"). Javobni bermaydi.
+   Klikbeyt yolg'on emas – parchada javobi bo'lsin.
+5) "caption": Instagram izohi: 1-qator kuchli savol/da'vo, 2-3 jumla mazmun, so'ng bitta CTA qatori: ULASHISH va
+   SAQLASH ("Shu gapga muhtoj insonga yuboring. O'zingiz uchun saqlab qo'ying."), keyin 5 ta hashtag.
+   Izohga savol bermang (izohga undovchi savollar ishlamadi: 3 ta izoh / 5000 ko'rish).
+
+{{"start_i":0,"end_i":0,"cold_open":[],"cover_title":"...","hook_title":"...","caption":"..."}}
+
+IBORALAR:
+{lines}
+"""
+
+
+def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
+    """Cheap second pass over an already planned clip (pictures may already be drawn): pick the strongest
+    sub-range, a cold-open teaser and an on-screen hook title. Cached in the clip; failures keep the clip as is."""
+    if "hook" not in clip:
+        lines = "\n".join(f"[{b['i']}] {b['start']:.1f}-{b['end']:.1f} {b['text']}"
+                          for b in beats[clip["start_i"]: clip["end_i"] + 1])
+        try:
+            h = _loads_lenient(_ask_planner(HOOK_PROMPT.format(
+                speaker=CFG["speaker"], min_s=CFG.get("reel_min_s", 30), max_s=CFG.get("reel_max_s", 50), lines=lines)))
+            clip["hook"] = h if isinstance(h, dict) else {}
+        except Exception as e:  # noqa: BLE001
+            print("hook pass failed, clip kept as planned:", str(e)[:120], flush=True)
+            return clip
+        pf = d / "plan.json"
+        if pf.exists():  # remember it, so a re-run does not ask again
+            data = json.loads(pf.read_text())
+            for c in data["clips"]:
+                if c["start_i"] == clip["start_i"] and c["end_i"] == clip["end_i"]:
+                    c["hook"] = clip["hook"]
+            pf.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    h = clip.get("hook") or {}
+    s0, e0 = clip["start_i"], clip["end_i"]
+    try:
+        s, e = int(h.get("start_i", s0)), int(h.get("end_i", e0))
+    except (TypeError, ValueError):
+        s, e = s0, e0
+    if not (s0 <= s < e <= e0) or beats[e]["end"] - beats[s]["start"] < 0.75 * CFG.get("reel_min_s", 30):
+        s, e = s0, e0
+    if (s, e) != (s0, e0):
+        print(f"hook: tightened clip {s0}-{e0} -> {s}-{e} ({beats[e]['end'] - beats[s]['start']:.0f}s)", flush=True)
+    co = h.get("cold_open") or []
+    try:
+        co = [int(co[0]), int(co[-1])] if co else []
+    except (TypeError, ValueError):
+        co = []
+    # the teaser must start at a sentence start ("videosida kulib..." is a fragment): pull earlier beats in
+    while co and co[0] - 1 > s and not re.search(r"[.!?…]$", beats[co[0] - 1]["text"].strip()) \
+            and beats[co[1]]["end"] - beats[co[0] - 1]["start"] <= 8:
+        co = [co[0] - 1, co[1]]
+    if co and not (s < co[0] <= co[1] <= e and 1.5 <= beats[co[1]]["end"] - beats[co[0]]["start"] <= 8):
+        co = []
+    kept = [b for b in clip["beats"] if s <= b["i"] <= e]
+    hb = hook_beat(clip)
+    if hb and hb not in kept:  # tightened past the hook frame: its picture still opens the reel (build_props)
+        kept = [hb] + kept
+    out = dict(clip, start_i=s, end_i=e, beats=kept,
+               cold_open=co, hook_title=(h.get("hook_title") or "").strip(),
+               cover_title=(h.get("cover_title") or "").strip())
+    if h.get("caption"):
+        out["caption"] = h["caption"]
+    return out
+
+
+# lecture-hall voice -> clean "radio" voice for phone speakers: rumble cut, adaptive denoise, a gentle
+# expander that shortens the hall's reverb tail between words, less boom (280 Hz), more presence (3.2 kHz)
+# and air, light compression
+VOICE_CLEAN = ("highpass=f=85,afftdn=nr=14:nf=-32:tn=1,"
+               "agate=threshold=0.015:ratio=1.8:range=0.3:attack=4:release=200,"
+               "equalizer=f=280:t=q:w=1.2:g=-3,equalizer=f=3200:t=q:w=1.4:g=3,equalizer=f=9500:t=h:w=0.7:g=1.5,"
+               "acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2,lowpass=f=14500")
+
+MAX_GAP, PAD = 0.28, 0.12  # silences longer than MAX_GAP are cut down to 2*PAD
+
+
+def _pieces(ws: list[dict], t_a: float, t_b: float) -> list[list[float]]:
+    """Spans of [t_a, t_b] to keep: everything except the long pauses between words."""
+    out = [[t_a, t_b]]
+    for w, nx in zip(ws, ws[1:]):
+        if nx["start"] - w["end"] > MAX_GAP and t_a < w["end"] and nx["start"] < t_b:
+            out[-1][1] = w["end"] + PAD
+            out.append([nx["start"] - PAD, t_b])
+    return out
+
+
+def _beat_words(b: dict, p: dict, words: list[dict], spell: tuple | None = None) -> list[dict]:
+    ws = words[b["w0"]: b["w1"] + 1]
+    if spell:  # Gemini word-for-word spelling pass: same tokens, Whisper's timestamps untouched
+        texts, keys, w_first = spell
+        idx = [b["w0"] + k - w_first for k in range(len(ws))]
+        if idx and 0 <= idx[0] and idx[-1] < len(texts):
+            return [{"text": texts[j], "start": w["start"], "end": w["end"], "key": j in keys} for j, w in zip(idx, ws)]
+    fixed = (p.get("fix") or "").split()
+    if fixed and len(fixed) != len(ws):
+        # Whisper split/merged words differently: spread the corrected words over the spoken span
+        t_a, t_b = ws[0]["start"], ws[-1]["end"]
+        total = sum(len(f) + 1 for f in fixed)
+        acc, timed = 0, []
+        for f in fixed:
+            st = t_a + (t_b - t_a) * acc / total
+            acc += len(f) + 1
+            timed.append({"text": f, "start": st, "end": t_a + (t_b - t_a) * acc / total})
+        return timed
+    return [{"text": (fixed[k] if fixed else w["text"]), "start": w["start"], "end": w["end"]} for k, w in enumerate(ws)]
+
+
+def _focus(dpath: Path) -> list[float] | None:
+    try:
+        from depth import focus_point
+
+        return focus_point(dpath)
+    except Exception as e:  # noqa: BLE001 – centred zoom then
+        print("focus skipped:", e, flush=True)
+        return None
+
+
+def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
+                assets: dict[int, str] | None) -> Path:
+    b0, b1 = beats[clip["start_i"]], beats[clip["end_i"]]
+    t0, t1 = max(0.0, b0["start"] - 0.1), b1["end"] + 0.5
+    # never stop in the middle of a sentence: if the last words start a new sentence ("... tegadi. Demak,"),
+    # end at the last full stop within the final 6 s instead
+    clip_words = words[b0["w0"]: b1["w1"] + 1]
+    if clip_words and not clip_words[-1]["text"].rstrip().endswith((".", "!", "?", "…")):
+        for w in reversed(clip_words):
+            if w["end"] < b1["end"] - 6:
+                break
+            if w["text"].rstrip().endswith((".", "!", "?", "…")):
+                print(f"clip: cut after '{w['text']}' ({b1['end'] - w['end']:.1f}s earlier) – sentence end", flush=True)
+                t1 = w["end"] + 0.6
+                break
+    word_end = t1 - 0.6 + 0.02  # words starting after this are the half-sentence tail
+    clip_id = f"{v['id']}_{n}"
+    plan_by_i = {b["i"]: b for b in clip["beats"]}
+    hl_of = lambda bi: [h.lower().strip(",.!?«»\"") for h in plan_by_i.get(bi, {}).get("highlight", [])]  # noqa: E731
+    outro = CFG.get("outro_s", 1.8)
+    # word-for-word spelling fix of the whole clip (covers the cold-open too: it lies inside the clip)
+    w_first = b0["w0"]
+    got = correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json")
+    spell = (got[0], got[1], w_first) if got else None
+
+    # blocks of the lecture played in order: [cold-open teaser] + the clip itself
+    blocks = []
+    if clip.get("cold_open"):
+        i0, i1 = clip["cold_open"]
+        blocks.append((i0, i1, beats[i0]["start"] - 0.08, beats[i1]["end"] + 0.15))
+    blocks.append((clip["start_i"], clip["end_i"], t0, t1))
+
+    pieces, out_beats, off = [], [], 0.0
+    for k, (i0, i1, a, z) in enumerate(blocks):
+        bw = [w for w in words[beats[i0]["w0"]: beats[i1]["w1"] + 1] if w["start"] < word_end]
+        ps = _pieces(bw, a, z)
+        starts, acc = [], off
+        for pa, pb in ps:
+            starts.append(acc)
+            acc += pb - pa
+
+        def m(t: float, ps=ps, starts=starts) -> int:  # source time -> output ms
+            for (pa, pb), st in zip(ps, starts):
+                if t <= pb:
+                    return round((st + max(0.0, t - pa)) * 1000)
+            return round((starts[-1] + ps[-1][1] - ps[-1][0]) * 1000)
+
+        for bi in range(i0, i1 + 1):
+            b = beats[bi]
+            ws = [w for w in _beat_words(b, plan_by_i.get(bi, {}), words, spell) if w["start"] < word_end]
+            if not ws and bi > i0:
+                continue
+            src = (assets or {}).get(bi, "placeholder.jpg")
+            if src == "placeholder.jpg" and out_beats and out_beats[-1]["src"] != "placeholder.jpg":
+                src = out_beats[-1]["src"]  # failed beat: hold the previous picture rather than an empty frame
+            dpath = (PUBLIC / src).with_suffix(".depth.png")
+            p = plan_by_i.get(bi, {})
+            out_beats.append({
+                "_i": bi, "startMs": m(max(a, b["start"] - 0.05)), "endMs": 0, "src": src,
+                **({"depth": str(dpath.relative_to(PUBLIC))} if src.endswith(".jpg") and dpath.exists() else {}),
+                **({"focus": fp} if src.endswith(".jpg") and dpath.exists() and (fp := _focus(dpath)) else {}),
+                # the teaser -> clip cut gets the warm light leak, so the jump reads as intended
+                "leak": bool(p.get("leak")) or (k > 0 and bi == i0),
+                "motion": p.get("motion", "zoomIn"), "particles": p.get("particles", "dust"),
+                "words": [{"text": w["text"], "startMs": m(w["start"]), "endMs": m(w["end"]),
+                           "highlight": bool(w.get("key")) or _is_highlight(w["text"], hl_of(bi))} for w in ws],
+            })
+        pieces += ps
+        off = acc
+
+    dur = off
+    cut_s = (t1 - t0) + sum(z - a for _, _, a, z in blocks[:-1]) - dur
+    print(f"audio: {len(pieces)} pieces, {cut_s:.1f}s of pauses cut, {dur:.1f}s total", flush=True)
+    mp3 = PUBLIC / "clips" / clip_id / "voice.mp3"
+    mp3.parent.mkdir(parents=True, exist_ok=True)
+    f = d_f = 0.012  # tiny fades at every cut: no clicks
+    graph = []
+    for j, (pa, pb) in enumerate(pieces):
+        ln = pb - pa
+        graph.append(f"[0:a]atrim={pa:.3f}:{pb:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={f},"
+                     f"afade=t=out:st={max(0, ln - d_f):.3f}:d={d_f}[p{j}]")
+    graph.append("".join(f"[p{j}]" for j in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1,"
+                 + (VOICE_CLEAN + "," if CFG.get("voice_clean", True) else "")
+                 + f"afade=t=in:d=0.08,afade=t=out:st={dur - 0.5:.2f}:d=0.5,apad=pad_dur={outro:.2f}[out]")
+    voice = mp3.with_suffix(".voice.wav")
+    # graph inline (-filter_complex_script is gone in ffmpeg 7+; a few KB is far below the argv limit)
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(audio), "-filter_complex", ";".join(graph),
+       "-map", "[out]", "-ar", "44100", str(voice))
+    finish_audio(voice, dur, outro, mp3)
+    voice.unlink(missing_ok=True)
+
+    out_beats = [b for b in out_beats if b["words"]]
+    try:  # the output audio is now the timeline: snap word starts on it
+        snap_word_starts(mp3, 0.0, dur, out_beats)
+    except Exception as e:  # noqa: BLE001 – Whisper timings are still fine
+        print("snap skipped:", e, flush=True)
+    try:
+        # measured on the ORIGINAL lecture audio (the cleaned output is compressed flat): each phrase's source time
+        lo = min(beats[b["_i"]]["start"] for b in out_beats)
+        hi = max(beats[b["_i"]]["start"] for b in out_beats) + 1.0
+        for b in out_beats:
+            b["_src_ms"] = round((beats[b["_i"]]["start"] - lo) * 1000)
+        beat_emphasis(audio, lo, hi - lo, out_beats, key="_src_ms")
+    except Exception as e:  # noqa: BLE001 – no emphasis = calm default cuts
+        print("emphasis skipped:", e, flush=True)
+    # beats tile the whole clip without gaps
+    out_beats[0]["startMs"] = 0
+    for x, y in zip(out_beats, out_beats[1:]):
+        x["endMs"] = max(x["startMs"] + 1, y["startMs"])
+    out_beats[-1]["endMs"] = round(dur * 1000)
+
+    # the contrasting hook frame always opens the reel (and so becomes the cover), even when a cold-open
+    # teaser or a tightened start puts another phrase first: only the opening slot takes the hook picture,
+    # the hook phrase keeps its own picture where it is spoken (the teaser's phrases repeat anyway)
+    hb = hook_beat(clip)
+    hook_src = (assets or {}).get(hb["i"]) if hb else None
+    hooked = bool(hook_src and "placeholder" not in hook_src)
+    if hooked:
+        first = out_beats[0]
+        if first["_i"] != hb["i"]:
+            first["src"] = hook_src
+            first.pop("depth", None)
+            dpath = (PUBLIC / hook_src).with_suffix(".depth.png")
+            first.pop("focus", None)
+            if hook_src.endswith(".jpg") and dpath.exists():
+                first["depth"] = str(dpath.relative_to(PUBLIC))
+                if (fp := _focus(dpath)):
+                    first["focus"] = fp
+        first["hookFrame"] = True  # stronger parallax on the opening picture (scenes.tsx)
+    for x in out_beats:
+        x.pop("_i", None)
+        x.pop("_src_ms", None)
+
+    # durationMs includes the brand card after the last word (the audio carries it: silence or the nashid bed)
+    props = {"audioSrc": f"clips/{clip_id}/voice.mp3", "durationMs": round((dur + outro) * 1000),
+             "outroMs": round(outro * 1000), "sfx": CFG.get("sfx", True), "brand": CFG["brand"],
+             "logo": CFG.get("logo", "none"), "beats": out_beats,
+             **({"hook": {"text": clip["hook_title"], "ms": CFG.get("hook_title_ms", 2800)}} if clip.get("hook_title") else {}),
+             # profile-grid cover: the strongest picture (the hook phrase) + the topic title
+             "endCta": CFG.get("end_cta", "Kerakli insonga yuboring\nsaqlab qo'ying"),
+             "cover": {"src": out_beats[0]["src"],
+                       "title": clip.get("cover_title") or clip.get("hook_title") or clip.get("title", ""),
+                       "speaker": CFG["speaker"]},
+             "_meta": {"source": v["url"], "t0": t0, "t1": t1, "title": clip.get("hook_title") or clip.get("title", ""),
+                       "caption": clip.get("caption", ""), "cold_open": clip.get("cold_open", []),
+                       # analytics/reels.csv columns: did the contrasting opener ship, which shots, which cover
+                       "hook_frame": hooked, "shot_mix": shot_mix(clip),
+                       "cover_style": "hook_frame" if hooked else "beat0", "style_v": STYLE_V}}
+    OUT.mkdir(parents=True, exist_ok=True)
+    pth = OUT / f"{clip_id}.json"
+    pth.write_text(json.dumps(props, ensure_ascii=False, indent=1))
+    print("props ->", pth)
+    return pth
+
+
+def prepare(n: int, force: bool = False) -> None:
+    """Keep the Mac's picture queue `n` reels ahead: transcribe + plan stocked lectures now,
+    so the Mac can draw them whenever it happens to be awake. force=True: the user's on-demand order
+    (ignores flow_prepare and the per-run cap)."""
+    import flow_queue
+
+    if not force and not CFG.get("flow_prepare", True):
+        print("prepare: Mac/Flow navbati muzlatilgan (config flow_prepare=false)", flush=True)
+        return
+    done = set(json.loads(STATE.read_text())) if STATE.exists() else set()
+    queued = {q.rsplit("_", 1)[0] for q in flow_queue.queued_ids()}
+    stock = json.loads((WORK / "stock.json").read_text()) if (WORK / "stock.json").exists() else []
+    todo = [v for v in stock if v not in done and v not in queued and (WORK / v / "audio.mp3").exists()]
+    want = max(0, n - len(queued - done))
+    if not force:
+        want = min(want, CFG.get("prepare_per_run", 2))  # Groq: ~2 h of audio per hour
+    print(f"prepare: {len(queued - done)} reels queued, adding {min(want, len(todo))}", flush=True)
+    import policy
+
+    todo = [v for v in todo if not policy.is_blocked(v)]
+    for vid in todo[:want]:
+        try:
+            d = WORK / vid
+            meta = source_meta(vid, listed=True)
+            if (why := policy.check_source(meta)):
+                policy.block(vid, why, meta)
+                continue
+            words = transcribe(d / "audio.mp3", d)
+            try:
+                why = policy.ai_check(meta, " ".join(w["text"] for w in words), _ask_planner, d / "safety.json")
+            except policy.SafetyUnavailable as e:
+                print(f"prepare: {e} – stopping, nothing blocked", flush=True)
+                break
+            if why:
+                policy.block(vid, why, meta)  # never reaches the Mac's drawing queue
+                continue
+            beats = make_beats(words)
+            (d / "beats.json").write_text(json.dumps(beats, ensure_ascii=False, indent=1))
+            p = plan(beats, d)
+            clip = p["clips"][0]
+            flow_queue.enqueue(f"{vid}_1", p, {b["i"]: beat_prompt(clip, b) for b in clip["beats"]},
+                               hooks={b["i"]: HOOK_STYLE for b in clip["beats"] if b.get("hook_frame")})
+            print(f"prepare: queued {vid} ({len(clip['beats'])} pictures)", flush=True)
+        except (Exception, SystemExit) as e:  # noqa: BLE001 – one lecture (e.g. planner quota) must not stop the rest
+            print(f"prepare: {vid} skipped: {e}", flush=True)
+            if "429" in str(e) or "Reja" in str(e):
+                print("prepare: planner out of quota – stopping here, the queued ones are kept", flush=True)
+                break
+    age = flow_queue.mac_age_min()
+    print(f"prepare: Mac heartbeat {'never' if age is None else f'{age:.0f} min ago'}", flush=True)
+
+
+def safe_lecture(v: dict, d: Path, manual: bool = False, listed: bool = False,
+                 persist: bool = True) -> tuple[Path, list[dict]] | None:
+    """Source filter (before any download), then audio + transcript, then the Gemini safety check.
+    None = blocked (recorded + Telegram), else (audio, words). AI check unavailable -> the run stops (no verdict)."""
+    import policy
+
+    meta = {"manual": True, "title": v["url"], "url": v["url"]} if manual else source_meta(v["id"], listed)
+    if (why := policy.check_source(meta)):
+        policy.block(v["id"], why, meta, persist)
+        return None
+    audio = fetch_audio(v, d)
+    words = transcribe(audio, d)
+    text = " ".join(w["text"] for w in words)
+    try:
+        why = policy.ai_check(meta, text, _ask_planner, d / "safety.json")
+    except policy.SafetyUnavailable as e:
+        sys.exit(f"::error::{e}. Ma'ruza bloklanmadi, keyingi ishga tushishda qayta tekshiriladi.")
+    if why:
+        policy.block(v["id"], why, meta, persist)
+        return None
+    return audio, words
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url")
+    ap.add_argument("--audio-url", help="direct link to the lecture audio/video (mp3, m4a, mp4) instead of YouTube")
+    ap.add_argument("--audio-file", help="lecture audio already in the repo, e.g. inputs/dars1.mp3")
+    ap.add_argument("--plan-only", action="store_true", help="skip image generation (placeholder frames)")
+    ap.add_argument("--test-seconds", type=float, default=0, help="only render the first N seconds (cheap style test)")
+    ap.add_argument("--prepare", type=int, default=0,
+                    help="plan the next N stocked lectures and queue their pictures for the Mac (Google Flow)")
+    ap.add_argument("--flow", type=int, default=0,
+                    help="on-demand Flow batch: queue N reels' pictures and order the Mac to draw them now")
+    a = ap.parse_args()
+    if a.flow:
+        import flow_queue
+
+        prepare(a.flow, force=True)
+        flow_queue.go(a.flow)
+        print(f"flow: GO sent, {flow_queue.pending_pictures()} pictures waiting for the Mac", flush=True)
+        return None
+    if a.prepare:
+        return prepare(a.prepare)
+    if a.audio_url or a.audio_file:
+        import hashlib
+
+        src = a.audio_url or a.audio_file
+        vid = "a" + hashlib.sha1(src.encode()).hexdigest()[:10]
+        v = {"id": vid, "url": a.audio_url or src}
+        d = WORK / vid
+        d.mkdir(parents=True, exist_ok=True)
+        raw = d / "source"
+        if not raw.exists():
+            if a.audio_url:
+                download(a.audio_url, raw)
+            else:
+                raw.write_bytes((ROOT / a.audio_file).read_bytes())
+        if not (d / "audio.mp3").exists():
+            sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-vn", "-ac", "1", "-b:a", "96k", str(d / "audio.mp3"))
+    elif a.url:
+        vid = re.search(r"(?:v=|youtu\.be/|shorts/|live/)([\w-]{11})", a.url).group(1)
+        v = {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}"}
+    elif a.test_seconds and (cached := sorted(WORK.glob("*/words.json"), key=lambda f: f.stat().st_mtime)):
+        # test run without a URL: reuse the last downloaded lecture instead of asking YouTube again
+        vid = cached[-1].parent.name
+        v = {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}"}
+        print("test: reusing cached lecture", vid)
+    else:
+        v = None
+    auto = v is None
+    # lectures already in our stock / processed list came from the source channel listing earlier
+    # (a cached test run reuses them; YouTube often refuses metadata on CI) – the AI check still runs
+    stocked = set(json.loads((WORK / "stock.json").read_text())) if (WORK / "stock.json").exists() else set()
+    stocked |= set(json.loads(STATE.read_text())) if STATE.exists() else set()
+    skipped: set[str] = set()
+    for _ in range(4):  # a blocked lecture: take the next one (automatic mode only)
+        if auto:
+            v = pick_video(skipped)
+        print("Lecture:", v)
+        d = WORK / v["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        if (got := safe_lecture(v, d, manual=bool(a.audio_url or a.audio_file), listed=auto or v["id"] in stocked,
+                                persist=not a.test_seconds)):
+            audio, words = got
+            break
+        skipped.add(v["id"])
+        if not auto:
+            return None  # explicit lecture was blocked: nothing is rendered
+    else:
+        sys.exit("Xavfsiz ma'ruza topilmadi (ketma-ket bloklandi).")
+    beats = make_beats(words)
+    (d / "beats.json").write_text(json.dumps(beats, ensure_ascii=False, indent=1))
+    if a.test_seconds and (d / "plan.json").exists():
+        (d / "plan.json").unlink()
+    p = plan(beats, d)
+    for n, clip in enumerate(p["clips"], 1):
+        if not a.test_seconds:
+            clip = add_hook(clip, beats, d)
+        t_start = beats[clip["start_i"]]["start"]
+        for b in clip["beats"]:
+            b["_t"] = beats[b["i"]]["start"] - t_start
+        if a.test_seconds:
+            last = max(b["i"] for b in clip["beats"] if b["_t"] < a.test_seconds)
+            clip["end_i"] = last
+            clip["beats"] = [b for b in clip["beats"] if b["i"] <= last]
+        assets = None if a.plan_only else generate(clip, f"{v['id']}_{n}", a.test_seconds or None)
+        if assets is not None:
+            ok = sum(1 for src in assets.values() if src and "placeholder" not in src)
+            need = CFG.get("min_image_share", 0.8) * len(clip["beats"])
+            if ok < need:
+                # never publish a reel without pictures: fail loudly, a later schedule retries
+                sys.exit(f"::error::Rasmlar yetarli emas ({ok}/{len(clip['beats'])}) – Kaggle navbati yoki "
+                         "kunlik limitlar. Reel chiqarilmadi, keyingi rejali ishga tushishda qayta uriniladi.")
+        if assets and CFG.get("depth_parallax", True):
+            from depth import depth_for_folder
+
+            print("depth maps:", depth_for_folder(PUBLIC / "clips" / f"{v['id']}_{n}"), flush=True)
+        build_props(v, audio, words, beats, clip, n, assets)
+        if not a.test_seconds:
+            try:
+                import flow_queue
+
+                flow_queue.mark_used(f"{v['id']}_{n}")
+            except Exception as e:  # noqa: BLE001
+                print("flow queue cleanup skipped:", e, flush=True)
+        if a.test_seconds:
+            break
+    if a.test_seconds:
+        return  # a test run does not mark the lecture as processed
+    done = json.loads(STATE.read_text()) if STATE.exists() else []
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps(sorted(set(done) | {v["id"]}), indent=1))
+
+
+if __name__ == "__main__":
+    main()

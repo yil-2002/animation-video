@@ -1,0 +1,11 @@
+yt-dlp[default]
+groq
+anthropic
+fal-client
+google-genai
+onnxruntime
+kaggle
+six
+numpy
+pillow
+# faster-whisper   # transcriber="local" uchun
