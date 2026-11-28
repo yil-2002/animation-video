@@ -1,0 +1,404 @@
+{
+ "audioSrc": "clips/jU-4z2RG1js_1/voice.mp3",
+ "durationMs": 21923,
+ "outroMs": 400,
+ "sfx": true,
+ "brand": "SIROAT ESHIGI",
+ "logo": "none",
+ "beats": [
+  {
+   "startMs": 0,
+   "endMs": 2150,
+   "src": "clips/jU-4z2RG1js_1/b057.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b057.depth.png",
+   "focus": [
+    0.479,
+    0.612
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "none",
+   "words": [
+    {
+     "text": "sizlardan",
+     "startMs": 70,
+     "endMs": 543,
+     "highlight": false
+    },
+    {
+     "text": "qaysi",
+     "startMs": 543,
+     "endMs": 903,
+     "highlight": false
+    },
+    {
+     "text": "biringiz,",
+     "startMs": 903,
+     "endMs": 2203,
+     "highlight": false
+    }
+   ],
+   "emph": 1.0
+  },
+  {
+   "startMs": 2150,
+   "endMs": 4910,
+   "src": "clips/jU-4z2RG1js_1/b058.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b058.depth.png",
+   "focus": [
+    0.441,
+    0.604
+   ],
+   "leak": false,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "tong",
+     "startMs": 2203,
+     "endMs": 2363,
+     "highlight": true
+    },
+    {
+     "text": "ottirgani",
+     "startMs": 2363,
+     "endMs": 2983,
+     "highlight": false
+    },
+    {
+     "text": "da,",
+     "startMs": 2983,
+     "endMs": 3823,
+     "highlight": false
+    },
+    {
+     "text": "oʻzini",
+     "startMs": 3823,
+     "endMs": 4063,
+     "highlight": false
+    },
+    {
+     "text": "ahli",
+     "startMs": 4063,
+     "endMs": 4403,
+     "highlight": false
+    },
+    {
+     "text": "oilasi",
+     "startMs": 4403,
+     "endMs": 4963,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 4910,
+   "endMs": 7070,
+   "src": "clips/jU-4z2RG1js_1/b059.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b059.depth.png",
+   "focus": [
+    0.499,
+    0.651
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "da,",
+     "startMs": 4963,
+     "endMs": 5143,
+     "highlight": false
+    },
+    {
+     "text": "xotir",
+     "startMs": 5143,
+     "endMs": 5443,
+     "highlight": false
+    },
+    {
+     "text": "jam",
+     "startMs": 5443,
+     "endMs": 5623,
+     "highlight": true
+    },
+    {
+     "text": "boʻlsa,",
+     "startMs": 5623,
+     "endMs": 7123,
+     "highlight": false
+    }
+   ],
+   "emph": 0.39
+  },
+  {
+   "startMs": 7070,
+   "endMs": 9230,
+   "src": "clips/jU-4z2RG1js_1/b060.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b060.depth.png",
+   "focus": [
+    0.457,
+    0.666
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "none",
+   "words": [
+    {
+     "text": "badani",
+     "startMs": 7123,
+     "endMs": 7543,
+     "highlight": false
+    },
+    {
+     "text": "sogʻlom",
+     "startMs": 7543,
+     "endMs": 7923,
+     "highlight": false
+    },
+    {
+     "text": "boʻlsa,",
+     "startMs": 7923,
+     "endMs": 9283,
+     "highlight": false
+    }
+   ],
+   "emph": 1.0
+  },
+  {
+   "startMs": 9230,
+   "endMs": 11110,
+   "src": "clips/jU-4z2RG1js_1/b061.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b061.depth.png",
+   "focus": [
+    0.499,
+    0.675
+   ],
+   "leak": false,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "bir",
+     "startMs": 9283,
+     "endMs": 9443,
+     "highlight": false
+    },
+    {
+     "text": "kunlik",
+     "startMs": 9443,
+     "endMs": 9803,
+     "highlight": false
+    },
+    {
+     "text": "taʼomi",
+     "startMs": 9803,
+     "endMs": 10203,
+     "highlight": true
+    },
+    {
+     "text": "boʻlsa,",
+     "startMs": 10203,
+     "endMs": 11163,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 11110,
+   "endMs": 13710,
+   "src": "clips/jU-4z2RG1js_1/b062.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b062.depth.png",
+   "focus": [
+    0.558,
+    0.571
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "none",
+   "words": [
+    {
+     "text": "goʻyo,",
+     "startMs": 11163,
+     "endMs": 11763,
+     "highlight": false
+    },
+    {
+     "text": "unga",
+     "startMs": 11763,
+     "endMs": 12003,
+     "highlight": false
+    },
+    {
+     "text": "butun",
+     "startMs": 12003,
+     "endMs": 12383,
+     "highlight": false
+    },
+    {
+     "text": "dunyo",
+     "startMs": 12383,
+     "endMs": 12723,
+     "highlight": true
+    },
+    {
+     "text": "jamlab",
+     "startMs": 12723,
+     "endMs": 13283,
+     "highlight": false
+    },
+    {
+     "text": "berilgan",
+     "startMs": 13283,
+     "endMs": 13763,
+     "highlight": false
+    }
+   ],
+   "emph": 1.0
+  },
+  {
+   "startMs": 13710,
+   "endMs": 17490,
+   "src": "clips/jU-4z2RG1js_1/b063.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b063.depth.png",
+   "focus": [
+    0.551,
+    0.654
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "dekdir.",
+     "startMs": 13763,
+     "endMs": 14643,
+     "highlight": false
+    },
+    {
+     "text": "Buni",
+     "startMs": 14163,
+     "endMs": 15923,
+     "highlight": false
+    },
+    {
+     "text": "da",
+     "startMs": 15923,
+     "endMs": 16043,
+     "highlight": false
+    },
+    {
+     "text": "taomi",
+     "startMs": 16043,
+     "endMs": 16343,
+     "highlight": false
+    },
+    {
+     "text": "bor,",
+     "startMs": 16343,
+     "endMs": 17543,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 17490,
+   "endMs": 20090,
+   "src": "clips/jU-4z2RG1js_1/b064.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b064.depth.png",
+   "focus": [
+    0.495,
+    0.668
+   ],
+   "leak": false,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "tani",
+     "startMs": 17543,
+     "endMs": 17903,
+     "highlight": false
+    },
+    {
+     "text": "sogʻ,",
+     "startMs": 17903,
+     "endMs": 18863,
+     "highlight": true
+    },
+    {
+     "text": "bir",
+     "startMs": 18863,
+     "endMs": 19063,
+     "highlight": false
+    },
+    {
+     "text": "kunlik",
+     "startMs": 19063,
+     "endMs": 19263,
+     "highlight": false
+    },
+    {
+     "text": "ovqati",
+     "startMs": 19263,
+     "endMs": 19683,
+     "highlight": false
+    },
+    {
+     "text": "bor,",
+     "startMs": 19683,
+     "endMs": 20143,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 20090,
+   "endMs": 21523,
+   "src": "clips/jU-4z2RG1js_1/b065.jpg",
+   "depth": "clips/jU-4z2RG1js_1/b065.depth.png",
+   "focus": [
+    0.502,
+    0.665
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "none",
+   "words": [
+    {
+     "text": "tinch.",
+     "startMs": 20143,
+     "endMs": 20923,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  }
+ ],
+ "hook": {
+  "text": "Siz dunyodagi eng baxtli insonlardan birimisiz?",
+  "ms": 3000
+ },
+ "endCta": "Kerakli insonga yuboring\nsaqlab qo'ying",
+ "cover": {
+  "src": "clips/jU-4z2RG1js_1/b057.jpg",
+  "title": "Eng Baxtli Odam",
+  "speaker": "Abdulloh domla"
+ },
+ "_meta": {
+  "source": "https://www.youtube.com/watch?v=jU-4z2RG1js",
+  "t0": 161.36,
+  "t1": 182.88342,
+  "title": "Siz dunyodagi eng baxtli insonlardan birimisiz?",
+  "caption": "Qalbingizda tinchlik va bir kunlik rizqingiz bo'lsa, siz allaqachon eng boy insonsiz. Ko'pincha topolmagan narsalarimiz ortidan quvib, boriga shukr qilishni unutib qo'yamiz. Aslida haqiqiy saodat — ko'p narsaga ega bo'lishda emas, baraka va xotirjamlikdadir.\n\nShu gapga muhtoj insonga yuboring. O'zingiz uchun saqlab qo'ying.\n\n#abdullohdomla #ma'ruza #baxt #xotirjamlik #hikmat",
+  "cold_open": [],
+  "hook_frame": false,
+  "shot_mix": "",
+  "cover_style": "beat0",
+  "style_v": 3
+ }
+}
