@@ -84,7 +84,7 @@ def sheet_message(cast: list[dict], head: str) -> str:
     who = " ".join(f"({chr(65 + k)}) {c['look']}." for k, c in enumerate(cast))
     return (f"Make me 1 picture with {MODEL_NAME} in a 9:16 vertical aspect ratio, full-bleed with no border: a "
             f"'Character reference sheet'. The {len(cast)} recurring character(s) of this story stand side by side, "
-            f"full body, seen only from directly behind (faces never visible), on a plain warm cream paper "
+            f"full body, three-quarter silhouettes with faces in shadow and featureless (no eyes, nose or mouth drawn), on a plain warm cream paper "
             f"background, nothing else in the picture, no text. Characters: {who} "
             + (f"Style: {head} " if head else "") + "Do not ask follow-up questions, just generate it.")
 
@@ -92,7 +92,7 @@ def sheet_message(cast: list[dict], head: str) -> str:
 HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared palette and light; it must stop the scroll "
              "in a feed of pale pictures: one big subject or a close view, strong light-and-shadow contrast, more "
              "saturated colour, ideally a split composition (left half dark and rainy, right half in warm golden "
-             "light); still the same hand-drawn watercolour look, people only from directly behind; take only the "
+             "light); still the same hand-drawn watercolour look, people only as featureless silhouettes (faces in shadow, golden rim light); take only the "
              "characters' looks from the reference sheet, not its pale light. Its own style: ")
 
 

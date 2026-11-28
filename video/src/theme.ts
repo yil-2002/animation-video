@@ -24,9 +24,10 @@ for (const sub of ["latin", "latin-ext"]) {
 
 // Measured from the reference reels.
 export const theme = {
-  ink: "#173a2c", // caption text – deep green
-  inkSoft: "rgba(23,58,44,0.45)", // word that is just appearing
-  highlight: "#94621f", // keyword – deep ochre (the light #b48a52 vanished on the cream glow)
-  glow: "rgba(246,240,228,0.92)", // cream caption glow
+  ink: "#FFFFFF", // caption text – white, dark outline
+  inkSoft: "rgba(255,255,255,0.85)", // word that is just appearing
+  highlight: "#FFD54F", // keyword – gold
+  glow: "rgba(246,240,228,0.92)", // cream glow (logo)
+  outline: "rgba(10,20,16,0.9)", // caption / title outline
   brand: "#2f5a46",
 };

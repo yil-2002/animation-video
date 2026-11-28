@@ -193,7 +193,8 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
 
 # ------------------------------------------------------------------ 4
 def make_beats(words: list[dict]) -> list[dict]:
-    """Phrases of ~2-4 s / max 6 words (caption fits 2 lines): cut on punctuation, pauses or length."""
+    """Phrases of ~2-3 s / max 6 words (caption fits 2 lines): cut on punctuation, pauses or length.
+    Top Shorts change the picture every 2-4 s; 3 s is our ceiling."""
     beats, cur = [], []
     for i, w in enumerate(words):
         cur.append(w)
@@ -201,7 +202,7 @@ def make_beats(words: list[dict]) -> list[dict]:
         span = w["end"] - cur[0]["start"]
         pause = (nxt["start"] - w["end"]) if nxt else 9
         punct = re.search(r"[.!?…,;:]$", w["text"])
-        if (span >= 1.8 and (punct or pause > 0.45)) or span >= 4.0 or len(cur) >= 6 or pause > 1.2 or nxt is None:
+        if (span >= 1.8 and (punct or pause > 0.45)) or span >= 3.0 or len(cur) >= 6 or pause > 1.2 or nxt is None:
             beats.append({"i": len(beats), "start": round(cur[0]["start"], 2), "end": round(cur[-1]["end"], 2),
                           "w0": i - len(cur) + 1, "w1": i, "text": " ".join(x["text"] for x in cur)})
             cur = []
@@ -270,9 +271,11 @@ tarixiy kadr ber; metaforalar (ildiz, zinapoya, daraxt) zamonsiz bo'lishi mumkin
 
 QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi – ular haqida gap ketsa
 manzara, masjid, yopiq kitob, yo'l, osmon kabi ramziy kadr ber.
-YUZ KO'RINMASIN: odamni faqat orqadan, uzoqdan kichik figura, siluet yoki faqat qo'llar/yelka kadrda
-qilib tasvirla ("seen from behind", "close-up of hands", "small distant figure"). Yuzga yaqin plan berma.
-Yon tomondan (profil) va yarim-orqadan (3/4) ko'rinish ham TAQIQ – faqat sof orqadan, bosh sahna ichiga qaragan.
+YUZ CHIZGILARI YO'Q: odam yarim-old (3/4) yoki yon tomondan, orqadan yoki uzoqdan ko'rinishi mumkin, lekin yuzi
+doim soyada, chizgisiz siluet (ko'z, qosh, burun, og'iz CHIZILMAYDI), orqasidan iliq oltin kontur nur (rim-light)
+("three-quarter silhouette, face in deep shadow, featureless, golden rim light"). His-tuyg'uni gavda, bosh egilishi,
+qo'l harakati va yorug'lik beradi. Yuzga yaqin plan berma. Ma'no ruxsat bersa odamsiz kinematografik muhit kadri
+ber (tungi shahar, masjid nuri, yomg'irli oyna, ochilayotgan eshik, yo'l) – kamera harakatiga mos keng kadr.
 "cast.look"da yuz belgilari (soqol, ko'z, burun, yuz ifodasi) YOZILMASIN – faqat soch, bosh kiyim, kiyim, gavda.
 YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati so'rama – kitob bo'lsa faqat yopiq.
 ANATOMIYA (rasm modeli zaif): qo'l va barmoqlarni makro yaqin planda KO'RSATMA (kaft yaqindan – yo'q); qo'l faqat
@@ -628,10 +631,10 @@ def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
 
 
 QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
-             '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false}. The second image is the bottom edge of the same picture, enlarged. face = ANY part of a human face is '
-             "visible: eyes, eyebrows, nose, mouth, cheek, jaw or beard line – side profiles and 3/4 rear views where "
-             "the cheek or nose shows DO count. Only a pure back view (back of the head, hair, ears) or a figure "
-             "smaller than 1/10 of the picture height is allowed. Be strict: if unsure, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems. "
+             '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
+             "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard. A silhouette, a back view or a "
+             "three-quarter / side view whose face is in shadow and featureless (only an outline, no features drawn) "
+             "is allowed. Be strict about features: if eyes, nose or mouth are recognisable, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems. "
              "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
              "(check the enlarged bottom edge carefully). "
              "anatomy = any person has wrong proportions: oversized or tiny hands/arms, extra or missing fingers "
@@ -719,7 +722,6 @@ def qa_image(path: Path) -> list[str]:
         if v is None:
             raise last
         strip.unlink(missing_ok=True)
-        v = _loads_lenient(r.text)
         if v.get("signature") and not v.get("text"):
             crop_signature(path)  # cheap fix: zoom in from the top, the edge with the scribble falls outside
             print(f"qa: {path.name} signature cropped away", flush=True)
@@ -739,7 +741,8 @@ def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
-        extra = (" IMPORTANT: absolutely no visible faces, show people only from behind." if "face" in problems else "")
+        extra = (" IMPORTANT: no facial features at all - faces turned into deep shadow, featureless silhouette with"
+                  " golden rim light, or show the person from behind." if "face" in problems else "")
         extra += (" IMPORTANT: absolutely no letters, symbols or writing anywhere." if "text" in problems else "")
         extra += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
                   "hands not in focus, correct proportions." if "anatomy" in problems else "")
@@ -957,11 +960,13 @@ def beat_prompt(clip: dict, b: dict) -> str:
     # say the head count outright: a plural "People ..." made the model add crowds and women nobody asked for
     n = len(b.get("cast", []))
     if n == 1:
-        back = (" Exactly one person in the picture, alone, seen only from directly behind, back of the head,"
-                " face never visible; no other people anywhere, no crowd, no passers-by.")
+        back = (" Exactly one person in the picture, alone, a three-quarter or rear silhouette, face turned into"
+                " deep shadow and completely featureless (no eyes, no eyebrows, no nose, no mouth drawn), outlined"
+                " by a warm golden rim light; no other people anywhere, no crowd, no passers-by.")
     elif n > 1:
-        back = (f" Exactly {n} people in the picture, all seen only from directly behind, backs of the heads,"
-                " faces never visible; no other people anywhere, no crowd, no passers-by.")
+        back = (f" Exactly {n} people in the picture, three-quarter or rear silhouettes, faces in deep shadow and"
+                " completely featureless (no eyes, no eyebrows, no nose, no mouth drawn), warm golden rim light;"
+                " no other people anywhere, no crowd, no passers-by.")
     else:
         back = " No people in the picture."
     if n:
@@ -1718,8 +1723,7 @@ def main() -> None:
         (d / "plan.json").unlink()
     p = plan(beats, d)
     for n, clip in enumerate(p["clips"], 1):
-        if not a.test_seconds:
-            clip = add_hook(clip, beats, d)
+        clip = add_hook(clip, beats, d)  # test cuts too: the 0-3 s headline is what we test
         t_start = beats[clip["start_i"]]["start"]
         for b in clip["beats"]:
             b["_t"] = beats[b["i"]]["start"] - t_start

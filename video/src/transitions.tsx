@@ -29,21 +29,21 @@ export const planCuts = (beats: Beat[], fps: number): Cut[] => {
     sinceWhip++;
     if (cur.leak) {
       const k = newThought++ % 3;
-      c = k === 0 ? { kind: "glow", frames: f(0.7) } : k === 1 ? { kind: "focus", frames: f(0.6) } : { kind: "dream", frames: f(0.8) };
+      c = k === 0 ? { kind: "glow", frames: f(0.25) } : k === 1 ? { kind: "focus", frames: f(0.25) } : { kind: "dream", frames: f(0.25) };
     } else if ((cur.emph ?? 0) >= 0.7 && sinceWhip >= 4 && short >= 1.2) {
       // the speaker hits a word hard: a quick motion-blurred whip lands the new picture on the accent.
       // Rare on purpose (every 4th cut at most) – a sliding picture otherwise reads as drift.
-      c = { kind: "whip", frames: f(0.3), dir: i % 2 ? "from-right" : "from-left" };
+      c = { kind: "whip", frames: f(0.2), dir: i % 2 ? "from-right" : "from-left" };
       sinceWhip = 0;
     } else if (prev.motion === "zoomIn" && cur.motion === "zoomIn") {
-      c = { kind: "push", frames: f(0.5) };
+      c = { kind: "push", frames: f(0.25) };
     } else if (prev.motion === "zoomOut" && cur.motion === "zoomOut") {
-      c = { kind: "pull", frames: f(0.5) };
+      c = { kind: "pull", frames: f(0.25) };
     } else {
-      c = { kind: "dissolve", frames: f(0.45) };
+      c = { kind: "dissolve", frames: f(0.25) };
     }
-    if (c.kind === last && !cur.leak && c.kind !== "whip") c = { kind: "dissolve", frames: f(0.45) };
-    if (c.kind === last && c.kind === "dissolve") c = { kind: "focus", frames: f(0.5) };
+    if (c.kind === last && !cur.leak && c.kind !== "whip") c = { kind: "dissolve", frames: f(0.25) };
+    if (c.kind === last && c.kind === "dissolve") c = { kind: "focus", frames: f(0.25) };
     c.frames = Math.max(4, Math.min(c.frames, Math.floor((short * fps) / 2)));
     cuts.push(c);
     last = c.kind;
@@ -62,7 +62,8 @@ export const pictureStarts = (beats: Beat[], cuts: Cut[], edges: number[], fps: 
     const gapF = Math.floor((gapMs / 1000) * fps);
     const lead = Math.min(gapF, Math.round(cuts[i - 1].frames * 0.6));
     // keep every picture on screen at least its own transition + a few frames
-    const min = starts[i - 1] + (i > 1 ? cuts[i - 2].frames : 0) + 4;
+    // the first cut never starts before ~0.4 s: frame 0 is always a clean, fully readable picture
+    const min = starts[i - 1] + (i > 1 ? cuts[i - 2].frames : 0) + (i > 1 ? 4 : Math.round(0.4 * fps));
     starts.push(Math.max(min, edges[i] - lead));
   }
   return starts;

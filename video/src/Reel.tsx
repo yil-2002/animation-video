@@ -1,6 +1,6 @@
 import React from "react";
 import { Audio } from "@remotion/media";
-import { AbsoluteFill, Easing, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { sans, theme } from "./theme";
 import { TransitionSeries } from "@remotion/transitions";
 import { Captions } from "./Captions";
@@ -101,54 +101,62 @@ export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, lo
   );
 };
 
-// End card after the last word: cream wash, logo settles from 92 %, brand name fades in under it.
+// End mark after the last word: no curtain (the last picture stays visible so the reel loops cleanly);
+// just the small logo + brand name over a soft dark scrim at the bottom.
 const BrandCard: React.FC<{ brand: string }> = ({ brand }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const o = interpolate(frame, [0, 0.45 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const t = interpolate(frame, [0.25 * fps, 0.7 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const o = interpolate(frame, [0, 0.3 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
-    <AbsoluteFill style={{ backgroundColor: `rgba(244,239,230,${0.94 * o})`, justifyContent: "center", alignItems: "center" }}>
-      <Img src={staticFile("brand/siroat-eshigi-logo.png")} style={{ height: 360, opacity: o, scale: String(0.92 + 0.08 * o) }} />
-      <div style={{ marginTop: 28, fontFamily: sans, fontWeight: 700, fontSize: 44, letterSpacing: 4, color: theme.brand, opacity: t, translate: `0px ${(1 - t) * 12}px` }}>
-        {brand}
+    <AbsoluteFill style={{ pointerEvents: "none", opacity: o }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 120, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <Img src={staticFile("brand/siroat-eshigi-logo.png")} style={{ height: 110, filter: "drop-shadow(0 0 10px rgba(10,18,15,0.6))" }} />
+        <div style={{ marginTop: 8, fontFamily: sans, fontWeight: 700, fontSize: 30, letterSpacing: 3, color: "#FFFFFF", textShadow: TITLE_SHADOW }}>{brand}</div>
       </div>
     </AbsoluteFill>
   );
 };
 
-const TITLE_GLOW =
-  "0 0 12px rgba(252,248,238,1), 0 0 26px rgba(252,248,238,1), 0 0 48px rgba(252,248,238,0.95), 0 0 80px rgba(252,248,238,0.85)";
+const TITLE_SHADOW = "0 4px 16px rgba(10,20,16,0.75), 0 0 4px rgba(10,20,16,0.9)";
+const TITLE_STROKE = { WebkitTextStroke: `3px ${theme.outline}`, paintOrder: "stroke fill" } as const;
+
+// first line / words in gold: the planner's highlight is not passed to the hook, so the last 1-2 words
+// of the title (usually the question's key) are gold. Whitespace-safe, keeps the original text.
+const goldTail = (text: string) => {
+  const parts = text.split(/(\s+)/);
+  const words = parts.map((p, i) => [p, i] as const).filter(([p]) => p.trim());
+  const n = words.length >= 5 ? 2 : words.length >= 2 ? 1 : 0;
+  const gold = new Set(words.slice(words.length - n).map(([, i]) => i));
+  return parts.map((p, i) => (gold.has(i) ? <span key={i} style={{ color: "#FFD54F" }}>{p}</span> : p));
+};
 
 // Hook title: the first ~3 s tell the viewer what question this reel answers (first frame = the cover too).
-// Pops in on frame 0 already readable (no fade from nothing: the thumbnail and the first 0.3 s matter most).
+// Fully visible on frame 0 (no entry animation): the thumbnail and the first 0.3 s matter most.
 export const HookTitle: React.FC<{ text: string }> = ({ text }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const pop = interpolate(frame, [0, 0.25 * fps], [0.92, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.4)) });
-  const out = interpolate(frame, [durationInFrames - 0.35 * fps, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const out = interpolate(frame, [durationInFrames - 0.2 * fps, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ opacity: out, pointerEvents: "none" }}>
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(246,240,228,0.85) 0%, rgba(246,240,228,0.55) 30%, rgba(246,240,228,0) 45%)" }} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,18,15,0.72) 0%, rgba(10,18,15,0.5) 30%, rgba(10,18,15,0) 48%)" }} />
       <div
         style={{
           position: "absolute",
-          top: 250,
-          left: 80,
-          right: 80,
+          top: 230,
+          left: 70,
+          right: 70,
           textAlign: "center",
           fontFamily: sans,
           fontWeight: 800,
-          fontSize: text.length > 42 ? 70 : 82,
+          fontSize: text.length > 60 ? 74 : 86,
           lineHeight: 1.12,
-          color: theme.ink,
-          textShadow: TITLE_GLOW,
-          transform: `scale(${pop})`,
-          transformOrigin: "50% 0%",
+          color: "#FFFFFF",
+          textShadow: TITLE_SHADOW,
           textWrap: "balance",
+          ...TITLE_STROKE,
         }}
       >
-        {text}
+        {goldTail(text)}
       </div>
     </AbsoluteFill>
   );
@@ -163,34 +171,45 @@ const CornerLogo: React.FC = () => (
   />
 );
 
-// Last ~2.4 s: a quiet nudge to send/save. Sends to a friend were the strongest signal of the best reel
-// (93 sends, 47 saves vs 3 comments), so the closing line asks for exactly that.
+// Last ~3 s: a nudge to send/save as a high-contrast pill over the last picture (no curtain, loop-friendly).
+// Sends to a friend were the strongest signal of the best reel (93 sends, 47 saves vs 3 comments).
 const EndCta: React.FC<{ text: string }> = ({ text }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const start = durationInFrames - Math.round(2.4 * fps);
+  const start = durationInFrames - Math.round(3 * fps);
   if (frame < start) return null;
-  const o = interpolate(frame, [start, start + 0.35 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const o = interpolate(frame, [start, start + 0.25 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ opacity: o, pointerEvents: "none" }}>
       <div
         style={{
           position: "absolute",
-          top: 250,
+          top: 330,
           left: 90,
           right: 90,
-          textAlign: "center",
-          fontFamily: sans,
-          fontWeight: 800,
-          fontSize: 62,
-          lineHeight: 1.15,
-          whiteSpace: "pre-line",
-          color: theme.ink,
-          textShadow: TITLE_GLOW,
-          textWrap: "balance",
+          display: "flex",
+          justifyContent: "center",
         }}
       >
-        {text}
+        <div
+          style={{
+            textAlign: "center",
+            fontFamily: sans,
+            fontWeight: 800,
+            fontSize: 54,
+            lineHeight: 1.18,
+            whiteSpace: "pre-line",
+            color: "#FFFFFF",
+            background: "rgba(10,18,15,0.78)",
+            border: "3px solid #FFD54F",
+            borderRadius: 56,
+            padding: "26px 52px",
+            boxShadow: "0 8px 30px rgba(0,0,0,0.35)",
+            textWrap: "balance",
+          }}
+        >
+          {text}
+        </div>
       </div>
     </AbsoluteFill>
   );

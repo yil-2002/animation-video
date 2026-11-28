@@ -11,7 +11,7 @@ import { sans, serif, theme } from "./theme";
 // ideas, kept calm: 6 % pop, no bounce). Each new line rises in softly instead of jumping in.
 // `words` are relative to the beat start (the parent <Sequence>).
 
-const MAX_CHARS = 20; // ~ one line at 66px Inter ExtraBold inside the Instagram safe width
+const MAX_CHARS = 26; // two centered lines at 74px Inter ExtraBold fit the safe width
 
 const toLines = (words: Word[]): Word[][] => {
   const lines: Word[][] = [];
@@ -31,8 +31,9 @@ const toLines = (words: Word[]): Word[][] => {
   return lines;
 };
 
-const GLOW =
-  "0 0 10px rgba(252,248,238,1), 0 0 22px rgba(252,248,238,1), 0 0 40px rgba(252,248,238,0.95), 0 0 70px rgba(252,248,238,0.8)";
+// dark outline (-webkit-text-stroke, painted behind the fill) + soft dark shadow: readable on any picture
+const GLOW = "0 4px 14px rgba(10,20,16,0.7), 0 0 4px rgba(10,20,16,0.9)";
+const OUTLINE = { WebkitTextStroke: `3px ${theme.outline}`, paintOrder: "stroke fill" } as const;
 
 const LOGO_GLOW = "drop-shadow(0 0 12px rgba(252,248,238,1)) drop-shadow(0 0 22px rgba(252,248,238,0.9))";
 
@@ -59,7 +60,7 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
       style={{
         position: "absolute",
         // y 1500+ is covered by Instagram's caption, username and buttons: keep the line above it
-        top: 1250,
+        top: 1180,
         left: 0,
         right: 0,
         display: "flex",
@@ -67,20 +68,24 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
         alignItems: "center",
       }}
     >
+      {/* subtle dark scrim behind the caption area */}
+      <div style={{ position: "absolute", top: -120, left: 0, right: 0, height: 440, background: "linear-gradient(180deg, rgba(10,18,15,0) 0%, rgba(10,18,15,0.38) 50%, rgba(10,18,15,0) 100%)", zIndex: -1 }} />
       <div
         style={{
           display: "flex",
           justifyContent: "center",
-          columnGap: 16,
+          columnGap: 18,
           fontFamily: sans,
           fontWeight: 800,
-          fontSize: 66,
-          lineHeight: 1.2,
-          whiteSpace: "nowrap",
+          fontSize: 74,
+          lineHeight: 1.18,
+          flexWrap: "wrap", // a chunk of <= MAX_CHARS wraps into at most 2 centered lines
+          rowGap: 4,
+          textAlign: "center",
           alignItems: "baseline",
-          padding: "0 110px 0 70px", // right side: Instagram's like/comment buttons
-          opacity: 0.2 + 0.8 * rise,
-          transform: `translateY(${(1 - rise) * 18}px)`,
+          padding: "0 120px 0 60px", // right side: Instagram's like/comment buttons
+          opacity: 0.85 + 0.15 * rise,
+          transform: `translateY(${(1 - rise) * 14}px)`,
         }}
       >
         {line.map((w, i) => {
@@ -100,7 +105,7 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
                 const at = w.startMs - 30 + k * per; // 30 ms lead: the eye catches up with the ear
                 const t = interpolate(ms, [at, at + 45], [0, 1], clampE);
                 return (
-                  <span key={k} style={{ opacity: 0.5 + 0.5 * t, filter: t < 1 ? `blur(${(1 - t) * 1.5}px)` : undefined }}>
+                  <span key={k} style={{ opacity: 0.85 + 0.15 * t }}>
                     {c}
                   </span>
                 );
@@ -120,7 +125,8 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
           fontFamily: sans,
           fontWeight: 500,
           fontSize: 28,
-          color: theme.brand,
+          color: "#FFFFFF",
+          textShadow: GLOW,
           opacity: 0.9,
         }}
       >
@@ -133,19 +139,21 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
 // One caption word. Emphasis words: serif italic, ochre, a gentle scale pop when spoken and a
 // brush stroke drawn left → right under them.
 const Word: React.FC<{ hl: boolean; pop: number; stroke: number; children: React.ReactNode }> = ({ hl, pop, stroke, children }) => {
-  if (!hl) return <span style={{ color: theme.ink, textShadow: GLOW }}>{children}</span>;
+  if (!hl) return <span style={{ color: theme.ink, textShadow: GLOW, whiteSpace: "nowrap", ...OUTLINE }}>{children}</span>;
   const scale = 0.94 + 0.06 * pop;
   return (
     <span
       style={{
         position: "relative",
         display: "inline-block",
+        whiteSpace: "nowrap",
         fontFamily: serif,
         fontStyle: "italic",
         fontWeight: 700,
-        fontSize: 74,
+        fontSize: 82,
         color: theme.highlight,
         textShadow: GLOW,
+        ...OUTLINE,
         transform: `scale(${scale})`,
         transformOrigin: "50% 70%",
       }}
@@ -158,7 +166,7 @@ const Word: React.FC<{ hl: boolean; pop: number; stroke: number; children: React
           bottom: 4,
           height: 12,
           borderRadius: 8,
-          background: "rgba(180,138,82,0.45)",
+          background: "rgba(255,213,79,0.4)",
           transform: `scaleX(${stroke}) rotate(-1.2deg)`,
           transformOrigin: "0% 50%",
           zIndex: -1,

@@ -130,8 +130,8 @@ export const BeatScene: React.FC<{ beat: Beat; index: number; leadS?: number }> 
   const [fx, fy] = beat.focus ?? [0.5, 0.5]; // Ken Burns toward the subject (from the depth map)
   // camera "punch" when the phrase starts on a strong vocal accent: +3 %, eases off in ~0.4 s
   const punch = 1 + 0.03 * emph * Math.exp(-Math.max(0, frame / fps - leadS) / 0.18);
-  // only the very first picture fades in; every other one arrives through its transition
-  const opacity = index === 0 ? interpolate(frame, [0, 0.16 * fps], [0, 1], clamp) : 1;
+  // frame 0 must be fully readable: no fade-in on the first picture
+  const opacity = 1;
   const style: React.CSSProperties = {
     width: "100%",
     height: "100%",
