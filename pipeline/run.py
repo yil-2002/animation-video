@@ -1034,13 +1034,16 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
     folder = PUBLIC / "clips" / clip_id
     folder.mkdir(parents=True, exist_ok=True)
 
+    # max_animated_beats 0 = stills only: no Wan/fal clips, and clips cached by older runs are not used either
+    anim_on = CFG.get("max_animated_beats", 0) > 0
+
     def full_prompt(b: dict) -> str:
         return beat_prompt(clip, b)
 
     def one(b: dict, ref: Path | None = None) -> tuple[int, str]:
         img = folder / f"b{b['i']:03d}.jpg"
         vid = folder / f"b{b['i']:03d}.mp4"
-        if vid.exists():
+        if anim_on and vid.exists():
             return b["i"], f"clips/{clip_id}/{vid.name}"
         prompt = full_prompt(b)
         url = None
@@ -1065,7 +1068,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
 
         # Mac first: if it is online, order exactly the missing pictures of this clip and wait for them
         need = {b["i"]: full_prompt(b) for b in beats if not (folder / f"b{b['i']:03d}.jpg").exists()
-                and not (folder / f"b{b['i']:03d}.mp4").exists()}
+                and not (anim_on and (folder / f"b{b['i']:03d}.mp4").exists())}
         have = flow_queue.results(clip_id)
         need = {i: pr for i, pr in need.items() if i not in have}
         if need and CFG.get("flow_first", True):
@@ -1190,7 +1193,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 fit_clip(raw, vid, durs.get(b["i"], 3.0))
             except Exception as e:  # noqa: BLE001 – the still stays
                 print(f"fal i2v b{b['i']:03d} failed -> still: {str(e)[:160]}", flush=True)
-        if vid.exists():
+        if anim_on and vid.exists():
             out[b["i"]] = f"clips/{clip_id}/{vid.name}"
     print(f"animate: {sum(out.get(b['i'], '').endswith('.mp4') for b in keys)}/{len(keys)} key scenes move", flush=True)
     return out
