@@ -530,7 +530,7 @@
    "src": "clips/z6SdgcvD1-A_1/b272.jpg",
    "depth": "clips/z6SdgcvD1-A_1/b272.depth.png",
    "focus": [
-    0.498,
+    0.494,
     0.675
    ],
    "leak": false,
@@ -808,7 +808,7 @@
   },
   {
    "startMs": 40263,
-   "endMs": 41823,
+   "endMs": 42806,
    "src": "clips/z6SdgcvD1-A_1/b278.jpg",
    "depth": "clips/z6SdgcvD1-A_1/b278.depth.png",
    "focus": [
@@ -854,23 +854,7 @@
      "startMs": 41673,
      "endMs": 41873,
      "highlight": false
-    }
-   ],
-   "emph": 0.0
-  },
-  {
-   "startMs": 41823,
-   "endMs": 42806,
-   "src": "clips/z6SdgcvD1-A_1/b279.jpg",
-   "depth": "clips/z6SdgcvD1-A_1/b279.depth.png",
-   "focus": [
-    0.475,
-    0.658
-   ],
-   "leak": false,
-   "motion": "zoomOut",
-   "particles": "none",
-   "words": [
+    },
     {
      "text": "rizqingizni",
      "startMs": 41873,
