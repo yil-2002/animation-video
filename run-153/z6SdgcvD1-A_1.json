@@ -1,0 +1,992 @@
+{
+ "audioSrc": "clips/z6SdgcvD1-A_1/voice.mp3",
+ "durationMs": 46829,
+ "outroMs": 0,
+ "sfx": true,
+ "brand": "SIROAT ESHIGI",
+ "logo": "none",
+ "beats": [
+  {
+   "startMs": 0,
+   "endMs": 3537,
+   "src": "clips/z6SdgcvD1-A_1/b260.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b260.depth.png",
+   "focus": [
+    0.431,
+    0.566
+   ],
+   "leak": true,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Alloh",
+     "startMs": 80,
+     "endMs": 300,
+     "highlight": false
+    },
+    {
+     "text": "taolo",
+     "startMs": 300,
+     "endMs": 600,
+     "highlight": false
+    },
+    {
+     "text": "Zamzam",
+     "startMs": 600,
+     "endMs": 1020,
+     "highlight": true
+    },
+    {
+     "text": "suvini",
+     "startMs": 1020,
+     "endMs": 1280,
+     "highlight": false
+    },
+    {
+     "text": "chiqarib",
+     "startMs": 1280,
+     "endMs": 1620,
+     "highlight": false
+    },
+    {
+     "text": "berdi.",
+     "startMs": 1620,
+     "endMs": 1833,
+     "highlight": false
+    },
+    {
+     "text": "Paygʻambarimiz",
+     "startMs": 1833,
+     "endMs": 2437,
+     "highlight": true
+    },
+    {
+     "text": "sallallohu",
+     "startMs": 2437,
+     "endMs": 2877,
+     "highlight": false
+    },
+    {
+     "text": "alayhi",
+     "startMs": 2877,
+     "endMs": 2977,
+     "highlight": false
+    },
+    {
+     "text": "va",
+     "startMs": 2977,
+     "endMs": 3137,
+     "highlight": false
+    },
+    {
+     "text": "sallam:",
+     "startMs": 3137,
+     "endMs": 3417,
+     "highlight": false
+    }
+   ],
+   "emph": 0.73
+  },
+  {
+   "startMs": 3537,
+   "endMs": 5537,
+   "src": "clips/z6SdgcvD1-A_1/b262.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b262.depth.png",
+   "focus": [
+    0.551,
+    0.666
+   ],
+   "leak": true,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Tavakkul",
+     "startMs": 3417,
+     "endMs": 4167,
+     "highlight": true
+    },
+    {
+     "text": "qilish",
+     "startMs": 4167,
+     "endMs": 4467,
+     "highlight": false
+    },
+    {
+     "text": "bilan",
+     "startMs": 4467,
+     "endMs": 4747,
+     "highlight": false
+    },
+    {
+     "text": "mehnat",
+     "startMs": 4567,
+     "endMs": 5267,
+     "highlight": false
+    },
+    {
+     "text": "qilib,",
+     "startMs": 5267,
+     "endMs": 5587,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 5537,
+   "endMs": 8097,
+   "src": "clips/z6SdgcvD1-A_1/b263.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b263.depth.png",
+   "focus": [
+    0.505,
+    0.636
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "harakat",
+     "startMs": 5587,
+     "endMs": 5887,
+     "highlight": true
+    },
+    {
+     "text": "qilishlik",
+     "startMs": 5887,
+     "endMs": 6367,
+     "highlight": false
+    },
+    {
+     "text": "bir-biriga",
+     "startMs": 6327,
+     "endMs": 6907,
+     "highlight": false
+    },
+    {
+     "text": "zid",
+     "startMs": 6907,
+     "endMs": 7427,
+     "highlight": false
+    },
+    {
+     "text": "ekanligini",
+     "startMs": 7427,
+     "endMs": 7867,
+     "highlight": false
+    },
+    {
+     "text": "bayon",
+     "startMs": 7867,
+     "endMs": 8147,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 8097,
+   "endMs": 10419,
+   "src": "clips/z6SdgcvD1-A_1/b264.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b264.depth.png",
+   "focus": [
+    0.502,
+    0.452
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "qildilar.",
+     "startMs": 8147,
+     "endMs": 8507,
+     "highlight": false
+    },
+    {
+     "text": "Qaytaraman:",
+     "startMs": 8770,
+     "endMs": 9149,
+     "highlight": false
+    },
+    {
+     "text": "tavakkul",
+     "startMs": 8709,
+     "endMs": 10089,
+     "highlight": true
+    },
+    {
+     "text": "qilish",
+     "startMs": 10089,
+     "endMs": 10469,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 10419,
+   "endMs": 12541,
+   "src": "clips/z6SdgcvD1-A_1/b265.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b265.depth.png",
+   "focus": [
+    0.454,
+    0.665
+   ],
+   "leak": false,
+   "motion": "zoomIn",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "bilan",
+     "startMs": 10469,
+     "endMs": 10749,
+     "highlight": false
+    },
+    {
+     "text": "sababni",
+     "startMs": 10509,
+     "endMs": 11289,
+     "highlight": false
+    },
+    {
+     "text": "qilishlik",
+     "startMs": 11289,
+     "endMs": 11709,
+     "highlight": false
+    },
+    {
+     "text": "bitta",
+     "startMs": 11709,
+     "endMs": 12027,
+     "highlight": false
+    },
+    {
+     "text": "narsa.",
+     "startMs": 12027,
+     "endMs": 12409,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 12541,
+   "endMs": 15041,
+   "src": "clips/z6SdgcvD1-A_1/b266.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b266.depth.png",
+   "focus": [
+    0.496,
+    0.675
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Law",
+     "startMs": 12420,
+     "endMs": 12851,
+     "highlight": false
+    },
+    {
+     "text": "annakum",
+     "startMs": 12851,
+     "endMs": 13371,
+     "highlight": false
+    },
+    {
+     "text": "tatavakkaluna",
+     "startMs": 13371,
+     "endMs": 14191,
+     "highlight": false
+    },
+    {
+     "text": "ala",
+     "startMs": 14191,
+     "endMs": 14391,
+     "highlight": false
+    },
+    {
+     "text": "Allahi",
+     "startMs": 14391,
+     "endMs": 14771,
+     "highlight": false
+    },
+    {
+     "text": "haqqa",
+     "startMs": 14311,
+     "endMs": 15091,
+     "highlight": false
+    }
+   ],
+   "emph": 1.0
+  },
+  {
+   "startMs": 15041,
+   "endMs": 16725,
+   "src": "clips/z6SdgcvD1-A_1/b267.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b267.depth.png",
+   "focus": [
+    0.495,
+    0.675
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "tavakkulihi.",
+     "startMs": 15091,
+     "endMs": 15731,
+     "highlight": false
+    },
+    {
+     "text": "Agar",
+     "startMs": 15731,
+     "endMs": 16147,
+     "highlight": false
+    },
+    {
+     "text": "sizlar",
+     "startMs": 16147,
+     "endMs": 16591,
+     "highlight": false
+    }
+   ],
+   "emph": 0.44
+  },
+  {
+   "startMs": 16725,
+   "endMs": 19993,
+   "src": "clips/z6SdgcvD1-A_1/b268.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b268.depth.png",
+   "focus": [
+    0.488,
+    0.608
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Allohga",
+     "startMs": 16840,
+     "endMs": 17395,
+     "highlight": true
+    },
+    {
+     "text": "haqiqiy",
+     "startMs": 17395,
+     "endMs": 18355,
+     "highlight": false
+    },
+    {
+     "text": "tavakkul",
+     "startMs": 18355,
+     "endMs": 18915,
+     "highlight": false
+    },
+    {
+     "text": "qilganingizda,",
+     "startMs": 18915,
+     "endMs": 19835,
+     "highlight": false
+    }
+   ],
+   "emph": 0.89
+  },
+  {
+   "startMs": 19993,
+   "endMs": 22533,
+   "src": "clips/z6SdgcvD1-A_1/b269.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b269.depth.png",
+   "focus": [
+    0.464,
+    0.672
+   ],
+   "leak": true,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "U",
+     "startMs": 19870,
+     "endMs": 20263,
+     "highlight": false
+    },
+    {
+     "text": "sizlarni",
+     "startMs": 20263,
+     "endMs": 21023,
+     "highlight": false
+    },
+    {
+     "text": "qushlarni",
+     "startMs": 21090,
+     "endMs": 21943,
+     "highlight": true
+    },
+    {
+     "text": "rizqlantirganidek",
+     "startMs": 21943,
+     "endMs": 22943,
+     "highlight": false
+    }
+   ],
+   "emph": 0.05
+  },
+  {
+   "startMs": 22533,
+   "endMs": 25418,
+   "src": "clips/z6SdgcvD1-A_1/b270.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b270.depth.png",
+   "focus": [
+    0.415,
+    0.576
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "none",
+   "words": [
+    {
+     "text": "rizqlantirardi.",
+     "startMs": 22583,
+     "endMs": 23843,
+     "highlight": false
+    },
+    {
+     "text": "Ular",
+     "startMs": 23903,
+     "endMs": 24448,
+     "highlight": false
+    },
+    {
+     "text": "qushlar",
+     "startMs": 24448,
+     "endMs": 24888,
+     "highlight": false
+    },
+    {
+     "text": "tongda",
+     "startMs": 24888,
+     "endMs": 25468,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 25418,
+   "endMs": 27778,
+   "src": "clips/z6SdgcvD1-A_1/b271.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b271.depth.png",
+   "focus": [
+    0.498,
+    0.61
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "qorni",
+     "startMs": 25468,
+     "endMs": 26088,
+     "highlight": false
+    },
+    {
+     "text": "och",
+     "startMs": 26088,
+     "endMs": 26328,
+     "highlight": false
+    },
+    {
+     "text": "holda",
+     "startMs": 26328,
+     "endMs": 26668,
+     "highlight": true
+    },
+    {
+     "text": "chiqib",
+     "startMs": 26668,
+     "endMs": 26968,
+     "highlight": false
+    },
+    {
+     "text": "ketadi,",
+     "startMs": 26968,
+     "endMs": 27748,
+     "highlight": false
+    }
+   ],
+   "emph": 1.0
+  },
+  {
+   "startMs": 27778,
+   "endMs": 29781,
+   "src": "clips/z6SdgcvD1-A_1/b272.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b272.depth.png",
+   "focus": [
+    0.498,
+    0.675
+   ],
+   "leak": false,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "kechqurun",
+     "startMs": 27828,
+     "endMs": 28268,
+     "highlight": false
+    },
+    {
+     "text": "qorni",
+     "startMs": 28268,
+     "endMs": 28688,
+     "highlight": false
+    },
+    {
+     "text": "toʻq",
+     "startMs": 28688,
+     "endMs": 28908,
+     "highlight": true
+    },
+    {
+     "text": "holda",
+     "startMs": 28908,
+     "endMs": 29108,
+     "highlight": false
+    },
+    {
+     "text": "qaytadilar.",
+     "startMs": 29108,
+     "endMs": 29668,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 29781,
+   "endMs": 31552,
+   "src": "clips/z6SdgcvD1-A_1/b273.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b273.depth.png",
+   "focus": [
+    0.453,
+    0.557
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Qush",
+     "startMs": 29850,
+     "endMs": 30011,
+     "highlight": false
+    },
+    {
+     "text": "qayoqqa",
+     "startMs": 30011,
+     "endMs": 30451,
+     "highlight": true
+    },
+    {
+     "text": "borishini",
+     "startMs": 30451,
+     "endMs": 30811,
+     "highlight": false
+    },
+    {
+     "text": "bilmaydi,",
+     "startMs": 30811,
+     "endMs": 31493,
+     "highlight": false
+    }
+   ],
+   "emph": 0.42
+  },
+  {
+   "startMs": 31552,
+   "endMs": 33532,
+   "src": "clips/z6SdgcvD1-A_1/b274.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b274.depth.png",
+   "focus": [
+    0.498,
+    0.671
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "uning",
+     "startMs": 31602,
+     "endMs": 31762,
+     "highlight": true
+    },
+    {
+     "text": "doʻkoni",
+     "startMs": 31762,
+     "endMs": 32100,
+     "highlight": false
+    },
+    {
+     "text": "yoʻq,",
+     "startMs": 32100,
+     "endMs": 32342,
+     "highlight": false
+    },
+    {
+     "text": "uning",
+     "startMs": 32342,
+     "endMs": 32582,
+     "highlight": true
+    },
+    {
+     "text": "hunari",
+     "startMs": 32582,
+     "endMs": 32832,
+     "highlight": false
+    },
+    {
+     "text": "yoʻq,",
+     "startMs": 32832,
+     "endMs": 33042,
+     "highlight": false
+    },
+    {
+     "text": "uning",
+     "startMs": 33042,
+     "endMs": 33222,
+     "highlight": true
+    },
+    {
+     "text": "qanoti",
+     "startMs": 33222,
+     "endMs": 33582,
+     "highlight": false
+    }
+   ],
+   "emph": 0.37
+  },
+  {
+   "startMs": 33532,
+   "endMs": 35732,
+   "src": "clips/z6SdgcvD1-A_1/b275.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b275.depth.png",
+   "focus": [
+    0.503,
+    0.653
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "bor,",
+     "startMs": 33582,
+     "endMs": 33902,
+     "highlight": false
+    },
+    {
+     "text": "uspchik",
+     "startMs": 34142,
+     "endMs": 34542,
+     "highlight": false
+    },
+    {
+     "text": "ketishi",
+     "startMs": 34542,
+     "endMs": 34922,
+     "highlight": false
+    },
+    {
+     "text": "uning",
+     "startMs": 34922,
+     "endMs": 35122,
+     "highlight": false
+    },
+    {
+     "text": "ishi,",
+     "startMs": 35122,
+     "endMs": 35782,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 35732,
+   "endMs": 38612,
+   "src": "clips/z6SdgcvD1-A_1/b276.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b276.depth.png",
+   "focus": [
+    0.498,
+    0.674
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "none",
+   "words": [
+    {
+     "text": "qanotini",
+     "startMs": 35782,
+     "endMs": 36302,
+     "highlight": false
+    },
+    {
+     "text": "qoqib",
+     "startMs": 36302,
+     "endMs": 36582,
+     "highlight": true
+    },
+    {
+     "text": "chiqadi,",
+     "startMs": 36582,
+     "endMs": 37062,
+     "highlight": false
+    },
+    {
+     "text": "albatta",
+     "startMs": 37320,
+     "endMs": 37982,
+     "highlight": false
+    },
+    {
+     "text": "qorni",
+     "startMs": 37982,
+     "endMs": 38402,
+     "highlight": false
+    },
+    {
+     "text": "toʻq",
+     "startMs": 38402,
+     "endMs": 38662,
+     "highlight": false
+    }
+   ],
+   "emph": 1.0
+  },
+  {
+   "startMs": 38612,
+   "endMs": 40263,
+   "src": "clips/z6SdgcvD1-A_1/b277.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b277.depth.png",
+   "focus": [
+    0.489,
+    0.602
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "qaytadi.",
+     "startMs": 38662,
+     "endMs": 39202,
+     "highlight": false
+    },
+    {
+     "text": "Xotirjam",
+     "startMs": 39450,
+     "endMs": 39913,
+     "highlight": true
+    },
+    {
+     "text": "boʻling,",
+     "startMs": 39913,
+     "endMs": 40313,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 40263,
+   "endMs": 41823,
+   "src": "clips/z6SdgcvD1-A_1/b278.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b278.depth.png",
+   "focus": [
+    0.498,
+    0.668
+   ],
+   "leak": true,
+   "motion": "zoomIn",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "shu",
+     "startMs": 40313,
+     "endMs": 40413,
+     "highlight": false
+    },
+    {
+     "text": "qushni",
+     "startMs": 40413,
+     "endMs": 40793,
+     "highlight": false
+    },
+    {
+     "text": "rizqini",
+     "startMs": 40793,
+     "endMs": 41153,
+     "highlight": false
+    },
+    {
+     "text": "bergan",
+     "startMs": 41153,
+     "endMs": 41413,
+     "highlight": false
+    },
+    {
+     "text": "Alloh",
+     "startMs": 41413,
+     "endMs": 41673,
+     "highlight": true
+    },
+    {
+     "text": "sizning",
+     "startMs": 41673,
+     "endMs": 41873,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 41823,
+   "endMs": 42806,
+   "src": "clips/z6SdgcvD1-A_1/b279.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b279.depth.png",
+   "focus": [
+    0.475,
+    0.658
+   ],
+   "leak": false,
+   "motion": "zoomOut",
+   "particles": "none",
+   "words": [
+    {
+     "text": "rizqingizni",
+     "startMs": 41873,
+     "endMs": 42253,
+     "highlight": false
+    },
+    {
+     "text": "beradi.",
+     "startMs": 42253,
+     "endMs": 42713,
+     "highlight": false
+    }
+   ],
+   "emph": 0.0
+  },
+  {
+   "startMs": 42806,
+   "endMs": 44546,
+   "src": "clips/z6SdgcvD1-A_1/b280.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b280.depth.png",
+   "focus": [
+    0.534,
+    0.57
+   ],
+   "leak": false,
+   "motion": "panUp",
+   "particles": "dust",
+   "words": [
+    {
+     "text": "Qarang,",
+     "startMs": 42880,
+     "endMs": 43096,
+     "highlight": false
+    },
+    {
+     "text": "qush",
+     "startMs": 43096,
+     "endMs": 43456,
+     "highlight": true
+    },
+    {
+     "text": "rizqini",
+     "startMs": 43456,
+     "endMs": 44196,
+     "highlight": false
+    },
+    {
+     "text": "yazirkanda,",
+     "startMs": 44196,
+     "endMs": 44816,
+     "highlight": false
+    }
+   ],
+   "emph": 0.21
+  },
+  {
+   "startMs": 44546,
+   "endMs": 46829,
+   "src": "clips/z6SdgcvD1-A_1/b281.jpg",
+   "depth": "clips/z6SdgcvD1-A_1/b281.depth.png",
+   "focus": [
+    0.483,
+    0.592
+   ],
+   "leak": false,
+   "motion": "zoomIn",
+   "particles": "leaves",
+   "words": [
+    {
+     "text": "uyida",
+     "startMs": 44596,
+     "endMs": 45016,
+     "highlight": false
+    },
+    {
+     "text": "oturalayakani",
+     "startMs": 45016,
+     "endMs": 45656,
+     "highlight": false
+    },
+    {
+     "text": "uspchiki",
+     "startMs": 45656,
+     "endMs": 46156,
+     "highlight": false
+    },
+    {
+     "text": "yapti.",
+     "startMs": 46156,
+     "endMs": 46769,
+     "highlight": false
+    }
+   ],
+   "emph": 0.91
+  }
+ ],
+ "hook": {
+  "text": "Ertangi kun rizqidan xavotirdamisiz?",
+  "ms": 3000
+ },
+ "endCta": "Kerakli insonga yuboring\nsaqlab qo'ying",
+ "cover": {
+  "src": "clips/z6SdgcvD1-A_1/b260.jpg",
+  "title": "Rizq Haqida Xotirjamlik",
+  "speaker": "Abdulloh domla"
+ },
+ "_meta": {
+  "source": "https://www.youtube.com/watch?v=z6SdgcvD1-A",
+  "t0": 712.5,
+  "t1": 772.1800000000001,
+  "title": "Ertangi kun rizqidan xavotirdamisiz?",
+  "caption": "Qushlarning rizqini bergan Alloh sizni unutib qo'yarmidi?\n\nAllohga haqiqiy tavakkal qilgan insonning qalbi har doim xotirjam bo'ladi. Harakatingizni qiling va natijasini Parvardigorga topshirib, qalbingizga tasalli bering.\n\nShu gapga muhtoj insonga yuboring. O'zingiz uchun saqlab qo'ying.\n\n#abdullohdomla #tavakkal #xotirjamlik #rizq #ruhiyortiq",
+  "cold_open": [],
+  "hook_frame": false,
+  "shot_mix": "",
+  "cover_style": "beat0",
+  "style_v": 3
+ }
+}
