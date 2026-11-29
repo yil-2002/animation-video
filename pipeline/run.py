@@ -855,6 +855,21 @@ def qa_image(path: Path) -> list[str]:
 SEVERE = {"face", "text", "collage", "rotated"}  # never shipped: the beat holds a neighbour's picture instead
 
 
+def qa_hint(problems: list[str]) -> str:
+    """Extra prompt text that fixes what QA found."""
+    h = (" IMPORTANT: show the person only from behind (back to the camera) or as a small distant silhouette;"
+         " never a front or three-quarter face, never a dark smudge where a face would be." if "face" in problems else "")
+    h += (" IMPORTANT: absolutely no letters, symbols or writing anywhere; every sign, shop front and screen is"
+          " blank." if "text" in problems else "")
+    h += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
+          "hands not in focus, correct proportions, no floating hands." if "anatomy" in problems else "")
+    h += (" IMPORTANT: one single continuous scene, no split screen, no collage, no unrelated objects."
+          if "collage" in problems else "")
+    h += (" IMPORTANT: normal upright orientation, level horizon, ground at the bottom of the picture."
+          if "rotated" in problems else "")
+    return h
+
+
 def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
     """Generate, QA, regenerate (max CFG['qa_retries'] times) when a face or text shows up. A picture that still
     has a severe problem after the last try is deleted and raises (the beat then holds the previous picture)."""
@@ -867,17 +882,7 @@ def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
-        extra = (" IMPORTANT: show the person only from behind (back to the camera) or as a small distant silhouette;"
-                  " never a front or three-quarter face, never a dark smudge where a face would be." if "face" in problems else "")
-        extra += (" IMPORTANT: absolutely no letters, symbols or writing anywhere." if "text" in problems else "")
-        extra += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
-                  "hands not in focus, correct proportions, no floating hands." if "anatomy" in problems else "")
-        extra += (" IMPORTANT: one single continuous scene, no split screen, no collage, no unrelated objects."
-                  if "collage" in problems else "")
-        extra += (" IMPORTANT: normal upright orientation, level horizon, ground at the bottom of the picture."
-                  if "rotated" in problems else "")
-        extra += (" IMPORTANT: every sign, shop front and screen is blank, no writing at all."
-                  if "text" in problems else "")
+        extra = qa_hint(problems)
     if set(problems) & SEVERE:
         dest.unlink(missing_ok=True)
         raise RuntimeError(f"QA rejected {dest.name} after all retries: {problems}")
@@ -1025,6 +1030,7 @@ def mark_key_beats(beats: list[dict], n: int) -> list[dict]:
 
 
 SPARE = 1000  # beat index offset for spare Kaggle variants
+REDO = 5000  # beat index offset for Flow pictures QA rejected and the Mac draws again (same style, same model)
 
 
 def beat_durations(beats: list[dict]) -> dict[int, float]:
@@ -1160,6 +1166,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         if need:  # wait for the Mac to hold every picture this run still lacks
             flow_queue.wait_for(clip_id, len(have) + len(need), CFG.get("flow_wait_min", 0))
         flow = flow_queue.results(clip_id)
+        rejected: dict[int, list[str]] = {}
         if flow:
             kept = 0
             for b in beats:
@@ -1175,11 +1182,39 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                    "-q:v", "2", str(dest))
                 problems = qa_image(dest)
                 if problems:
-                    print(f"qa: flow b{b['i']:03d} has {problems} -> Kaggle redraws it", flush=True)
+                    print(f"qa: flow b{b['i']:03d} has {problems} -> the Mac redraws it", flush=True)
                     dest.unlink()
+                    rejected[b["i"]] = problems
                 else:
                     kept += 1
             print(f"flow: {kept}/{len(beats)} pictures from the Mac", flush=True)
+        # QA rejects: the Mac draws them once more (same model and style as the rest of the reel) with the fix
+        # in the prompt; a redraw that still fails QA falls through to Gemini/Cloudflare below
+        if rejected and CFG.get("flow_redo", True):
+            by_i = {b["i"]: b for b in beats}
+            redo = {REDO + i: full_prompt(by_i[i]) + qa_hint(pr) for i, pr in rejected.items()}
+            have = flow_queue.results(clip_id)
+            missing = {k: v for k, v in redo.items() if k not in have}
+            if missing and flow_queue.order_now(clip_id, missing, {k: HOOK_STYLE for k in missing
+                                                                   if by_i[k - REDO].get("hook_frame")},
+                                                alive_min=CFG.get("flow_alive_min", 25)):
+                flow_queue.wait_for(clip_id, len(have) + len(missing), CFG.get("flow_redo_min", 10))
+            have = flow_queue.results(clip_id)
+            for i in rejected:
+                src_p = have.get(REDO + i)
+                if not src_p:
+                    continue
+                dest = folder / f"b{i:03d}.jpg"
+                src = flow_fix(src_p, folder / f"_flow{REDO + i}.png")
+                if src is None:
+                    continue
+                sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
+                   "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
+                   "-q:v", "2", str(dest))
+                problems = qa_image(dest)
+                print(f"flow redo b{i:03d}: {problems or 'ok'}", flush=True)
+                if problems:
+                    dest.unlink()
     except Exception as e:  # noqa: BLE001 – the Mac is a bonus, never a dependency
         print("flow pictures unavailable:", e, flush=True)
 
