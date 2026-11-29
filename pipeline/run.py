@@ -186,7 +186,8 @@ _APOS = str.maketrans("", "", "ʻʼ'`‘’ʹ-.,!?;:…«»\"()")
 _VOCAB = {w.translate(_APOS) for w in (
     "sabr shukr rizq tavakkul iymon jannat doʻzax savob gunoh duo zikr tavba taqvo ixlos namoz roʻza zakot "
     "haj hadis sunnat oyat sura ummat masjid alloh qurʼon dunyo oxirat yaxshi yomon ota ona farzand qalb "
-    "rahmat baraka neʼmat halol harom").split()}
+    "rahmat baraka neʼmat halol harom oson qiyin katta kichik baxt xursand gʻam qaygʻu sevgi muhabbat "
+    "farzand oila uy ish pul qarz hayot oʻlim yoʻl umid qoʻrquv").split()}
 
 
 def _sound(w: str) -> tuple[str, str]:
@@ -212,15 +213,18 @@ def _faithful(new: str, old: str) -> str:
     a, b = new.lower().translate(_APOS), old.lower().translate(_APOS)
     if len(b) < 3 or a.replace(" ", "") == b:
         return new
-    if b in _VOCAB or b.removesuffix("lar") in _VOCAB:  # Whisper already wrote a real key word: never swap it (shukr->sabr)
-        return old
+    # Whisper already wrote a real key word (or its suffixed form, farzand+ingiz): never swap it (shukr->sabr)
+    if b in _VOCAB or any(len(v) >= 4 and b.startswith(v) for v in _VOCAB):
+        return new if a.replace(" ", "").startswith(b[:4]) else old
     if difflib.SequenceMatcher(None, a.replace(" ", ""), b).ratio() >= 0.75:  # plain spelling fix
         return new
     (ca, fa), (cb, fb) = _sound(new), _sound(old)
     if not ca or not cb or not 0.5 <= len(fa) / len(fb) <= 2.2:
         return old
     r = lambda x, y: difflib.SequenceMatcher(None, x, y).ratio()  # noqa: E731
-    return new if r(ca, cb) >= 0.6 and r(fa, fb) >= 0.6 else old
+    # Whisper often writes a garbled non-word ("uspchik" for "uchib"): the pass restores it from the context.
+    # Only a word that sounds clearly different (a synonym) is undone
+    return new if (r(ca, cb) >= 0.6 and r(fa, fb) >= 0.6) or r(fa, fb) >= 0.5 else old
 
 
 def _sentence_case(texts: list[str]) -> list[str]:
@@ -392,6 +396,10 @@ His-tuyg'uni gavda, bosh egilishi, qo'l harakati va yorug'lik beradi. Yuzga yaqi
 uchdan biri ODAMSIZ kinematografik muhit yoki detal bo'lsin (tungi shahar, masjid nuri, yomg'irli oyna, ochilayotgan
 eshik, yo'l, stol ustidagi choynak, deraza tokchasidagi nur) – kamera harakatiga mos keng kadr. Bitta kadr = bitta
 yaxlit sahna: kollaj, bo'lingan ekran, bir-biriga aloqasiz narsalar uyumi YO'Q.
+MAVZUGA MOSLIK: har kadr AYNAN o'sha iboradagi asosiy obrazni ko'rsatsin (qush/qanot haqida – osmondagi qush yoki
+qanot; rizq haqida – dasturxon, non, oila; tavakkul haqida – yo'lga chiqqan odam, ochiq osmon). Mexanik/sanoat
+obyektlari (tishli g'ildirak, mexanizm, mashina qismlari, robot, soat ichi, zavod) va mavhum ramzlar ISHLATILMASIN –
+tabiiy, akvarel ruhidagi hayotiy manzara.
 "cast.look"da yuz belgilari (soqol, ko'z, burun, yuz ifodasi) YOZILMASIN – faqat soch, bosh kiyim, kiyim, gavda.
 YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati so'rama – kitob bo'lsa faqat yopiq.
 ANATOMIYA (rasm modeli zaif): qo'l va barmoqlarni makro yaqin planda KO'RSATMA (kaft yaqindan – yo'q); qo'l faqat
@@ -748,7 +756,7 @@ def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
 
 QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
              '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
-             '"collage": true|false, "rotated": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
+             '"collage": true|false, "rotated": true|false, "industrial": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
              "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard - OR a face area painted as a black / dark "
              "blob, smudge or hole (a blackened or smudged face is just as bad). Only a person seen from behind (back "
              "of the head) or a small distant silhouette is allowed. Be strict: if eyes, nose or mouth are "
@@ -764,7 +772,18 @@ QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answe
              "together, or a pile of unrelated cluttered objects (e.g. food lying over a street scene). "
              "rotated = the picture is turned sideways or upside down: the horizon or the ground is vertical or "
              "tilted strongly, buildings/trees/people lie on their side or hang down, a person walks along a "
-             "vertical wall. Gravity must point to the bottom edge of the picture.")
+             "vertical wall. Gravity must point to the bottom edge of the picture. "
+             "industrial = mechanical or industrial objects that do not belong in a calm watercolour scene: gears, "
+             "cogs, clockwork, machinery, robots, engine parts, factory equipment.")
+
+
+def _qa_scene(scene: str) -> str:
+    if not scene:
+        return ""
+    return (' Also answer "offtopic": true|false. The picture was drawn for this scene: "' + scene[:400].replace('"', "'")
+            + '". offtopic = true only when its MAIN subject is clearly missing or replaced by something unrelated '
+            "(e.g. gears or a potted seedling instead of a flying bird); a different camera angle, extra calm "
+            "details or a missing minor object are fine.")
 
 
 def crop_signature(path: Path) -> None:
@@ -817,8 +836,9 @@ def qa_groq(path: Path, strip: Path) -> dict | None:
         return None
 
 
-def qa_image(path: Path) -> list[str]:
-    """Free Gemini Flash vision check. Returns the problems found ([] = ok, also when the check itself fails)."""
+def qa_image(path: Path, scene: str = "") -> list[str]:
+    """Free Gemini Flash vision check. Returns the problems found ([] = ok, also when the check itself fails).
+    scene = the beat's own scene description: the picture must show its main subject (offtopic otherwise)."""
     if not CFG.get("qa_images") or not _KEYS:
         return []
     from google.genai import types
@@ -835,7 +855,8 @@ def qa_image(path: Path) -> list[str]:
                     r = _client(key).models.generate_content(
                         model=model,
                         contents=[types.Part.from_bytes(data=path.read_bytes(), mime_type="image/jpeg"),
-                                  types.Part.from_bytes(data=strip.read_bytes(), mime_type="image/jpeg"), QA_PROMPT],
+                                  types.Part.from_bytes(data=strip.read_bytes(), mime_type="image/jpeg"),
+                                  QA_PROMPT + _qa_scene(scene)],
                         config=types.GenerateContentConfig(response_mime_type="application/json"))
                     v = _loads_lenient(r.text)
                     break
@@ -851,13 +872,14 @@ def qa_image(path: Path) -> list[str]:
         if v.get("signature") and not v.get("text"):
             crop_signature(path)  # cheap fix: zoom in from the top, the edge with the scribble falls outside
             print(f"qa: {path.name} signature cropped away", flush=True)
-        return [k for k in ("face", "text", "anatomy", "collage", "rotated") if v.get(k)]
+        return [k for k in ("face", "text", "anatomy", "collage", "rotated", "industrial", "offtopic")
+                if v.get(k) and (k != "offtopic" or scene)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
         return []
 
 
-SEVERE = {"face", "text", "collage", "rotated"}  # never shipped: the beat holds a neighbour's picture instead
+SEVERE = {"face", "text", "collage", "rotated", "industrial", "offtopic"}  # never shipped: the beat holds a neighbour's picture instead
 
 
 def qa_hint(problems: list[str]) -> str:
@@ -872,10 +894,14 @@ def qa_hint(problems: list[str]) -> str:
           if "collage" in problems else "")
     h += (" IMPORTANT: normal upright orientation, level horizon, ground at the bottom of the picture."
           if "rotated" in problems else "")
+    h += (" IMPORTANT: no gears, machinery or mechanical objects; a natural, living scene."
+          if "industrial" in problems else "")
+    h += (" IMPORTANT: the main subject of the scene described above must be clearly visible in the centre."
+          if "offtopic" in problems else "")
     return h
 
 
-def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
+def gen_checked(prompt: str, dest: Path, ref: Path | None = None, scene: str = "") -> str | None:
     """Generate, QA, regenerate (max CFG['qa_retries'] times) when a face or text shows up. A picture that still
     has a severe problem after the last try is deleted and raises (the beat then holds the previous picture)."""
     extra = ""
@@ -883,7 +909,7 @@ def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
     problems: list[str] = []
     for attempt in range(CFG.get("qa_retries", 2) + 1):
         url = gen_image(prompt + extra, dest, ref)
-        problems = qa_image(dest)
+        problems = qa_image(dest, scene)
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
@@ -965,7 +991,10 @@ def _client(key: str):
     from google import genai
 
     if key not in _CLIENTS:
-        _CLIENTS[key] = genai.Client(api_key=key)
+        from google.genai import types
+
+        # a 503 "overloaded" call can hang for 20 min without a deadline (run 46287592138): 3 min max per call
+        _CLIENTS[key] = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=180_000))
     return _CLIENTS[key]
 
 
@@ -1142,7 +1171,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         url = None
         if not img.exists():
             try:
-                url = gen_checked(prompt, img, ref)
+                url = gen_checked(prompt, img, ref, b.get("prompt", ""))
             except Exception as e:  # noqa: BLE001 – one bad beat must not kill the video
                 print("image failed", b["i"], e)
                 return b["i"], "placeholder.jpg"
@@ -1185,7 +1214,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
                    "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
                    "-q:v", "2", str(dest))
-                problems = qa_image(dest)
+                problems = qa_image(dest, b.get("prompt", ""))
                 if problems:
                     print(f"qa: flow b{b['i']:03d} has {problems} -> the Mac redraws it", flush=True)
                     dest.unlink()
@@ -1216,7 +1245,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
                    "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
                    "-q:v", "2", str(dest))
-                problems = qa_image(dest)
+                problems = qa_image(dest, by_i[i].get("prompt", ""))
                 print(f"flow redo b{i:03d}: {problems or 'ok'}", flush=True)
                 if problems:
                     dest.unlink()

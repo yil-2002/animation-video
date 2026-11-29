@@ -100,8 +100,10 @@ export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, lo
               fontSize: 26,
               letterSpacing: 4,
               color: "#FFFFFF",
-              opacity: 0.38,
-              textShadow: "0 2px 6px rgba(10,18,15,0.35)",
+              // readable on a pale sky too: a crisp dark drop shadow + a thin dark outline (user audit 2026-11-29)
+              opacity: 0.72,
+              textShadow: "2px 2px 0 rgba(0,0,0,0.65), 0 0 6px rgba(0,0,0,0.45)",
+              WebkitTextStroke: "1px rgba(0,0,0,0.4)",
               pointerEvents: "none",
             }}
           >
