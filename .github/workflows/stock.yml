@@ -71,17 +71,16 @@ jobs:
         run: |
           git config user.name "reel-bot"; git config user.email "reel-bot@users.noreply.github.com"
           cp "$RUNNER_TEMP/config.orig.json" pipeline/config.json  # the stock target change is for this run only
-          bash scripts/vault.sh lock
-          bash scripts/vault.sh check
-          git add vault.enc
-          git diff --cached --quiet && exit 0
-          git commit -qm "source filter: blocked lectures (vault)"
-          # vault.enc is binary (no merge): on a race, take origin/main, lock our state on top, retry; fail loudly
+          # vault.enc is binary (no merge) and may have changed during the run (config/style edits): always start
+          # from the latest origin/main vault and put only this run's state/ into it, never the run's old copies
           ok=; for i in 1 2 3; do
-            git push -q origin HEAD:main && { ok=1; break; }
             git fetch -q origin main && git reset -q --hard origin/main  # plaintext vault files are ignored: they stay
-            bash scripts/vault.sh lock || { echo "::error::vault changed upstream, state not merged"; exit 1; }
-            git add vault.enc && { git commit -qm "source filter: blocked lectures (vault)" || true; }
+            bash scripts/vault.sh lock-state
+            bash scripts/vault.sh check
+            git add vault.enc
+            git diff --cached --quiet && { ok=1; break; }
+            git commit -qm "source filter: blocked lectures (vault)"
+            git push -q origin HEAD:main && { ok=1; break; }
             sleep 5
           done
           [ -n "$ok" ] || { echo "::error::state (vault.enc) push failed"; exit 1; }

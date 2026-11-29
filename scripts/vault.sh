@@ -3,6 +3,7 @@
 #
 #   scripts/vault.sh lock     plaintext files -> vault.enc (no-op when nothing changed)
 #   scripts/vault.sh unlock   vault.enc -> plaintext files (refuses to overwrite local edits; --force to do it)
+#   scripts/vault.sh lock-state  (CI) put only the local state/ into vault.enc, keep its other files
 #   scripts/vault.sh check    vault.enc opens with the key, and no vault path is tracked by git in plaintext
 #
 # Crypto: tar.gz -> openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt (SHA-256), then HMAC-SHA256 over the
@@ -129,12 +130,32 @@ cmd_lock() {
 $gone"
     fi
   fi
-  (cd "$ROOT" && COPYFILE_DISABLE=1 tar --exclude .DS_Store -czf "$TMP/new.tgz" "${present[@]}")
+  encrypt_dir "$ROOT" "${present[@]}"
+}
+
+encrypt_dir() {  # $1 = root dir, rest = vault paths under it -> vault.enc
+  local dir=$1; shift
+  (cd "$dir" && COPYFILE_DISABLE=1 tar --exclude .DS_Store -czf "$TMP/new.tgz" "$@")
   "$OPENSSL" enc -aes-256-cbc -pbkdf2 -iter "$ITER" -md sha256 -salt -pass env:VAULT_KEY -in "$TMP/new.tgz" -out "$TMP/new.ct"
   mac_append "$TMP/new.ct" "$TMP/new.enc"
   mv "$TMP/new.enc" "$VAULT"
   chmod 644 "$VAULT"
-  echo "vault: locked ${#present[@]} paths -> vault.enc ($(wc -c < "$VAULT" | tr -d ' ') bytes)"
+  echo "vault: locked $# paths -> vault.enc ($(wc -c < "$VAULT" | tr -d ' ') bytes)"
+}
+
+# CI: vault.enc is the latest one from origin/main; only the run's state/ goes into it, every other vault file
+# (config.json, style.md, rules.md, ...) stays as it is upstream, so edits pushed during the run survive.
+cmd_lock_state() {
+  load_key
+  [ -d "$ROOT/state" ] || die "no state/ to lock"
+  decrypt_to "$TMP/base"
+  local before; before=$(manifest "$TMP/base")
+  rm -rf "$TMP/base/state"
+  (cd "$ROOT" && tar -cf - --exclude .DS_Store state) | (cd "$TMP/base" && tar -xf -)
+  if [ "$(manifest "$TMP/base")" = "$before" ]; then echo "vault: state unchanged"; return; fi
+  local present=()
+  for p in "${PATHS[@]}"; do [ -e "$TMP/base/$p" ] && present+=("$p"); done
+  encrypt_dir "$TMP/base" "${present[@]}"
 }
 
 cmd_unlock() {
@@ -165,7 +186,8 @@ $tracked"
 
 case "${1:-}" in
   lock) cmd_lock "${2:-}" ;;
+  lock-state) cmd_lock_state ;;
   unlock) cmd_unlock "${2:-}" ;;
   check) cmd_check ;;
-  *) echo "usage: $0 lock [--force] | unlock [--force] | check" >&2; exit 2 ;;
+  *) echo "usage: $0 lock [--force] | lock-state | unlock [--force] | check" >&2; exit 2 ;;
 esac
