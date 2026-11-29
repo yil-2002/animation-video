@@ -125,6 +125,12 @@ def transcribe(audio: Path, d: Path) -> list[dict]:
     return words
 
 
+# Whisper follows the spelling and script of its prompt: Uzbek Latin with the speaker's usual words
+WHISPER_PROMPT = ("Assalomu alaykum. Alloh taolo Qurʼonda aytadi: rizq, tavakkul, sabr, shukr, neʼmat, iymon, duo. "
+                  "Qushlar tongda qorni och holda chiqib ketadi, kechqurun qorni toʻq holda qaytadi. Qayoqqa borishini "
+                  "bilmaydi. Agar sizlar Allohga haqiqiy tavakkul qilsangiz, Rasululloh sollallohu alayhi vasallam.")
+
+
 def transcribe_groq(audio: Path, d: Path) -> list[dict]:
     from groq import Groq
 
@@ -136,7 +142,7 @@ def transcribe_groq(audio: Path, d: Path) -> list[dict]:
            "-ac", "1", "-ar", "16000", "-b:a", "48k", str(part))
         r = client.audio.transcriptions.create(
             file=(part.name, part.read_bytes()), model=CFG["groq_model"], language=CFG["language"],
-            response_format="verbose_json", timestamp_granularities=["word"])
+            prompt=WHISPER_PROMPT, response_format="verbose_json", timestamp_granularities=["word"])
         for w in getattr(r, "words", None) or []:
             w = w if isinstance(w, dict) else w.__dict__
             words.append({"text": w["word"].strip(), "start": w["start"] + start, "end": w["end"] + start})
@@ -153,15 +159,19 @@ def transcribe_local(audio: Path) -> list[dict]:
 
 FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so'zma-so'z raqamlangan.
 1) Har bir so'zni to'g'ri o'zbek lotin imlosida yoz: oʻ, gʻ (ʻ belgisi), tutuq belgisi ʼ (ma'ruza -> maʼruza),
-   kirill/rus harflarini lotinga o'gir. FAQAT IMLONI tuzat: ma'ruzachi aytgan so'zni boshqa so'zga ALMASHTIRMA,
-   gapni chiroyliroq qilib qayta yozma, so'z qo'shma – ovozda nima aytilgan bo'lsa, o'sha qolsin. Whisper so'zni
-   aniq buzgan bo'lsa (masalan "xolat" -> "holat") gina tikla; ishonching komil bo'lmasa – o'zgartirma.
+   kirill/rus harflarini lotinga o'gir. Ma'ruzachi aytgan so'zni boshqa ma'nodagi so'zga (sinonimga) ALMASHTIRMA,
+   gapni chiroyliroq qilib qayta yozma. Lekin Whisper o'zbekcha so'zni QULOQQA O'XSHASH buzib yozgan bo'lsa, gap
+   mazmunidan aytilgan so'zni tikla: "xolat"->"holat", "kaldi"/"aldi"->"holda", "kusli"->"qushni",
+   "kayaqa"->"qayoqqa", "Kadin"->"Qarang". Whisper ikki so'zni qo'shib yozgan bo'lsa, bitta token ichida bo'sh joy
+   bilan ajrat: "Agarsizlar"->"Agar sizlar". Tinish belgilarini to'g'ri qo'y: gap oxirida nuqta/so'roq,
+   yangi gap bosh harf bilan boshlansin, gap o'rtasida bosh harf bo'lmasin (Alloh, ismlar bundan mustasno).
    To'g'ri imlo: holat (xolat emas), hol, hamma, hech, neʼmat, neʼmatlar, alhamdulillah, inshaalloh, mashaalloh,
    subhanalloh, astagʻfirulloh, Alloh, Qurʼon, Rasululloh, Paygʻambar, namoz, roʻza, zakot, hadis, sunnat, iymon,
    jannat, doʻzax, savob, gunoh, duo, zikr, tavba, sabr, shukr, taqvo, ixlos, Ramazon, haj, masjid, oyat, sura, ummat.
    Whisper bitta so'zni ikki tokenga bo'lgan bo'lsa ("uygʻon-" + "dingizmi") – birinchisiga butun so'zni yoz
    ("uygʻondingizmi"), ikkinchisiga faqat "-" yoz (u ekranda ko'rinmaydi). Tire bilan so'z bo'lma.
-2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: so'zlarni birlashtirma, bo'lma, tashlab ketma.
+2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: tokenlarni birlashtirma, tashlab ketma
+   (qo'shilib ketgan so'zni bitta token ichida bo'sh joy bilan ajratish mumkin).
    Tinish belgilarini so'zga yopishtirib qoldir.
 3) "keys": ma'no jihatdan eng muhim so'zlarning raqamlari (har 5–8 so'zga ko'pi bilan 1 ta; olmosh, bog'lovchi emas).
 Faqat JSON: {{"words": ["..."], "keys": [3, 17]}}
@@ -172,16 +182,54 @@ Faqat JSON: {{"words": ["..."], "keys": [3, 17]}}
 _APOS = str.maketrans("", "", "ʻʼ'`‘’ʹ-.,!?;:…«»\"()")
 
 
+# words Whisper writes correctly that must never be "corrected" into another one (shukr -> sabr)
+_VOCAB = {w.translate(_APOS) for w in (
+    "sabr shukr rizq tavakkul iymon jannat doʻzax savob gunoh duo zikr tavba taqvo ixlos namoz roʻza zakot "
+    "haj hadis sunnat oyat sura ummat masjid alloh qurʼon dunyo oxirat yaxshi yomon ota ona farzand qalb "
+    "rahmat baraka neʼmat halol harom").split()}
+
+
+def _sound(w: str) -> tuple[str, str]:
+    """Rough Uzbek sound skeleton of a word: (consonants, consonants+vowel slots). Whisper's typical confusions
+    fall together: q/k/x/h, sh/s, ch/c, ng/n, oʻ/u, gʻ/g, any vowel, doubled letters."""
+    w = w.lower()
+    for a, b in (("oʻ", "u"), ("o'", "u"), ("o‘", "u"), ("o`", "u"), ("gʻ", "g"), ("g'", "g"), ("g‘", "g"),
+                 ("g`", "g"), ("sh", "s"), ("ch", "c"), ("ng", "n")):
+        w = w.replace(a, b)
+    w = re.sub(r"[^a-z]", "", w.replace("q", "k").replace("x", "k").replace("h", "k"))
+    w = re.sub(r"(.)\1+", r"\1", w)
+    full = re.sub(r"[aeiou]+", "V", w)
+    return full.replace("V", ""), full
+
+
 def _faithful(new: str, old: str) -> str:
-    """The corrected token if it is a spelling of the same word, else Whisper's own token."""
+    """The corrected token if it is the same spoken word (a spelling fix, or a word Whisper misheard into a
+    similar-sounding one: kaldi->holda, kusli->qushni), else Whisper's own token (a different word = synonym)."""
     import difflib
 
     if new == "-" or re.search(r"[а-яёўқғҳ]", old, re.I):  # merge marker / Cyrillic -> Latin: trust the pass
         return new
     a, b = new.lower().translate(_APOS), old.lower().translate(_APOS)
-    if len(b) < 3 or a == b:
+    if len(b) < 3 or a.replace(" ", "") == b:
         return new
-    return new if difflib.SequenceMatcher(None, a, b).ratio() >= 0.5 else old
+    if b in _VOCAB or b.removesuffix("lar") in _VOCAB:  # Whisper already wrote a real key word: never swap it (shukr->sabr)
+        return old
+    if difflib.SequenceMatcher(None, a.replace(" ", ""), b).ratio() >= 0.75:  # plain spelling fix
+        return new
+    (ca, fa), (cb, fb) = _sound(new), _sound(old)
+    if not ca or not cb or not 0.5 <= len(fa) / len(fb) <= 2.2:
+        return old
+    r = lambda x, y: difflib.SequenceMatcher(None, x, y).ratio()  # noqa: E731
+    return new if r(ca, cb) >= 0.6 and r(fa, fb) >= 0.6 else old
+
+
+def _sentence_case(texts: list[str]) -> list[str]:
+    """After . ! ? … the next word starts with a capital letter."""
+    out = list(texts)
+    for k in range(1, len(out)):
+        if _SENT_END.search(out[k - 1].strip()) and out[k][:1].islower():
+            out[k] = out[k][0].upper() + out[k][1:]
+    return out
 
 
 def _join_split(ws: list[dict]) -> list[dict]:
@@ -201,7 +249,20 @@ def _join_split(ws: list[dict]) -> list[dict]:
         if t in ("-", "–"):
             continue
         out.append(dict(w, text=t.lstrip("-") if len(t) > 1 else t))
-    return out
+    # the spelling pass split a merged word ("Agarsizlar" -> "Agar sizlar"): one caption word each, the token's
+    # time shared by length
+    split: list[dict] = []
+    for w in out:
+        parts = w["text"].split()
+        if len(parts) < 2:
+            split.append(w)
+            continue
+        total, acc = sum(len(x) for x in parts), 0
+        for x in parts:
+            st = w["start"] + (w["end"] - w["start"]) * acc / total
+            acc += len(x)
+            split.append(dict(w, text=x, start=st, end=w["start"] + (w["end"] - w["start"]) * acc / total))
+    return split
 
 
 def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
@@ -227,6 +288,10 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
     # stay faithful to the voice: a "fix" that is a different word (not a spelling of the same one) is undone
     raw, fixed = fixed, [_faithful(a, w["text"]) for a, w in zip(fixed, ws)]
     undone = sum(a != b for a, b in zip(raw, fixed))
+    for a, b in zip(raw, fixed):
+        if a != b:
+            print(f"spelling: kept '{b}' (not '{a}')", flush=True)
+    fixed = _sentence_case(fixed)
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
           flush=True)
@@ -678,18 +743,23 @@ def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
 
 QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
              '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
-             '"collage": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
+             '"collage": true|false, "rotated": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
              "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard - OR a face area painted as a black / dark "
              "blob, smudge or hole (a blackened or smudged face is just as bad). Only a person seen from behind (back "
              "of the head) or a small distant silhouette is allowed. Be strict: if eyes, nose or mouth are "
-             "recognisable, or a front/three-quarter face is a dark smudge, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems. "
+             "recognisable, or a front/three-quarter face is a dark smudge, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
+             "INCLUDING garbled, made-up AI pseudo-words or squiggles on shop signs, road signs, billboards, "
+             "screens, papers or walls (e.g. 'Flackontan'); look at every sign, even small or far away. "
              "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
              "(check the enlarged bottom edge carefully). "
              "anatomy = any person has wrong proportions: oversized or tiny hands/arms, extra or missing fingers "
              "or limbs, twisted or merged body parts, head too big or too small for the body, a floating or "
              "disembodied hand/arm, a hand in macro close-up in the foreground. "
              "collage = the picture is a split-screen, a collage, a picture-in-picture, two unrelated scenes glued "
-             "together, or a pile of unrelated cluttered objects (e.g. food lying over a street scene).")
+             "together, or a pile of unrelated cluttered objects (e.g. food lying over a street scene). "
+             "rotated = the picture is turned sideways or upside down: the horizon or the ground is vertical or "
+             "tilted strongly, buildings/trees/people lie on their side or hang down, a person walks along a "
+             "vertical wall. Gravity must point to the bottom edge of the picture.")
 
 
 def crop_signature(path: Path) -> None:
@@ -776,16 +846,21 @@ def qa_image(path: Path) -> list[str]:
         if v.get("signature") and not v.get("text"):
             crop_signature(path)  # cheap fix: zoom in from the top, the edge with the scribble falls outside
             print(f"qa: {path.name} signature cropped away", flush=True)
-        return [k for k in ("face", "text", "anatomy", "collage") if v.get(k)]
+        return [k for k in ("face", "text", "anatomy", "collage", "rotated") if v.get(k)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
         return []
 
 
+SEVERE = {"face", "text", "collage", "rotated"}  # never shipped: the beat holds a neighbour's picture instead
+
+
 def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
-    """Generate, QA, regenerate (max CFG['qa_retries'] times) when a face or text shows up."""
+    """Generate, QA, regenerate (max CFG['qa_retries'] times) when a face or text shows up. A picture that still
+    has a severe problem after the last try is deleted and raises (the beat then holds the previous picture)."""
     extra = ""
     url = None
+    problems: list[str] = []
     for attempt in range(CFG.get("qa_retries", 2) + 1):
         url = gen_image(prompt + extra, dest, ref)
         problems = qa_image(dest)
@@ -799,6 +874,13 @@ def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
                   "hands not in focus, correct proportions, no floating hands." if "anatomy" in problems else "")
         extra += (" IMPORTANT: one single continuous scene, no split screen, no collage, no unrelated objects."
                   if "collage" in problems else "")
+        extra += (" IMPORTANT: normal upright orientation, level horizon, ground at the bottom of the picture."
+                  if "rotated" in problems else "")
+        extra += (" IMPORTANT: every sign, shop front and screen is blank, no writing at all."
+                  if "text" in problems else "")
+    if set(problems) & SEVERE:
+        dest.unlink(missing_ok=True)
+        raise RuntimeError(f"QA rejected {dest.name} after all retries: {problems}")
     return url
 
 
@@ -1101,8 +1183,13 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
     except Exception as e:  # noqa: BLE001 – the Mac is a bonus, never a dependency
         print("flow pictures unavailable:", e, flush=True)
 
-    # 1) free Kaggle GPU: the whole clip in one batch, then QA every picture; rejects fall through to step 2
-    if "kaggle" in CFG["image_providers"]:
+    # 1) free Kaggle GPU: the whole clip in one batch, then QA every picture; rejects fall through to step 2.
+    # Only when the Mac drew nothing: FLUX looks different from Flow's Nano Banana Pro, and one reel must keep one
+    # style – Flow rejects are redrawn by Gemini (the same Nano Banana family) with a Flow picture as the anchor
+    from_mac = any((folder / f"b{b['i']:03d}.jpg").exists() for b in beats)
+    if from_mac and "kaggle" in CFG["image_providers"]:
+        print("kaggle: skipped (Flow pictures set the style; rejects go to Gemini with a Flow anchor)", flush=True)
+    if "kaggle" in CFG["image_providers"] and not from_mac:
         from kaggle_gpu import available, generate_batch
 
         todo = [b for b in beats if not (folder / f"b{b['i']:03d}.jpg").exists()]
@@ -1171,6 +1258,9 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
     # first ordinary beat alone -> becomes the style anchor for all others. The contrasting hook frame is
     # never the anchor (every picture would turn dramatic) and is drawn without one (it would turn pale)
     plain = [b for b in beats if not b.get("hook_frame")] or beats
+    # an ordinary picture that already exists (a Flow one) is the anchor; else the first one is drawn alone
+    ready = next((b for b in plain if (folder / f"b{b['i']:03d}.jpg").exists()), plain[0])
+    plain = [ready] + [b for b in plain if b is not ready]
     first = one(plain[0])
     anchor = folder / f"b{plain[0]['i']:03d}.jpg"
     out = {first[0]: first[1]}
@@ -1371,6 +1461,18 @@ IBORALAR:
 
 
 _SENT_END = re.compile(r"[.!?…]+[»\"')]*$")
+# a reel never ends on a word that announces more ("... demak." is the start of the conclusion)
+_CONJ = {"demak", "lekin", "ammo", "biroq", "chunki", "va", "uchun", "deb", "yaʼni", "yani", "shuning", "agar",
+         "balki", "hamda", "yoki", "keyin"}
+
+
+def _full_stop(text: str) -> bool:
+    """The phrase ends a sentence, and not on a conjunction."""
+    t = text.strip()
+    if not _SENT_END.search(t):
+        return False
+    last = re.sub(r"[^\wʻʼ']", "", t.split()[-1].lower()) if t.split() else ""
+    return last.replace("'", "ʼ") not in _CONJ and last not in _CONJ
 
 
 def _reel_span() -> tuple[float, float]:
@@ -1382,7 +1484,7 @@ def _fit_range(beats: list[dict], s: int, e: int, lo: float, hi: float, e_max: i
     """Clip [s, e] to at most `hi` seconds and end it on a sentence end (never mid-sentence), at least `lo` long
     when the text allows it. Searches backwards first, then forwards up to e_max."""
     span = lambda z: beats[z]["end"] - beats[s]["start"]  # noqa: E731
-    ends = lambda z: bool(_SENT_END.search(beats[z]["text"].strip()))  # noqa: E731
+    ends = lambda z: _full_stop(beats[z]["text"])  # noqa: E731
     while e > s and span(e) > hi:
         e -= 1
     back = next((z for z in range(e, s, -1) if ends(z) and span(z) >= lo), None)
@@ -1391,6 +1493,13 @@ def _fit_range(beats: list[dict], s: int, e: int, lo: float, hi: float, e_max: i
     new = back if back is not None else fwd if fwd is not None else short if short is not None else e
     if new != e:
         print(f"clip: end moved {e} -> {new} ({span(new):.0f}s, sentence end)", flush=True)
+    # and start on a sentence start: the phrase before s must close a sentence (or s opens the lecture)
+    if s > 0 and not _SENT_END.search(beats[s - 1]["text"].strip()):
+        z = next((z for z in range(s + 1, new) if _SENT_END.search(beats[z - 1]["text"].strip())
+                  and beats[new]["end"] - beats[z]["start"] >= 0.6 * lo), None)
+        if z is not None:
+            print(f"clip: start moved {s} -> {z} (sentence start)", flush=True)
+            s = z
     return s, new
 
 
@@ -1436,6 +1545,9 @@ def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
             and beats[co[1]]["end"] - beats[co[0] - 1]["start"] <= 8:
         co = [co[0] - 1, co[1]]
     if co and not (s < co[0] <= co[1] <= e and 1.5 <= beats[co[1]]["end"] - beats[co[0]]["start"] <= 8):
+        co = []
+    if co and (not _SENT_END.search(beats[co[0] - 1]["text"].strip()) or not _full_stop(beats[co[1]]["text"])):
+        print("hook: cold-open teaser dropped (it does not start and end on a sentence boundary)", flush=True)
         co = []
     kept = [b for b in clip["beats"] if s <= b["i"] <= e]
     hb = hook_beat(clip)
@@ -1569,23 +1681,30 @@ def _focus(dpath: Path) -> list[float] | None:
 def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
                 assets: dict[int, str] | None) -> Path:
     b0, b1 = beats[clip["start_i"]], beats[clip["end_i"]]
-    t0, t1 = max(0.0, b0["start"] - 0.1), b1["end"] + 0.5
+
+    def tail(k: int) -> float:  # audio end after word k: a short breath, never the next word ("... demak")
+        nxt = words[k + 1]["start"] - 0.04 if k + 1 < len(words) else words[k]["end"] + 0.5
+        return max(words[k]["end"] + 0.05, min(words[k]["end"] + 0.5, nxt))
+
+    t0 = max(0.0, b0["start"] - 0.1, words[b0["w0"] - 1]["end"] + 0.03 if b0["w0"] > 0 else 0.0)
+    t1 = tail(b1["w1"])
     # never stop in the middle of a sentence: if the last words start a new sentence ("... tegadi. Demak,"),
-    # end at the last full stop within the final 6 s instead
+    # end at the last full stop within the final 12 s instead
     clip_words = words[b0["w0"]: b1["w1"] + 1]
-    if clip_words and not clip_words[-1]["text"].rstrip().endswith((".", "!", "?", "…")):
-        for w in reversed(clip_words):
+    if clip_words and not _full_stop(clip_words[-1]["text"]):
+        for k in range(b1["w1"], b0["w0"] - 1, -1):
+            w = words[k]
             if w["end"] < b1["end"] - 12:
                 break
-            if w["text"].rstrip().endswith((".", "!", "?", "…")):
+            if _full_stop(w["text"]):
                 print(f"clip: cut after '{w['text']}' ({b1['end'] - w['end']:.1f}s earlier) – sentence end", flush=True)
-                t1 = w["end"] + 0.6
+                t1 = tail(k)
                 break
-    word_end = t1 - 0.6 + 0.02  # words starting after this are the half-sentence tail
+    word_end = t1 - 0.02  # words starting after the audio end are not shown
     clip_id = f"{v['id']}_{n}"
     plan_by_i = {b["i"]: b for b in clip["beats"]}
     hl_of = lambda bi: [h.lower().strip(",.!?«»\"") for h in plan_by_i.get(bi, {}).get("highlight", [])]  # noqa: E731
-    outro = CFG.get("outro_s", 1.8)
+    outro = CFG.get("outro_s", 0)  # 0: no brand card – the reel ends on the last picture + CTA and loops
     # word-for-word spelling fix of the whole clip (covers the cold-open too: it lies inside the clip)
     w_first = b0["w0"]
     got = correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json")
@@ -1654,7 +1773,9 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
                      f"afade=t=out:st={max(0, ln - d_f):.3f}:d={d_f}[p{j}]")
     graph.append("".join(f"[p{j}]" for j in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1,"
                  + (VOICE_CLEAN + "," if CFG.get("voice_clean", True) else "")
-                 + f"afade=t=in:d=0.08,afade=t=out:st={dur - 0.5:.2f}:d=0.5,apad=pad_dur={outro:.2f}[out]")
+                 + f"afade=t=in:d=0.08,afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
+                 # apad with pad_dur=0 pads forever: only when there is an outro
+                 + (f",apad=pad_dur={outro:.2f}[out]" if outro > 0 else "[out]"))
     voice = mp3.with_suffix(".voice.wav")
     # graph inline (-filter_complex_script is gone in ffmpeg 7+; a few KB is far below the argv limit)
     sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(audio), "-filter_complex", ";".join(graph),

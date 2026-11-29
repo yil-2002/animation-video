@@ -11,7 +11,7 @@ import type { ReelProps } from "./schema";
 // logo placement: "corner" = top-right badge for the whole video, "under" = big logo above the watermark,
 // "outro" = logo card on the last 1.5 s
 export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, logo = "none", hook, endCta, outroMs = 0, sfx = false }) => {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   // no sideways drift: it read as the picture sliding off (user feedback 2026-11-18).
   // Old plans may still ask for panLeft/panRight – turn them into a gentle push-in / pull-out instead.
   const beats = rawBeats.map((b, i) =>
@@ -25,7 +25,8 @@ export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, lo
   edges.push(end);
   // pictures change in the breath before each phrase; captions keep the exact phrase edges
   const pics = pictureStarts(beats, cuts, edges, fps);
-  pics.push(end);
+  // the last picture runs to the very last frame: no empty (cream) frame at the end, the reel loops cleanly
+  pics.push(outroMs > 0 ? end : Math.max(end, durationInFrames));
   return (
     <AbsoluteFill style={{ backgroundColor: "#e9dfcc" }}>
       {/* pictures: each one is extended by the transition that follows it, so the next picture
