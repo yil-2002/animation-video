@@ -44,12 +44,18 @@ export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, lo
           );
         })}
       </TransitionSeries>
+      {/* constant soft scrim behind the caption zone (y 1040-1520), only while captions are shown */}
+      <Sequence name="caption scrim" durationInFrames={Math.max(1, end)}>
+        <AbsoluteFill style={{ pointerEvents: "none" }}>
+          <div style={{ position: "absolute", top: 1040, left: 0, right: 0, height: 480, background: "linear-gradient(180deg, rgba(8,12,10,0) 0%, rgba(8,12,10,0.62) 50%, rgba(8,12,10,0) 100%)" }} />
+        </AbsoluteFill>
+      </Sequence>
       {/* captions stay put while pictures change underneath */}
       {beats.map((b, i) => {
         const words = b.words.map((w) => ({ ...w, startMs: w.startMs - b.startMs, endMs: w.endMs - b.startMs }));
         return (
           <Sequence key={`cap${i}`} name={`caption ${i + 1}`} from={edges[i]} durationInFrames={Math.max(1, edges[i + 1] - edges[i])}>
-            <Captions words={words} brand={brand} logo={logo} />
+            <Captions words={words} logo={logo} />
           </Sequence>
         );
       })}
@@ -78,8 +84,32 @@ export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, lo
             ),
           )
         : null}
+      {/* watermark: top, centred, never in the caption zone; the brand card replaces it at the end */}
+      {brand ? (
+        <Sequence name="watermark" durationInFrames={Math.max(1, outroMs > 0 ? end - Math.round(0.3 * fps) : end)}>
+          <div
+            style={{
+              position: "absolute",
+              top: 120,
+              left: 0,
+              right: 0,
+              textAlign: "center",
+              fontFamily: sans,
+              fontWeight: 600,
+              fontSize: 26,
+              letterSpacing: 4,
+              color: "#FFFFFF",
+              opacity: 0.38,
+              textShadow: "0 2px 6px rgba(10,18,15,0.35)",
+              pointerEvents: "none",
+            }}
+          >
+            {brand}
+          </div>
+        </Sequence>
+      ) : null}
       {hook && hook.text ? (
-        <Sequence name="hook title" durationInFrames={Math.max(1, Math.round((hook.ms / 1000) * fps))}>
+        <Sequence name="hook title" durationInFrames={Math.max(1, Math.min(Math.round((hook.ms / 1000) * fps), Math.max(Math.round(fps), pics[1])))}>
           <HookTitle text={hook.text} />
         </Sequence>
       ) : null}
@@ -135,7 +165,7 @@ const goldTail = (text: string) => {
 export const HookTitle: React.FC<{ text: string }> = ({ text }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const out = interpolate(frame, [durationInFrames - 0.2 * fps, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const out = interpolate(frame, [durationInFrames - Math.round(0.15 * fps), durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ opacity: out, pointerEvents: "none" }}>
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,18,15,0.72) 0%, rgba(10,18,15,0.5) 30%, rgba(10,18,15,0) 48%)" }} />

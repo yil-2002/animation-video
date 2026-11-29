@@ -153,15 +153,55 @@ def transcribe_local(audio: Path) -> list[dict]:
 
 FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so'zma-so'z raqamlangan.
 1) Har bir so'zni to'g'ri o'zbek lotin imlosida yoz: oʻ, gʻ (ʻ belgisi), tutuq belgisi ʼ (ma'ruza -> maʼruza),
-   kirill/rus harflarini lotinga o'gir, Whisper adashgan so'zlarni kontekstdan tikla.
-   Diniy atamalar: Alloh, Qurʼon, Rasululloh, Paygʻambar, namoz, roʻza, zakot, hadis, sunnat, iymon, jannat,
-   doʻzax, savob, gunoh, duo, zikr, tavba, sabr, shukr, taqvo, ixlos, Ramazon, haj, masjid, oyat, sura, ummat.
+   kirill/rus harflarini lotinga o'gir. FAQAT IMLONI tuzat: ma'ruzachi aytgan so'zni boshqa so'zga ALMASHTIRMA,
+   gapni chiroyliroq qilib qayta yozma, so'z qo'shma – ovozda nima aytilgan bo'lsa, o'sha qolsin. Whisper so'zni
+   aniq buzgan bo'lsa (masalan "xolat" -> "holat") gina tikla; ishonching komil bo'lmasa – o'zgartirma.
+   To'g'ri imlo: holat (xolat emas), hol, hamma, hech, neʼmat, neʼmatlar, alhamdulillah, inshaalloh, mashaalloh,
+   subhanalloh, astagʻfirulloh, Alloh, Qurʼon, Rasululloh, Paygʻambar, namoz, roʻza, zakot, hadis, sunnat, iymon,
+   jannat, doʻzax, savob, gunoh, duo, zikr, tavba, sabr, shukr, taqvo, ixlos, Ramazon, haj, masjid, oyat, sura, ummat.
+   Whisper bitta so'zni ikki tokenga bo'lgan bo'lsa ("uygʻon-" + "dingizmi") – birinchisiga butun so'zni yoz
+   ("uygʻondingizmi"), ikkinchisiga faqat "-" yoz (u ekranda ko'rinmaydi). Tire bilan so'z bo'lma.
 2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: so'zlarni birlashtirma, bo'lma, tashlab ketma.
    Tinish belgilarini so'zga yopishtirib qoldir.
 3) "keys": ma'no jihatdan eng muhim so'zlarning raqamlari (har 5–8 so'zga ko'pi bilan 1 ta; olmosh, bog'lovchi emas).
 Faqat JSON: {{"words": ["..."], "keys": [3, 17]}}
 
 {tokens}"""
+
+
+_APOS = str.maketrans("", "", "ʻʼ'`‘’ʹ-.,!?;:…«»\"()")
+
+
+def _faithful(new: str, old: str) -> str:
+    """The corrected token if it is a spelling of the same word, else Whisper's own token."""
+    import difflib
+
+    if new == "-" or re.search(r"[а-яёўқғҳ]", old, re.I):  # merge marker / Cyrillic -> Latin: trust the pass
+        return new
+    a, b = new.lower().translate(_APOS), old.lower().translate(_APOS)
+    if len(b) < 3 or a == b:
+        return new
+    return new if difflib.SequenceMatcher(None, a, b).ratio() >= 0.5 else old
+
+
+def _join_split(ws: list[dict]) -> list[dict]:
+    """Whisper sub-tokens shown as one word: "uygʻon-" + "dingizmi" -> "uygʻondingizmi"; a lone "-" token
+    (the spelling pass already wrote the whole word into the previous token) disappears. Real compounds
+    ("oyoq-qoʻlingiz") are one token and stay as they are."""
+    out: list[dict] = []
+    for w in ws:
+        t = w["text"].strip()
+        if out and (t in ("-", "–") or out[-1]["text"].endswith("-")):
+            prev = out[-1]
+            if t not in ("-", "–"):
+                prev["text"] = prev["text"][:-1] + t.lstrip("-")
+                prev["key"] = bool(prev.get("key")) or bool(w.get("key"))
+            prev["end"] = w["end"]
+            continue
+        if t in ("-", "–"):
+            continue
+        out.append(dict(w, text=t.lstrip("-") if len(t) > 1 else t))
+    return out
 
 
 def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
@@ -184,8 +224,12 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
     except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
         print("spelling pass failed:", str(e)[:160], flush=True)
         return None
+    # stay faithful to the voice: a "fix" that is a different word (not a spelling of the same one) is undone
+    raw, fixed = fixed, [_faithful(a, w["text"]) for a, w in zip(fixed, ws)]
+    undone = sum(a != b for a, b in zip(raw, fixed))
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
-    print(f"spelling: {changed}/{len(ws)} words corrected, {len(keys)} keywords", flush=True)
+    print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
+          flush=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"words": fixed, "keys": sorted(keys), "first": ws[0]["start"]}, ensure_ascii=False))
     return fixed, keys
@@ -221,12 +265,12 @@ emas. "zulm qilmasa" -> sotuvchi tarozida kam tortmoqda; "yolg'on gapirsa" -> te
 boshqa narsa qilayotgan odam; "va'da berib bajarmasa" -> soatga qarab kutib qolgan odam. Har kadrda ikki
 tomon/ziddiyat yoki his-tuyg'u (kutish, ranjish, xijolat, quvonch) gavda tili bilan ko'rinsin.
 OCHUVCHI KADR ("hook_frame": true): BIRINCHI ibora rasmi lentada barmoqni to'xtatadigan kadr – u muqova ham
-bo'ladi. Bitta katta obyekt yoki yaqin plan, kuchli yorug'lik-soya. Eng yaxshi shakl – BO'LINGAN kompozitsiya:
-chap yarmi qorong'i, yomg'irli, sovuq ko'k-kulrang; o'ng yarmi iliq oltin nurda – "yomon -> yaxshi"ni bir qarashda
-ko'rsatadi (masalan: yomg'irli qorong'i ko'cha oltin nur tushgan eshikka olib boradi; qurigan shox va undan chiqqan
-yashil nihol nurda). Metafora shu iboraning gapiga mos bo'lsin. Odam bo'lsa – faqat orqadan, yuz ko'rinmaydi.
-"prompt"ga kompozitsiya va yorug'likni yoz ("split composition: left half dark rainy ..., right half warm golden
-light ..."). Parchada hook_frame ko'pi bilan 2 ta: birinchi ibora + ixtiyoriy kulminatsiya; qolganlari false.
+bo'ladi. Bitta katta obyekt yoki keng kinematografik kadr, kuchli yorug'lik-soya: qorong'i sovuq muhit ichida
+bitta iliq oltin nur manbai – "yomon -> yaxshi"ni bir qarashda ko'rsatadi (masalan: yomg'irli qorong'i ko'cha oxirida
+oltin nur tushgan ochiq eshik; qurigan shox yonida nurda yashil nihol). BITTA YAXLIT SAHNA: ekranni ikkiga bo'lish,
+kollaj, split-screen, ramka ichida ramka YO'Q. Metafora shu iboraning gapiga mos bo'lsin. Odam bo'lsa – faqat
+orqadan yoki uzoqda kichik siluet. "prompt"ga kompozitsiya va yorug'likni yoz ("one single continuous scene: a dark
+rainy street, at its end a doorway glowing with warm golden light ..."). Parchada hook_frame ko'pi bilan 2 ta: birinchi ibora + ixtiyoriy kulminatsiya; qolganlari false.
 "O'ZIM" SAHNALARI (qolgan ~70% kadr): tomoshabin o'zini ko'radigan BUGUNGI hayot – telefon ekraniga qarab o'tirgan
 odam, choyxona, ofis stoli, avtobus, mahalla ko'chasi, kvartira oshxonasi, kechki shahar. Yuzsiz qahramon (cast)
 orqadan yoki yelka ustidan. Har beat'ga "shot" yoz:
@@ -271,11 +315,13 @@ tarixiy kadr ber; metaforalar (ildiz, zinapoya, daraxt) zamonsiz bo'lishi mumkin
 
 QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi – ular haqida gap ketsa
 manzara, masjid, yopiq kitob, yo'l, osmon kabi ramziy kadr ber.
-YUZ CHIZGILARI YO'Q: odam yarim-old (3/4) yoki yon tomondan, orqadan yoki uzoqdan ko'rinishi mumkin, lekin yuzi
-doim soyada, chizgisiz siluet (ko'z, qosh, burun, og'iz CHIZILMAYDI), orqasidan iliq oltin kontur nur (rim-light)
-("three-quarter silhouette, face in deep shadow, featureless, golden rim light"). His-tuyg'uni gavda, bosh egilishi,
-qo'l harakati va yorug'lik beradi. Yuzga yaqin plan berma. Ma'no ruxsat bersa odamsiz kinematografik muhit kadri
-ber (tungi shahar, masjid nuri, yomg'irli oyna, ochilayotgan eshik, yo'l) – kamera harakatiga mos keng kadr.
+YUZ YO'Q: odam FAQAT orqadan (kamera uning orqasida) yoki uzoqdan kichik siluet bo'lib ko'rinadi; yarim-old (3/4),
+yon tomondan, old tomondan ko'rinish YO'Q – rasm modeli bunday yuzni qora dog' qilib chizadi. Iliq oltin kontur nur
+(rim-light) orqadan ("seen from behind, back to the camera, golden rim light" yoki "a small distant silhouette").
+His-tuyg'uni gavda, bosh egilishi, qo'l harakati va yorug'lik beradi. Yuzga yaqin plan berma. Kadrlarning kamida
+uchdan biri ODAMSIZ kinematografik muhit yoki detal bo'lsin (tungi shahar, masjid nuri, yomg'irli oyna, ochilayotgan
+eshik, yo'l, stol ustidagi choynak, deraza tokchasidagi nur) – kamera harakatiga mos keng kadr. Bitta kadr = bitta
+yaxlit sahna: kollaj, bo'lingan ekran, bir-biriga aloqasiz narsalar uyumi YO'Q.
 "cast.look"da yuz belgilari (soqol, ko'z, burun, yuz ifodasi) YOZILMASIN – faqat soch, bosh kiyim, kiyim, gavda.
 YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati so'rama – kitob bo'lsa faqat yopiq.
 ANATOMIYA (rasm modeli zaif): qo'l va barmoqlarni makro yaqin planda KO'RSATMA (kaft yaqindan – yo'q); qo'l faqat
@@ -631,14 +677,19 @@ def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
 
 
 QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
-             '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
-             "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard. A silhouette, a back view or a "
-             "three-quarter / side view whose face is in shadow and featureless (only an outline, no features drawn) "
-             "is allowed. Be strict about features: if eyes, nose or mouth are recognisable, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems. "
+             '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
+             '"collage": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
+             "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard - OR a face area painted as a black / dark "
+             "blob, smudge or hole (a blackened or smudged face is just as bad). Only a person seen from behind (back "
+             "of the head) or a small distant silhouette is allowed. Be strict: if eyes, nose or mouth are "
+             "recognisable, or a front/three-quarter face is a dark smudge, face = true. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems. "
              "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
              "(check the enlarged bottom edge carefully). "
              "anatomy = any person has wrong proportions: oversized or tiny hands/arms, extra or missing fingers "
-             "or limbs, twisted or merged body parts, head too big or too small for the body.")
+             "or limbs, twisted or merged body parts, head too big or too small for the body, a floating or "
+             "disembodied hand/arm, a hand in macro close-up in the foreground. "
+             "collage = the picture is a split-screen, a collage, a picture-in-picture, two unrelated scenes glued "
+             "together, or a pile of unrelated cluttered objects (e.g. food lying over a street scene).")
 
 
 def crop_signature(path: Path) -> None:
@@ -725,7 +776,7 @@ def qa_image(path: Path) -> list[str]:
         if v.get("signature") and not v.get("text"):
             crop_signature(path)  # cheap fix: zoom in from the top, the edge with the scribble falls outside
             print(f"qa: {path.name} signature cropped away", flush=True)
-        return [k for k in ("face", "text", "anatomy") if v.get(k)]
+        return [k for k in ("face", "text", "anatomy", "collage") if v.get(k)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
         return []
@@ -741,11 +792,13 @@ def gen_checked(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
-        extra = (" IMPORTANT: no facial features at all - faces turned into deep shadow, featureless silhouette with"
-                  " golden rim light, or show the person from behind." if "face" in problems else "")
+        extra = (" IMPORTANT: show the person only from behind (back to the camera) or as a small distant silhouette;"
+                  " never a front or three-quarter face, never a dark smudge where a face would be." if "face" in problems else "")
         extra += (" IMPORTANT: absolutely no letters, symbols or writing anywhere." if "text" in problems else "")
         extra += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
-                  "hands not in focus, correct proportions." if "anatomy" in problems else "")
+                  "hands not in focus, correct proportions, no floating hands." if "anatomy" in problems else "")
+        extra += (" IMPORTANT: one single continuous scene, no split screen, no collage, no unrelated objects."
+                  if "collage" in problems else "")
     return url
 
 
@@ -960,15 +1013,15 @@ def beat_prompt(clip: dict, b: dict) -> str:
     # say the head count outright: a plural "People ..." made the model add crowds and women nobody asked for
     n = len(b.get("cast", []))
     if n == 1:
-        back = (" Exactly one person in the picture, alone, a three-quarter or rear silhouette, face turned into"
-                " deep shadow and completely featureless (no eyes, no eyebrows, no nose, no mouth drawn), outlined"
-                " by a warm golden rim light; no other people anywhere, no crowd, no passers-by.")
+        back = (" Exactly one person in the picture, alone, seen from behind with the back to the camera (or a"
+                " small distant silhouette), the face never visible, outlined by a warm golden rim light; no other"
+                " people anywhere, no crowd, no passers-by. One single continuous scene, no collage, no split screen.")
     elif n > 1:
-        back = (f" Exactly {n} people in the picture, three-quarter or rear silhouettes, faces in deep shadow and"
-                " completely featureless (no eyes, no eyebrows, no nose, no mouth drawn), warm golden rim light;"
-                " no other people anywhere, no crowd, no passers-by.")
+        back = (f" Exactly {n} people in the picture, all seen from behind with their backs to the camera (or"
+                " small distant silhouettes), faces never visible, warm golden rim light; no other people anywhere,"
+                " no crowd, no passers-by. One single continuous scene, no collage, no split screen.")
     else:
-        back = " No people in the picture."
+        back = " No people in the picture. One single continuous scene, no collage, no split screen."
     if n:
         back += (" Feet firmly on the ground, never floating, realistic human scale."
                  " Modest clothing" + (" (a hijab if the character is a woman)." if n == 1
@@ -1314,6 +1367,30 @@ IBORALAR:
 """
 
 
+_SENT_END = re.compile(r"[.!?…]+[»\"')]*$")
+
+
+def _reel_span() -> tuple[float, float]:
+    """Source-time bounds of a reel: the target is 35-50 s on screen, and ~8 % of the source is pauses we cut."""
+    return CFG.get("reel_min_s", 35) * 1.08, CFG.get("reel_max_s", 50) * 1.08
+
+
+def _fit_range(beats: list[dict], s: int, e: int, lo: float, hi: float, e_max: int) -> tuple[int, int]:
+    """Clip [s, e] to at most `hi` seconds and end it on a sentence end (never mid-sentence), at least `lo` long
+    when the text allows it. Searches backwards first, then forwards up to e_max."""
+    span = lambda z: beats[z]["end"] - beats[s]["start"]  # noqa: E731
+    ends = lambda z: bool(_SENT_END.search(beats[z]["text"].strip()))  # noqa: E731
+    while e > s and span(e) > hi:
+        e -= 1
+    back = next((z for z in range(e, s, -1) if ends(z) and span(z) >= lo), None)
+    fwd = next((z for z in range(e + 1, e_max + 1) if ends(z) and span(z) <= hi + 6), None)
+    short = next((z for z in range(e, s, -1) if ends(z) and span(z) >= 0.6 * lo), None)  # text too short for lo
+    new = back if back is not None else fwd if fwd is not None else short if short is not None else e
+    if new != e:
+        print(f"clip: end moved {e} -> {new} ({span(new):.0f}s, sentence end)", flush=True)
+    return s, new
+
+
 def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
     """Cheap second pass over an already planned clip (pictures may already be drawn): pick the strongest
     sub-range, a cold-open teaser and an on-screen hook title. Cached in the clip; failures keep the clip as is."""
@@ -1326,9 +1403,9 @@ def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
             clip["hook"] = h if isinstance(h, dict) else {}
         except Exception as e:  # noqa: BLE001
             print("hook pass failed, clip kept as planned:", str(e)[:120], flush=True)
-            return clip
+            h = None
         pf = d / "plan.json"
-        if pf.exists():  # remember it, so a re-run does not ask again
+        if h is not None and pf.exists():  # remember it, so a re-run does not ask again
             data = json.loads(pf.read_text())
             for c in data["clips"]:
                 if c["start_i"] == clip["start_i"] and c["end_i"] == clip["end_i"]:
@@ -1340,8 +1417,10 @@ def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
         s, e = int(h.get("start_i", s0)), int(h.get("end_i", e0))
     except (TypeError, ValueError):
         s, e = s0, e0
-    if not (s0 <= s < e <= e0) or beats[e]["end"] - beats[s]["start"] < 0.75 * CFG.get("reel_min_s", 30):
+    lo, hi = _reel_span()
+    if not (s0 <= s < e <= e0) or beats[e]["end"] - beats[s]["start"] < lo:
         s, e = s0, e0
+    s, e = _fit_range(beats, s, e, lo, hi, e0)
     if (s, e) != (s0, e0):
         print(f"hook: tightened clip {s0}-{e0} -> {s}-{e} ({beats[e]['end'] - beats[s]['start']:.0f}s)", flush=True)
     co = h.get("cold_open") or []
@@ -1394,7 +1473,8 @@ def _beat_words(b: dict, p: dict, words: list[dict], spell: tuple | None = None)
         texts, keys, w_first = spell
         idx = [b["w0"] + k - w_first for k in range(len(ws))]
         if idx and 0 <= idx[0] and idx[-1] < len(texts):
-            return [{"text": texts[j], "start": w["start"], "end": w["end"], "key": j in keys} for j, w in zip(idx, ws)]
+            return _join_split([{"text": texts[j], "start": w["start"], "end": w["end"], "key": j in keys}
+                                for j, w in zip(idx, ws)])
     fixed = (p.get("fix") or "").split()
     if fixed and len(fixed) != len(ws):
         # Whisper split/merged words differently: spread the corrected words over the spoken span
@@ -1406,7 +1486,71 @@ def _beat_words(b: dict, p: dict, words: list[dict], spell: tuple | None = None)
             acc += len(f) + 1
             timed.append({"text": f, "start": st, "end": t_a + (t_b - t_a) * acc / total})
         return timed
-    return [{"text": (fixed[k] if fixed else w["text"]), "start": w["start"], "end": w["end"]} for k, w in enumerate(ws)]
+    return _join_split([{"text": (fixed[k] if fixed else w["text"]), "start": w["start"], "end": w["end"]}
+                        for k, w in enumerate(ws)])
+
+
+SILENCE_S = 0.45  # longer silences (breaths, hesitations) are cut out even inside a Whisper word span
+
+
+def _silences(audio: Path, a: float, z: float) -> list[tuple[float, float]]:
+    """Silent stretches (> SILENCE_S) of the lecture audio in [a, z], source seconds. The threshold follows the
+    clip's own loudness (hall noise differs per lecture). [] when ffmpeg fails."""
+    base = ["ffmpeg", "-hide_banner", "-nostats", "-ss", f"{a:.3f}", "-t", f"{z - a:.3f}", "-i", str(audio)]
+    try:
+        r = subprocess.run(base + ["-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+        mean = float(re.search(r"mean_volume:\s*(-?[\d.]+) dB", r.stderr).group(1))
+        noise = min(-25.0, max(-50.0, mean - 12))
+        r = subprocess.run(base + ["-af", f"silencedetect=noise={noise:.1f}dB:d={SILENCE_S}", "-f", "null", "-"],
+                           capture_output=True, text=True)
+    except Exception as e:  # noqa: BLE001 – word-gap cutting still works
+        print("silence detect skipped:", str(e)[:100], flush=True)
+        return []
+    st = [float(x) for x in re.findall(r"silence_start:\s*(-?[\d.]+)", r.stderr)]
+    en = [float(x) for x in re.findall(r"silence_end:\s*(-?[\d.]+)", r.stderr)]
+    return [(a + max(0.0, x), a + y) for x, y in zip(st, en)]
+
+
+def _cut_silences(ps: list[list[float]], sil: list[tuple[float, float]]) -> list[list[float]]:
+    """Remove each silence (minus PAD of breathing room on both sides) from the kept pieces."""
+    for s0, s1 in sil:
+        c0, c1 = s0 + PAD, s1 - PAD
+        if c1 - c0 < SILENCE_S - 2 * PAD:
+            continue
+        out = []
+        for pa, pb in ps:
+            if pb <= c0 or pa >= c1:
+                out.append([pa, pb])
+                continue
+            if pa < c0:
+                out.append([pa, c0])
+            if pb > c1:
+                out.append([c1, pb])
+        ps = [p for p in out if p[1] - p[0] > 0.05]
+    return ps or [[0.0, 0.0]]
+
+
+def _no_repeats(out_beats: list[dict]) -> list[dict]:
+    """Never the same picture twice in a reel: a phrase whose picture equals the previous one joins that phrase
+    (one longer hold instead of a cut to itself); a repeat further away is reported."""
+    import hashlib
+
+    def key(src: str) -> str:
+        f = PUBLIC / src
+        return hashlib.md5(f.read_bytes()).hexdigest() if f.is_file() else src
+
+    out, seen = [], {}
+    for b in out_beats:
+        k = key(b["src"])
+        if out and key(out[-1]["src"]) == k and "placeholder" not in b["src"]:
+            out[-1]["words"] += b["words"]
+            out[-1]["endMs"] = b["endMs"]
+            continue
+        if k in seen and "placeholder" not in b["src"]:
+            print(f"warning: picture {b['src']} repeats (first at {seen[k]} ms)", flush=True)
+        seen.setdefault(k, b["startMs"])
+        out.append(b)
+    return out
 
 
 def _focus(dpath: Path) -> list[float] | None:
@@ -1428,7 +1572,7 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     clip_words = words[b0["w0"]: b1["w1"] + 1]
     if clip_words and not clip_words[-1]["text"].rstrip().endswith((".", "!", "?", "…")):
         for w in reversed(clip_words):
-            if w["end"] < b1["end"] - 6:
+            if w["end"] < b1["end"] - 12:
                 break
             if w["text"].rstrip().endswith((".", "!", "?", "…")):
                 print(f"clip: cut after '{w['text']}' ({b1['end'] - w['end']:.1f}s earlier) – sentence end", flush=True)
@@ -1449,12 +1593,17 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     if clip.get("cold_open"):
         i0, i1 = clip["cold_open"]
         blocks.append((i0, i1, beats[i0]["start"] - 0.08, beats[i1]["end"] + 0.15))
-    blocks.append((clip["start_i"], clip["end_i"], t0, t1))
+        # its phrases are not played a second time inside the clip: the clip jumps over them
+        blocks.append((clip["start_i"], i0 - 1, t0, beats[i0]["start"] - 0.05))
+        if i1 < clip["end_i"]:
+            blocks.append((i1 + 1, clip["end_i"], beats[i1 + 1]["start"] - 0.08, t1))
+    else:
+        blocks.append((clip["start_i"], clip["end_i"], t0, t1))
 
     pieces, out_beats, off = [], [], 0.0
     for k, (i0, i1, a, z) in enumerate(blocks):
         bw = [w for w in words[beats[i0]["w0"]: beats[i1]["w1"] + 1] if w["start"] < word_end]
-        ps = _pieces(bw, a, z)
+        ps = _cut_silences(_pieces(bw, a, z), _silences(audio, a, z))
         starts, acc = [], off
         for pa, pb in ps:
             starts.append(acc)
@@ -1490,7 +1639,7 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
         off = acc
 
     dur = off
-    cut_s = (t1 - t0) + sum(z - a for _, _, a, z in blocks[:-1]) - dur
+    cut_s = sum(z - a for _, _, a, z in blocks) - dur
     print(f"audio: {len(pieces)} pieces, {cut_s:.1f}s of pauses cut, {dur:.1f}s total", flush=True)
     mp3 = PUBLIC / "clips" / clip_id / "voice.mp3"
     mp3.parent.mkdir(parents=True, exist_ok=True)
@@ -1529,6 +1678,14 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     for x, y in zip(out_beats, out_beats[1:]):
         x["endMs"] = max(x["startMs"] + 1, y["startMs"])
     out_beats[-1]["endMs"] = round(dur * 1000)
+    # the hook title is on screen for hook_title_ms: keep the opening picture under it (the title leaves with
+    # the first cut), so a 1.9 s first phrase takes the next phrase in rather than the title spilling over
+    hook_ms = CFG.get("hook_title_ms", 2800) if clip.get("hook_title") else 0
+    while (len(out_beats) > 1 and out_beats[0]["endMs"] < hook_ms - 400
+           and out_beats[1]["endMs"] <= hook_ms + 1200):
+        nxt = out_beats.pop(1)
+        out_beats[0]["words"] += nxt["words"]
+        out_beats[0]["endMs"] = nxt["endMs"]
 
     # the contrasting hook frame always opens the reel (and so becomes the cover), even when a cold-open
     # teaser or a tightened start puts another phrase first: only the opening slot takes the hook picture,
@@ -1538,6 +1695,7 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     hooked = bool(hook_src and "placeholder" not in hook_src)
     if hooked:
         first = out_beats[0]
+        first_own = {k: first.get(k) for k in ("src", "depth", "focus")}
         if first["_i"] != hb["i"]:
             first["src"] = hook_src
             first.pop("depth", None)
@@ -1548,6 +1706,15 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
                 if (fp := _focus(dpath)):
                     first["focus"] = fp
         first["hookFrame"] = True  # stronger parallax on the opening picture (scenes.tsx)
+        # the hook phrase itself (spoken later) shows the opening phrase's own picture: no picture twice
+        if first["_i"] != hb["i"] and (twin := next((x for x in out_beats[1:] if x["_i"] == hb["i"]), None)):
+            for key in ("src", "depth", "focus"):
+                first_val = first_own.get(key)
+                if first_val is None:
+                    twin.pop(key, None)
+                else:
+                    twin[key] = first_val
+    out_beats = _no_repeats(out_beats)
     for x in out_beats:
         x.pop("_i", None)
         x.pop("_src_ms", None)

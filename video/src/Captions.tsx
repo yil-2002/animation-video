@@ -3,9 +3,9 @@ import { Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig }
 import type { Word } from "./schema";
 import { sans, serif, theme } from "./theme";
 
-// Reference style (bashar.uz): no box. One line at a time; the whole line is laid out,
-// letters not spoken yet are blurred and faint, each spoken letter becomes sharp deep green
-// with a soft cream glow hugging the letters. Keywords are ochre. Brand line underneath.
+// Reference style (bashar.uz): no box. One line at a time; the whole line is laid out and each
+// letter fades in (no blur) in step with the voice, white with a dark outline. Keywords are gold.
+// The brand watermark and the caption scrim live in Reel.tsx.
 // Emphasis words (planner "highlight") switch to a serif italic, pop gently when spoken and get a
 // hand-drawn ochre brush stroke underneath (HyperFrames caption-editorial-emphasis + caption-highlight
 // ideas, kept calm: 6 % pop, no bounce). Each new line rises in softly instead of jumping in.
@@ -19,7 +19,8 @@ const toLines = (words: Word[]): Word[][] => {
   let len = 0;
   for (const w of words) {
     const add = (cur.length ? 1 : 0) + w.text.length;
-    if (cur.length && len + add > MAX_CHARS) {
+    // never break right after a Whisper sub-token that ends with "-"
+    if (cur.length && len + add > MAX_CHARS && !cur[cur.length - 1].text.endsWith("-")) {
       lines.push(cur);
       cur = [];
       len = 0;
@@ -37,7 +38,7 @@ const OUTLINE = { WebkitTextStroke: `3px ${theme.outline}`, paintOrder: "stroke 
 
 const LOGO_GLOW = "drop-shadow(0 0 12px rgba(252,248,238,1)) drop-shadow(0 0 22px rgba(252,248,238,0.9))";
 
-export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }> = ({ words, brand, logo }) => {
+export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }> = ({ words, logo }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const ms = (frame / fps) * 1000;
@@ -68,8 +69,6 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
         alignItems: "center",
       }}
     >
-      {/* subtle dark scrim behind the caption area */}
-      <div style={{ position: "absolute", top: -120, left: 0, right: 0, height: 440, background: "linear-gradient(180deg, rgba(10,18,15,0) 0%, rgba(10,18,15,0.38) 50%, rgba(10,18,15,0) 100%)", zIndex: -1 }} />
       <div
         style={{
           display: "flex",
@@ -82,6 +81,9 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
           flexWrap: "wrap", // a chunk of <= MAX_CHARS wraps into at most 2 centered lines
           rowGap: 4,
           textAlign: "center",
+          hyphens: "none",
+          wordBreak: "keep-all",
+          overflowWrap: "normal",
           alignItems: "baseline",
           padding: "0 120px 0 60px", // right side: Instagram's like/comment buttons
           opacity: 0.85 + 0.15 * rise,
@@ -90,7 +92,7 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
       >
         {line.map((w, i) => {
           // letter by letter: the word's letters are spread over its spoken span, so the text
-          // "types" in step with the voice; each letter sharpens from a soft blur in ~70 ms
+          // "types" in step with the voice; each letter fades in within ~45 ms
           const chars = Array.from(w.text);
           // the eye must never wait for the ear: start 120 ms early and finish typing the word within
           // its first ~40 % (max 35 ms per letter), so text always leads the voice slightly
@@ -117,21 +119,6 @@ export const Captions: React.FC<{ words: Word[]; brand: string; logo?: string }>
       {logo === "under" ? (
         <Img src={staticFile("brand/siroat-eshigi-logo.png")} style={{ height: 96, marginTop: 20, filter: LOGO_GLOW }} />
       ) : null}
-      {/* watermark exactly like the reference: small, regular weight, plain deep green, no glow */}
-      <div
-        style={{
-          position: logo === "under" ? "relative" : "absolute",
-          top: logo === "under" ? 10 : 150,
-          fontFamily: sans,
-          fontWeight: 500,
-          fontSize: 28,
-          color: "#FFFFFF",
-          textShadow: GLOW,
-          opacity: 0.9,
-        }}
-      >
-        {brand}
-      </div>
     </div>
   );
 };
