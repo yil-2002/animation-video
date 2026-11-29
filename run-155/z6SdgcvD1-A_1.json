@@ -9,79 +9,56 @@
   {
    "startMs": 0,
    "endMs": 3537,
-   "src": "clips/z6SdgcvD1-A_1/b260.jpg",
-   "depth": "clips/z6SdgcvD1-A_1/b260.depth.png",
-   "focus": [
-    0.431,
-    0.566
-   ],
+   "src": "placeholder.jpg",
    "leak": true,
    "motion": "zoomIn",
    "particles": "dust",
    "words": [
     {
-     "text": "Alloh",
+     "text": "Qaytaraman,",
      "startMs": 80,
-     "endMs": 300,
+     "endMs": 580,
      "highlight": false
     },
     {
-     "text": "taolo",
-     "startMs": 300,
-     "endMs": 600,
-     "highlight": false
-    },
-    {
-     "text": "Zamzam",
-     "startMs": 600,
-     "endMs": 1020,
+     "text": "tavakkul",
+     "startMs": 580,
+     "endMs": 940,
      "highlight": true
     },
     {
-     "text": "suvini",
-     "startMs": 1020,
-     "endMs": 1280,
+     "text": "qilishlik",
+     "startMs": 940,
+     "endMs": 1340,
      "highlight": false
     },
     {
-     "text": "chiqarib",
-     "startMs": 1280,
-     "endMs": 1620,
+     "text": "bilan",
+     "startMs": 1340,
+     "endMs": 1580,
      "highlight": false
     },
     {
-     "text": "berdi.",
-     "startMs": 1620,
+     "text": "sababni",
+     "startMs": 1580,
+     "endMs": 1833,
+     "highlight": true
+    },
+    {
+     "text": "qilishlik",
+     "startMs": 1833,
      "endMs": 1833,
      "highlight": false
     },
     {
-     "text": "Paygʻambarimiz",
+     "text": "bitta",
      "startMs": 1833,
-     "endMs": 2437,
-     "highlight": true
-    },
-    {
-     "text": "sallallohu",
-     "startMs": 2437,
-     "endMs": 2877,
+     "endMs": 2492,
      "highlight": false
     },
     {
-     "text": "alayhi",
-     "startMs": 2877,
-     "endMs": 2977,
-     "highlight": false
-    },
-    {
-     "text": "va",
-     "startMs": 2977,
-     "endMs": 3137,
-     "highlight": false
-    },
-    {
-     "text": "sallam:",
-     "startMs": 3137,
+     "text": "narsa.",
+     "startMs": 2492,
      "endMs": 3417,
      "highlight": false
     }
@@ -102,34 +79,40 @@
    "particles": "dust",
    "words": [
     {
-     "text": "Tavakkul",
+     "text": "Lav",
      "startMs": 3417,
-     "endMs": 4167,
+     "endMs": 3769,
+     "highlight": false
+    },
+    {
+     "text": "annakum",
+     "startMs": 3769,
+     "endMs": 4133,
+     "highlight": false
+    },
+    {
+     "text": "tatavakkaluna",
+     "startMs": 4133,
+     "endMs": 4769,
      "highlight": true
     },
     {
-     "text": "qilish",
-     "startMs": 4167,
-     "endMs": 4467,
+     "text": "ʼala",
+     "startMs": 4769,
+     "endMs": 4996,
      "highlight": false
     },
     {
-     "text": "bilan",
-     "startMs": 4467,
-     "endMs": 4747,
+     "text": "Allohi",
+     "startMs": 4996,
+     "endMs": 5315,
      "highlight": false
     },
     {
-     "text": "mehnat",
-     "startMs": 4567,
-     "endMs": 5267,
-     "highlight": false
-    },
-    {
-     "text": "qilib,",
-     "startMs": 5267,
+     "text": "haqqa",
+     "startMs": 5315,
      "endMs": 5587,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 0.0
@@ -148,38 +131,20 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "harakat",
+     "text": "tavakkulihi.",
      "startMs": 5587,
-     "endMs": 5887,
-     "highlight": true
-    },
-    {
-     "text": "qilishlik",
-     "startMs": 5887,
-     "endMs": 6367,
+     "endMs": 6918,
      "highlight": false
     },
     {
-     "text": "bir-biriga",
-     "startMs": 6327,
-     "endMs": 6907,
+     "text": "Agar",
+     "startMs": 6918,
+     "endMs": 7430,
      "highlight": false
     },
     {
-     "text": "zid",
-     "startMs": 6907,
-     "endMs": 7427,
-     "highlight": false
-    },
-    {
-     "text": "ekanligini",
-     "startMs": 7427,
-     "endMs": 7867,
-     "highlight": false
-    },
-    {
-     "text": "bayon",
-     "startMs": 7867,
+     "text": "sizlar",
+     "startMs": 7430,
      "endMs": 8147,
      "highlight": false
     }
@@ -200,16 +165,16 @@
    "particles": "dust",
    "words": [
     {
-     "text": "qildilar.",
+     "text": "Allohga",
      "startMs": 8147,
      "endMs": 8507,
      "highlight": false
     },
     {
-     "text": "Qaytaraman:",
+     "text": "haqiqiy",
      "startMs": 8770,
      "endMs": 9149,
-     "highlight": false
+     "highlight": true
     },
     {
      "text": "tavakkul",
@@ -218,7 +183,7 @@
      "highlight": true
     },
     {
-     "text": "qilish",
+     "text": "qilganingizda,",
      "startMs": 10089,
      "endMs": 10469,
      "highlight": false
@@ -240,34 +205,34 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "bilan",
+     "text": "U",
      "startMs": 10469,
-     "endMs": 10749,
+     "endMs": 10539,
      "highlight": false
     },
     {
-     "text": "sababni",
-     "startMs": 10509,
-     "endMs": 11289,
+     "text": "sizlarni",
+     "startMs": 10539,
+     "endMs": 10857,
      "highlight": false
     },
     {
-     "text": "qilishlik",
-     "startMs": 11289,
-     "endMs": 11709,
-     "highlight": false
+     "text": "qushlarni",
+     "startMs": 10857,
+     "endMs": 11209,
+     "highlight": true
     },
     {
-     "text": "bitta",
-     "startMs": 11709,
-     "endMs": 12027,
-     "highlight": false
+     "text": "rizqlantirganidek",
+     "startMs": 11209,
+     "endMs": 11844,
+     "highlight": true
     },
     {
-     "text": "narsa.",
-     "startMs": 12027,
+     "text": "rizqlantirardi.",
+     "startMs": 11844,
      "endMs": 12409,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 0.0
@@ -286,40 +251,34 @@
    "particles": "dust",
    "words": [
     {
-     "text": "Law",
+     "text": "Ular,",
      "startMs": 12420,
-     "endMs": 12851,
+     "endMs": 13046,
      "highlight": false
     },
     {
-     "text": "annakum",
-     "startMs": 12851,
-     "endMs": 13371,
+     "text": "qushlar",
+     "startMs": 13046,
+     "endMs": 13652,
      "highlight": false
     },
     {
-     "text": "tatavakkaluna",
-     "startMs": 13371,
-     "endMs": 14191,
+     "text": "saxarlab",
+     "startMs": 13652,
+     "endMs": 14334,
+     "highlight": true
+    },
+    {
+     "text": "qorni",
+     "startMs": 14334,
+     "endMs": 14788,
      "highlight": false
     },
     {
-     "text": "ala",
-     "startMs": 14191,
-     "endMs": 14391,
-     "highlight": false
-    },
-    {
-     "text": "Allahi",
-     "startMs": 14391,
-     "endMs": 14771,
-     "highlight": false
-    },
-    {
-     "text": "haqqa",
-     "startMs": 14311,
+     "text": "och",
+     "startMs": 14788,
      "endMs": 15091,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 1.0
@@ -338,22 +297,34 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "tavakkulihi.",
+     "text": "chiqib",
      "startMs": 15091,
-     "endMs": 15731,
+     "endMs": 15535,
+     "highlight": true
+    },
+    {
+     "text": "ketadi,",
+     "startMs": 15535,
+     "endMs": 15851,
      "highlight": false
     },
     {
-     "text": "Agar",
-     "startMs": 15731,
-     "endMs": 16147,
+     "text": "kechqurun",
+     "startMs": 15851,
+     "endMs": 15894,
      "highlight": false
     },
     {
-     "text": "sizlar",
-     "startMs": 16147,
+     "text": "qorni",
+     "startMs": 15894,
+     "endMs": 16274,
+     "highlight": false
+    },
+    {
+     "text": "toʻq",
+     "startMs": 16274,
      "endMs": 16591,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 0.44
@@ -372,28 +343,10 @@
    "particles": "dust",
    "words": [
     {
-     "text": "Allohga",
+     "text": "qaytadilar.",
      "startMs": 16840,
-     "endMs": 17395,
-     "highlight": true
-    },
-    {
-     "text": "haqiqiy",
-     "startMs": 17395,
-     "endMs": 18355,
-     "highlight": false
-    },
-    {
-     "text": "tavakkul",
-     "startMs": 18355,
-     "endMs": 18915,
-     "highlight": false
-    },
-    {
-     "text": "qilganingizda,",
-     "startMs": 18915,
      "endMs": 19835,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 0.89
@@ -412,28 +365,28 @@
    "particles": "dust",
    "words": [
     {
-     "text": "U",
+     "text": "Qush",
      "startMs": 19870,
-     "endMs": 20263,
+     "endMs": 20497,
      "highlight": false
     },
     {
-     "text": "sizlarni",
-     "startMs": 20263,
-     "endMs": 21023,
-     "highlight": false
-    },
-    {
-     "text": "qushlarni",
-     "startMs": 21090,
-     "endMs": 21943,
+     "text": "qayerga",
+     "startMs": 20497,
+     "endMs": 21143,
      "highlight": true
     },
     {
-     "text": "rizqlantirganidek",
-     "startMs": 21943,
-     "endMs": 22943,
+     "text": "borishini",
+     "startMs": 21143,
+     "endMs": 22034,
      "highlight": false
+    },
+    {
+     "text": "bilmaydi,",
+     "startMs": 22034,
+     "endMs": 22943,
+     "highlight": true
     }
    ],
    "emph": 0.05
@@ -452,28 +405,52 @@
    "particles": "none",
    "words": [
     {
-     "text": "rizqlantirardi.",
+     "text": "uning",
      "startMs": 22583,
-     "endMs": 23843,
+     "endMs": 22980,
      "highlight": false
     },
     {
-     "text": "Ular",
-     "startMs": 23903,
-     "endMs": 24448,
+     "text": "doʻkoni",
+     "startMs": 22980,
+     "endMs": 23509,
+     "highlight": true
+    },
+    {
+     "text": "yoʻq,",
+     "startMs": 23509,
+     "endMs": 23906,
      "highlight": false
     },
     {
-     "text": "qushlar",
-     "startMs": 24448,
-     "endMs": 24888,
+     "text": "uning",
+     "startMs": 23906,
+     "endMs": 24078,
      "highlight": false
     },
     {
-     "text": "tongda",
-     "startMs": 24888,
+     "text": "hunari",
+     "startMs": 24078,
+     "endMs": 24211,
+     "highlight": false
+    },
+    {
+     "text": "yoʻq,",
+     "startMs": 24211,
+     "endMs": 24608,
+     "highlight": false
+    },
+    {
+     "text": "uning",
+     "startMs": 24608,
+     "endMs": 25005,
+     "highlight": false
+    },
+    {
+     "text": "qanoti",
+     "startMs": 25005,
      "endMs": 25468,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 0.0
@@ -492,34 +469,34 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "qorni",
+     "text": "bor,",
      "startMs": 25468,
      "endMs": 26088,
      "highlight": false
     },
     {
-     "text": "och",
+     "text": "uchib",
      "startMs": 26088,
      "endMs": 26328,
-     "highlight": false
-    },
-    {
-     "text": "holda",
-     "startMs": 26328,
-     "endMs": 26668,
      "highlight": true
     },
     {
-     "text": "chiqib",
+     "text": "ketishi",
+     "startMs": 26328,
+     "endMs": 26668,
+     "highlight": false
+    },
+    {
+     "text": "uning",
      "startMs": 26668,
      "endMs": 26968,
      "highlight": false
     },
     {
-     "text": "ketadi,",
+     "text": "ishi,",
      "startMs": 26968,
      "endMs": 27748,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 1.0
@@ -538,34 +515,40 @@
    "particles": "dust",
    "words": [
     {
-     "text": "kechqurun",
+     "text": "qanotini",
      "startMs": 27828,
-     "endMs": 28268,
+     "endMs": 28213,
+     "highlight": true
+    },
+    {
+     "text": "qoqib",
+     "startMs": 28213,
+     "endMs": 28470,
+     "highlight": false
+    },
+    {
+     "text": "chiqadi,",
+     "startMs": 28470,
+     "endMs": 28855,
+     "highlight": false
+    },
+    {
+     "text": "albatta",
+     "startMs": 28855,
+     "endMs": 29197,
      "highlight": false
     },
     {
      "text": "qorni",
-     "startMs": 28268,
-     "endMs": 28688,
+     "startMs": 29197,
+     "endMs": 29454,
      "highlight": false
     },
     {
      "text": "toʻq",
-     "startMs": 28688,
-     "endMs": 28908,
-     "highlight": true
-    },
-    {
-     "text": "holda",
-     "startMs": 28908,
-     "endMs": 29108,
-     "highlight": false
-    },
-    {
-     "text": "qaytadilar.",
-     "startMs": 29108,
+     "startMs": 29454,
      "endMs": 29668,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 0.0
@@ -584,26 +567,20 @@
    "particles": "dust",
    "words": [
     {
-     "text": "Qush",
+     "text": "qaytadi.",
      "startMs": 29850,
-     "endMs": 30011,
+     "endMs": 30498,
      "highlight": false
     },
     {
-     "text": "qayoqqa",
-     "startMs": 30011,
-     "endMs": 30451,
+     "text": "Xotirjam",
+     "startMs": 30498,
+     "endMs": 31164,
      "highlight": true
     },
     {
-     "text": "borishini",
-     "startMs": 30451,
-     "endMs": 30811,
-     "highlight": false
-    },
-    {
-     "text": "bilmaydi,",
-     "startMs": 30811,
+     "text": "boʻling,",
+     "startMs": 31164,
      "endMs": 31493,
      "highlight": false
     }
@@ -624,49 +601,37 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "uning",
+     "text": "shu",
      "startMs": 31602,
      "endMs": 31762,
+     "highlight": false
+    },
+    {
+     "text": "qushning",
+     "startMs": 31762,
+     "endMs": 32342,
      "highlight": true
     },
     {
-     "text": "doʻkoni",
-     "startMs": 31762,
-     "endMs": 32100,
-     "highlight": false
-    },
-    {
-     "text": "yoʻq,",
-     "startMs": 32100,
-     "endMs": 32342,
-     "highlight": false
-    },
-    {
-     "text": "uning",
+     "text": "rizqini",
      "startMs": 32342,
      "endMs": 32582,
-     "highlight": true
-    },
-    {
-     "text": "hunari",
-     "startMs": 32582,
-     "endMs": 32832,
      "highlight": false
     },
     {
-     "text": "yoʻq,",
-     "startMs": 32832,
+     "text": "bergan",
+     "startMs": 32582,
      "endMs": 33042,
      "highlight": false
     },
     {
-     "text": "uning",
+     "text": "Alloh",
      "startMs": 33042,
      "endMs": 33222,
      "highlight": true
     },
     {
-     "text": "qanoti",
+     "text": "sizning",
      "startMs": 33222,
      "endMs": 33582,
      "highlight": false
@@ -688,32 +653,14 @@
    "particles": "dust",
    "words": [
     {
-     "text": "bor,",
+     "text": "rizqingizni",
      "startMs": 33582,
-     "endMs": 33902,
-     "highlight": false
+     "endMs": 34846,
+     "highlight": true
     },
     {
-     "text": "uspchik",
-     "startMs": 34142,
-     "endMs": 34542,
-     "highlight": false
-    },
-    {
-     "text": "ketishi",
-     "startMs": 34542,
-     "endMs": 34922,
-     "highlight": false
-    },
-    {
-     "text": "uning",
-     "startMs": 34922,
-     "endMs": 35122,
-     "highlight": false
-    },
-    {
-     "text": "ishi,",
-     "startMs": 35122,
+     "text": "beradi.",
+     "startMs": 34846,
      "endMs": 35782,
      "highlight": false
     }
@@ -734,40 +681,28 @@
    "particles": "none",
    "words": [
     {
-     "text": "qanotini",
+     "text": "Qaysi",
      "startMs": 35782,
-     "endMs": 36302,
+     "endMs": 36377,
      "highlight": false
     },
     {
-     "text": "qoqib",
-     "startMs": 36302,
-     "endMs": 36582,
+     "text": "qush",
+     "startMs": 36377,
+     "endMs": 36874,
      "highlight": true
     },
     {
-     "text": "chiqadi,",
-     "startMs": 36582,
-     "endMs": 37062,
+     "text": "rizqi",
+     "startMs": 36874,
+     "endMs": 37470,
      "highlight": false
     },
     {
-     "text": "albatta",
-     "startMs": 37320,
-     "endMs": 37982,
-     "highlight": false
-    },
-    {
-     "text": "qorni",
-     "startMs": 37982,
-     "endMs": 38402,
-     "highlight": false
-    },
-    {
-     "text": "toʻq",
-     "startMs": 38402,
+     "text": "yozilganda,",
+     "startMs": 37470,
      "endMs": 38662,
-     "highlight": false
+     "highlight": true
     }
    ],
    "emph": 1.0
@@ -786,20 +721,32 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "qaytadi.",
+     "text": "uyida",
      "startMs": 38662,
-     "endMs": 39202,
+     "endMs": 39066,
      "highlight": false
     },
     {
-     "text": "Xotirjam",
-     "startMs": 39450,
-     "endMs": 39913,
+     "text": "oʻtirib",
+     "startMs": 39066,
+     "endMs": 39322,
      "highlight": true
     },
     {
-     "text": "boʻling,",
-     "startMs": 39913,
+     "text": "olibdi?",
+     "startMs": 39322,
+     "endMs": 39322,
+     "highlight": false
+    },
+    {
+     "text": "Uchib",
+     "startMs": 39322,
+     "endMs": 39639,
+     "highlight": true
+    },
+    {
+     "text": "ketdi-ku.",
+     "startMs": 39639,
      "endMs": 40313,
      "highlight": false
     }
@@ -820,50 +767,38 @@
    "particles": "dust",
    "words": [
     {
-     "text": "shu",
+     "text": "Demak,",
      "startMs": 40313,
-     "endMs": 40413,
+     "endMs": 40717,
      "highlight": false
     },
     {
-     "text": "qushni",
-     "startMs": 40413,
-     "endMs": 40793,
-     "highlight": false
-    },
-    {
-     "text": "rizqini",
-     "startMs": 40793,
-     "endMs": 41153,
-     "highlight": false
-    },
-    {
-     "text": "bergan",
-     "startMs": 41153,
-     "endMs": 41413,
-     "highlight": false
-    },
-    {
-     "text": "Alloh",
-     "startMs": 41413,
-     "endMs": 41673,
+     "text": "tavakkul",
+     "startMs": 40717,
+     "endMs": 41237,
      "highlight": true
     },
     {
-     "text": "sizning",
-     "startMs": 41673,
+     "text": "harakatni,",
+     "startMs": 41237,
      "endMs": 41873,
-     "highlight": false
+     "highlight": true
     },
     {
-     "text": "rizqingizni",
+     "text": "sababni",
      "startMs": 41873,
-     "endMs": 42253,
-     "highlight": false
+     "endMs": 42153,
+     "highlight": true
     },
     {
-     "text": "beradi.",
-     "startMs": 42253,
+     "text": "bekor",
+     "startMs": 42153,
+     "endMs": 42363,
+     "highlight": true
+    },
+    {
+     "text": "qilmaydi.",
+     "startMs": 42363,
      "endMs": 42713,
      "highlight": false
     }
@@ -884,26 +819,32 @@
    "particles": "dust",
    "words": [
     {
-     "text": "Qarang,",
+     "text": "Haqiqiy",
      "startMs": 42880,
-     "endMs": 43096,
-     "highlight": false
-    },
-    {
-     "text": "qush",
-     "startMs": 43096,
-     "endMs": 43456,
+     "endMs": 43205,
      "highlight": true
     },
     {
-     "text": "rizqini",
-     "startMs": 43456,
-     "endMs": 44196,
+     "text": "tavakkul",
+     "startMs": 43205,
+     "endMs": 43597,
      "highlight": false
     },
     {
-     "text": "yazirkanda,",
-     "startMs": 44196,
+     "text": "qoʻlni",
+     "startMs": 43597,
+     "endMs": 43902,
+     "highlight": false
+    },
+    {
+     "text": "ishdan",
+     "startMs": 43902,
+     "endMs": 44207,
+     "highlight": true
+    },
+    {
+     "text": "toʻxtatmaydi,",
+     "startMs": 44207,
      "endMs": 44816,
      "highlight": false
     }
@@ -924,26 +865,32 @@
    "particles": "leaves",
    "words": [
     {
-     "text": "uyida",
+     "text": "Haqiqiy",
      "startMs": 44596,
-     "endMs": 45016,
+     "endMs": 45035,
      "highlight": false
     },
     {
-     "text": "oturalayakani",
-     "startMs": 45016,
-     "endMs": 45656,
+     "text": "tavakkul",
+     "startMs": 45035,
+     "endMs": 45528,
      "highlight": false
     },
     {
-     "text": "uspchiki",
-     "startMs": 45656,
-     "endMs": 46156,
-     "highlight": false
+     "text": "qalbni",
+     "startMs": 45528,
+     "endMs": 45911,
+     "highlight": true
     },
     {
-     "text": "yapti.",
-     "startMs": 46156,
+     "text": "vahimadan",
+     "startMs": 45911,
+     "endMs": 46459,
+     "highlight": true
+    },
+    {
+     "text": "toʻxtatadi.",
+     "startMs": 46459,
      "endMs": 46769,
      "highlight": false
     }
@@ -957,7 +904,7 @@
  },
  "endCta": "Kerakli insonga yuboring\nsaqlab qo'ying",
  "cover": {
-  "src": "clips/z6SdgcvD1-A_1/b260.jpg",
+  "src": "placeholder.jpg",
   "title": "Rizq Haqida Xotirjamlik",
   "speaker": "Abdulloh domla"
  },
