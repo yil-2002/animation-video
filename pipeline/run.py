@@ -269,7 +269,16 @@ def _join_split(ws: list[dict]) -> list[dict]:
     return split
 
 
-SPELL_V = 2  # bump when the spelling pass changes: cached corrections of older passes are redone
+SPELL_V = 3  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+
+
+def _guard(raw: list[str], ws: list[dict]) -> list[str]:
+    """Stay faithful to the voice: a "fix" that is a different word (not the same spoken word) is undone."""
+    fixed = [_faithful(a, w["text"]) for a, w in zip(raw, ws)]
+    for a, b in zip(raw, fixed):
+        if a != b:
+            print(f"spelling: kept '{b}' (not '{a}')", flush=True)
+    return _sentence_case(fixed)
 
 
 def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
@@ -277,9 +286,9 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
     stay exactly where Whisper put them. Returns (texts, key indices) or None (then the planner's fix is used)."""
     if cache.exists():  # valid only for the same clip span (a new plan can move the clip)
         c = json.loads(cache.read_text())
-        if len(c["words"]) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None) \
+        if len(c.get("raw", [])) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None) \
                 and c.get("v") == SPELL_V:
-            return c["words"], set(c["keys"])
+            return _guard(c["raw"], ws), set(c["keys"])
     if not ws:
         return None
     try:
@@ -293,18 +302,13 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
     except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
         print("spelling pass failed:", str(e)[:160], flush=True)
         return None
-    # stay faithful to the voice: a "fix" that is a different word (not a spelling of the same one) is undone
-    raw, fixed = fixed, [_faithful(a, w["text"]) for a, w in zip(fixed, ws)]
+    raw, fixed = fixed, _guard(fixed, ws)
     undone = sum(a != b for a, b in zip(raw, fixed))
-    for a, b in zip(raw, fixed):
-        if a != b:
-            print(f"spelling: kept '{b}' (not '{a}')", flush=True)
-    fixed = _sentence_case(fixed)
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
           flush=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps({"words": fixed, "keys": sorted(keys), "first": ws[0]["start"], "v": SPELL_V},
+    cache.write_text(json.dumps({"raw": raw, "keys": sorted(keys), "first": ws[0]["start"], "v": SPELL_V},
                                 ensure_ascii=False))
     return fixed, keys
 
