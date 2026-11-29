@@ -405,7 +405,7 @@ def draw_all(jobs: list[Path]) -> int:
     for j in jobs:
         res = CLONE / "results" / j.stem
         n = len(json.loads(j.read_text())["beats"])
-        have = len(list(res.glob("b*.jpg")))
+        have = n - missing(j)
         total += n
         (res / "done.json").write_text(json.dumps({"ok": have, "total": n, "ts": time.time()}))
         if have >= n:
@@ -416,10 +416,17 @@ def draw_all(jobs: list[Path]) -> int:
     return made
 
 
+def missing(j: Path) -> int:
+    """Pictures of the job that are not drawn yet, beat by beat: a results folder can hold more files than the
+    job lists (a redraw order re-uses a clip whose old pictures are still there), so never compare counts."""
+    res = CLONE / "results" / j.stem
+    return sum(not (res / f"b{int(b['i']):04d}.jpg").exists() for b in json.loads(j.read_text())["beats"])
+
+
 def pending_jobs() -> list[Path]:
     jobs = sorted((CLONE / "jobs").glob("*.json"), key=lambda p: json.loads(p.read_text()).get("created", 0)) \
         if (CLONE / "jobs").exists() else []
-    return [j for j in jobs if len(list((CLONE / "results" / j.stem).glob("b*.jpg"))) < len(json.loads(j.read_text())["beats"])]
+    return [j for j in jobs if missing(j)]
 
 
 SELF = Path(__file__).resolve()
@@ -471,9 +478,7 @@ def main():
                 if not left or made == 0:
                     go.unlink(missing_ok=True)
                     (CLONE / "mac" / "last_order.json").write_text(json.dumps(
-                        {"ts": time.time(), "left_pictures": sum(len(json.loads(j.read_text())["beats"]) -
-                                                                 len(list((CLONE / "results" / j.stem).glob("b*.jpg")))
-                                                                 for j in left),
+                        {"ts": time.time(), "left_pictures": sum(missing(j) for j in left),
                          "note": "finished" if not left else "accounts out of quota – order again tomorrow"}))
                     push("flow order finished")
                     heartbeat("idle: order finished")
