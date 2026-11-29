@@ -265,12 +265,16 @@ def _join_split(ws: list[dict]) -> list[dict]:
     return split
 
 
+SPELL_V = 2  # bump when the spelling pass changes: cached corrections of older passes are redone
+
+
 def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
     """Gemini spelling pass over the clip's words, one corrected token per Whisper token – the timestamps
     stay exactly where Whisper put them. Returns (texts, key indices) or None (then the planner's fix is used)."""
     if cache.exists():  # valid only for the same clip span (a new plan can move the clip)
         c = json.loads(cache.read_text())
-        if len(c["words"]) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None):
+        if len(c["words"]) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None) \
+                and c.get("v") == SPELL_V:
             return c["words"], set(c["keys"])
     if not ws:
         return None
@@ -296,7 +300,8 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
           flush=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps({"words": fixed, "keys": sorted(keys), "first": ws[0]["start"]}, ensure_ascii=False))
+    cache.write_text(json.dumps({"words": fixed, "keys": sorted(keys), "first": ws[0]["start"], "v": SPELL_V},
+                                ensure_ascii=False))
     return fixed, keys
 
 
@@ -1496,6 +1501,7 @@ IBORALAR:
 
 
 _SENT_END = re.compile(r"[.!?…]+[»\"')]*$")
+_NAME = re.compile(r"(Alloh|Rasul|Qurʼon|Qur'on|Muhammad|Paygʻambar|Payg'ambar|Iso|Muso|Ibrohim|Odam)", re.I)
 # a reel never ends on a word that announces more ("... demak." is the start of the conclusion)
 _CONJ = {"demak", "lekin", "ammo", "biroq", "chunki", "va", "uchun", "deb", "yaʼni", "yani", "shuning", "agar",
          "balki", "hamda", "yoki", "keyin"}
@@ -1511,8 +1517,9 @@ def _full_stop(text: str) -> bool:
 
 
 def _reel_span() -> tuple[float, float]:
-    """Source-time bounds of a reel: the target is 35-50 s on screen, and ~8 % of the source is pauses we cut."""
-    return CFG.get("reel_min_s", 35) * 1.08, CFG.get("reel_max_s", 50) * 1.08
+    """Source-time bounds of a reel: the target is 35-50 s on screen, and ~20 % of the source is pauses we cut
+    (measured: 39 s of source -> 31.7 s on screen)."""
+    return CFG.get("reel_min_s", 35) * 1.22, CFG.get("reel_max_s", 50) * 1.22
 
 
 def _fit_range(beats: list[dict], s: int, e: int, lo: float, hi: float, e_max: int) -> tuple[int, int]:
@@ -1744,6 +1751,23 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     w_first = b0["w0"]
     got = correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json")
     spell = (got[0], got[1], w_first) if got else None
+    # start on a sentence start, word-exact: Whisper often leaves out the full stop between phrases, so the first
+    # phrase can open with the tail of the previous sentence ("tavakkulihi. Agar sizlar..."). Within the first
+    # 3.5 s, skip to the first word after a full stop or the first capitalised word (not a name like Alloh)
+    word_start = 0.0
+    if not clip.get("cold_open") and spell and b0["w0"] > 0:
+        texts, _, w_first = spell
+        txt = lambda k: texts[k - w_first] if 0 <= k - w_first < len(texts) else words[k]["text"]  # noqa: E731
+        if not _SENT_END.search(txt(b0["w0"] - 1).strip()):
+            for k in range(b0["w0"] + 1, b1["w1"] + 1):
+                if words[k]["start"] - words[b0["w0"]]["start"] > 3.5:
+                    break
+                t = txt(k).strip()
+                if _SENT_END.search(txt(k - 1).strip()) or (t[:1].isupper() and not _NAME.match(t)):
+                    word_start = words[k]["start"] - 0.03
+                    t0 = max(t0, words[k - 1]["end"] + 0.03)
+                    print(f"clip: start moved to '{t}' (sentence start)", flush=True)
+                    break
 
     # blocks of the lecture played in order: [cold-open teaser] + the clip itself
     blocks = []
@@ -1759,7 +1783,7 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
 
     pieces, out_beats, off = [], [], 0.0
     for k, (i0, i1, a, z) in enumerate(blocks):
-        bw = [w for w in words[beats[i0]["w0"]: beats[i1]["w1"] + 1] if w["start"] < word_end]
+        bw = [w for w in words[beats[i0]["w0"]: beats[i1]["w1"] + 1] if word_start <= w["start"] < word_end]
         ps = _cut_silences(_pieces(bw, a, z), _silences(audio, a, z))
         starts, acc = [], off
         for pa, pb in ps:
@@ -1774,7 +1798,7 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
 
         for bi in range(i0, i1 + 1):
             b = beats[bi]
-            ws = [w for w in _beat_words(b, plan_by_i.get(bi, {}), words, spell) if w["start"] < word_end]
+            ws = [w for w in _beat_words(b, plan_by_i.get(bi, {}), words, spell) if word_start <= w["start"] < word_end]
             if not ws and bi > i0:
                 continue
             src = (assets or {}).get(bi, "placeholder.jpg")
