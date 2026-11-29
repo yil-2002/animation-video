@@ -1,15 +1,14 @@
 {
  "file": "z6SdgcvD1-A_1.mp4",
- "duration_s": 32.7,
+ "duration_s": 31.7,
  "size": "1080x1920",
  "fps": 30.0,
  "scene_cuts_s": [
-  7.17,
-  17.6,
-  21.97,
-  25.83,
-  32.3
+  14.7,
+  18.53,
+  25.27,
+  27.77
  ],
- "avg_scene_s": 5.45,
+ "avg_scene_s": 6.34,
  "loudness_lufs": -14.1
 }
