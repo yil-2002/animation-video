@@ -303,6 +303,48 @@ def _join_split(ws: list[dict]) -> list[dict]:
     return split
 
 
+def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
+    """Gemini sometimes returns a token more or less than asked (it split or merged a word). Map its answer back
+    onto Whisper's tokens: each Whisper token takes 1-3 consecutive answer tokens (joined with a space), or shares
+    the previous one (then it shows "-", the merge marker). Minimises the spelling distance; None if poor."""
+    import difflib
+
+    n, m = len(ws), len(fixed)
+    if abs(n - m) > max(3, n // 10):
+        return None
+    norm = lambda t: re.sub(r"[^\w]", "", t.lower().translate(_APOS))  # noqa: E731
+    old = [norm(w["text"]) for w in ws]
+    INF = float("inf")
+    cost = [[INF] * (m + 1) for _ in range(n + 1)]
+    back: list[list[tuple[int, int] | None]] = [[None] * (m + 1) for _ in range(n + 1)]
+    cost[0][0] = 0.0
+    for i in range(n):
+        for j in range(m + 1):
+            if cost[i][j] == INF:
+                continue
+            for k in (1, 2, 3):  # Whisper token i <- answer tokens j..j+k-1
+                if j + k <= m:
+                    c = 1 - difflib.SequenceMatcher(None, norm("".join(fixed[j:j + k])), old[i]).ratio() + 0.15 * (k - 1)
+                    if cost[i][j] + c < cost[i + 1][j + k]:
+                        cost[i + 1][j + k], back[i + 1][j + k] = cost[i][j] + c, (j, k)
+            if j > 0:  # Whisper token i was merged into the previous answer token
+                c = 0.6
+                if cost[i][j] + c < cost[i + 1][j]:
+                    cost[i + 1][j], back[i + 1][j] = cost[i][j] + c, (j, 0)
+    if cost[n][m] == INF or cost[n][m] / n > 0.5:
+        return None
+    out: list[str] = []
+    i, j = n, m
+    while i > 0:
+        pj, k = back[i][j]
+        parts = fixed[pj:pj + k]
+        # Gemini cut one word in two ("yomon" + "ligidan") -> glue it; a real two-word fix ("Agar sizlar") keeps the space
+        glued = "".join(parts)
+        out.append("-" if not k else glued if k > 1 and norm(glued) == old[i - 1] else " ".join(parts))
+        i, j = i - 1, pj
+    return out[::-1]
+
+
 SPELL_V = 3  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
 
 
@@ -329,6 +371,11 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
         r = _loads_lenient(_ask_planner(FIX_PROMPT.format(
             n=len(ws), tokens="\n".join(f"{k}: {w['text']}" for k, w in enumerate(ws)))))
         fixed = [str(t).strip() for t in r.get("words", [])]
+        if fixed and len(fixed) != len(ws) and all(fixed):
+            aligned = _align(fixed, ws)  # one token too many / too few: map it back instead of dropping it all
+            if aligned is not None:
+                print(f"spelling: {len(fixed)}/{len(ws)} tokens back – aligned", flush=True)
+                fixed = aligned
         if len(fixed) != len(ws) or not all(fixed):
             print(f"spelling: {len(fixed)}/{len(ws)} tokens back – ignored", flush=True)
             return None
