@@ -126,9 +126,10 @@ def transcribe(audio: Path, d: Path) -> list[dict]:
 
 
 # Whisper follows the spelling and script of its prompt: Uzbek Latin with the speaker's usual words
-WHISPER_PROMPT = ("Assalomu alaykum. Alloh taolo Qurʼonda aytadi: rizq, tavakkul, sabr, shukr, neʼmat, iymon, duo. "
-                  "Qushlar tongda qorni och holda chiqib ketadi, kechqurun qorni toʻq holda qaytadi. Qayoqqa borishini "
-                  "bilmaydi. Agar sizlar Allohga haqiqiy tavakkul qilsangiz, Rasululloh sollallohu alayhi vasallam.")
+WHISPER_PROMPT = ("Oʻzbek tilidagi diniy-maʼrifiy maʼruza. Eng yomon odam kim? Oranglardagi eng yomon odaminglar, "
+                  "ichinglardagi, haligi odam. Odamlar uning yomonligidan xavotirda turadi. Xohlamaymiz, lekin "
+                  "yaxshi muomala qilishga majburmiz. Asarlarda keltiriladi. Alloh taolo Qurʼonda aytadi: rizq, "
+                  "tavakkul, sabr, shukr, neʼmat, iymon, duo. Rasululloh sollallohu alayhi vasallam aytdilar.")
 
 
 def transcribe_groq(audio: Path, d: Path) -> list[dict]:
@@ -170,11 +171,23 @@ FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so
    jannat, doʻzax, savob, gunoh, duo, zikr, tavba, sabr, shukr, taqvo, ixlos, Ramazon, haj, masjid, oyat, sura, ummat.
    Whisper bitta so'zni ikki tokenga bo'lgan bo'lsa ("uygʻon-" + "dingizmi") – birinchisiga butun so'zni yoz
    ("uygʻondingizmi"), ikkinchisiga faqat "-" yoz (u ekranda ko'rinmaydi). Tire bilan so'z bo'lma.
+   BUTUN PARAGRAF MAʼNOSIDAN foydalan (pastda to'liq matn bor): Whisper buzgan so'z va qo'shimchani tikla
+   ("Ey yomon odam kim" -> "Eng yomon odam kim", "Uylaridagi in yomonlamaydi" -> "Oranglardagi eng yomon
+   odaminglar", "Xolamaymiz" -> "Xohlamaymiz"), tushib qolgan fe'lni (masalan "yetib") qo'shni token ichiga qo'sh,
+   ajralib qolgan bo'g'inlarni birlashtir ("hali" + "gi" -> "haligi" + "-"), gap oxiridagi uzilgan bo'lakni to'liq
+   so'zga aylantir ("yonidan." -> "turadiganidir."). Bunday maʼno-kontekst tiklashlarning raqamlarini "restored"
+   ga yoz. Lekin maʼruzachi aytmagan fikrni qo'shma, sinonimga almashtirma.
+   ARABCHA: maʼruzachi arabcha oyat/hadis o'qigan joyda Whisper buzilgan lotincha fonetika yozadi ("sharroqu l-nas
+   iddabid", "Al-nasu ma'hafata sharihi"). Bunday har bir tokenga faqat "~" yoz (ekranda ko'rinmaydi). Undan oldingi
+   o'zbekcha gap ikki nuqta bilan tugasin ("Asarlarda keltiriladi:"), keyin darhol o'zbekcha tarjima keladi.
+   "Alloh", "Rasululloh", "inshaalloh" kabi o'zbek nutqidagi so'zlar arabcha parcha emas.
 2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: tokenlarni birlashtirma, tashlab ketma
    (qo'shilib ketgan so'zni bitta token ichida bo'sh joy bilan ajratish mumkin).
    Tinish belgilarini so'zga yopishtirib qoldir.
 3) "keys": ma'no jihatdan eng muhim so'zlarning raqamlari (har 5–8 so'zga ko'pi bilan 1 ta; olmosh, bog'lovchi emas).
-Faqat JSON: {{"words": ["..."], "keys": [3, 17]}}
+Faqat JSON: {{"words": ["..."], "keys": [3, 17], "restored": [0, 12]}}
+{reference}
+To'liq paragraf (Whisper): {paragraph}
 
 {tokens}"""
 
@@ -260,13 +273,20 @@ def _fix_token(t: str) -> str:
 
 
 def _sentence_case(texts: list[str]) -> list[str]:
-    """After . ! ? … the next word starts with a capital letter; the clip's first word too."""
+    """After . ! ? … (and after a hidden Arabic passage) the next word starts with a capital letter; the clip's
+    first shown word too. Markers ("~", "-") are skipped."""
     out = list(texts)
-    if out and out[0][:1].islower():
-        out[0] = out[0][0].upper() + out[0][1:]
-    for k in range(1, len(out)):
-        if _SENT_END.search(out[k - 1].strip()) and out[k][:1].islower():
-            out[k] = out[k][0].upper() + out[k][1:]
+    prev = None  # previous shown token
+    after_arabic = False
+    for k, t in enumerate(out):
+        if t == "~":
+            after_arabic = True
+            continue
+        if t == "-":
+            continue
+        if (prev is None or after_arabic or _SENT_END.search(prev.strip())) and t[:1].islower():
+            out[k] = t[0].upper() + t[1:]
+        prev, after_arabic = out[k], False
     return out
 
 
@@ -277,6 +297,8 @@ def _join_split(ws: list[dict]) -> list[dict]:
     out: list[dict] = []
     for w in ws:
         t = w["text"].strip()
+        if t == "~":  # Arabic recitation (garbled Latin phonetics): never on screen
+            continue
         if out and (t in ("-", "–") or out[-1]["text"].endswith("-")):
             prev = out[-1]
             if t not in ("-", "–"):
@@ -324,14 +346,18 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
                 continue
             for k in (1, 2, 3):  # Whisper token i <- answer tokens j..j+k-1
                 if j + k <= m:
-                    c = 1 - difflib.SequenceMatcher(None, norm("".join(fixed[j:j + k])), old[i]).ratio() + 0.15 * (k - 1)
+                    seg = fixed[j:j + k]
+                    if seg == ["~"]:  # Arabic recitation hidden: any garbled Whisper token may map to it
+                        c = 0.1
+                    else:
+                        c = 1 - difflib.SequenceMatcher(None, norm("".join(seg)), old[i]).ratio() + 0.15 * (k - 1)
                     if cost[i][j] + c < cost[i + 1][j + k]:
                         cost[i + 1][j + k], back[i + 1][j + k] = cost[i][j] + c, (j, k)
             if j > 0:  # Whisper token i was merged into the previous answer token
                 c = 0.6
                 if cost[i][j] + c < cost[i + 1][j]:
                     cost[i + 1][j], back[i + 1][j] = cost[i][j] + c, (j, 0)
-    if cost[n][m] == INF or cost[n][m] / n > 0.5:
+    if cost[n][m] == INF or cost[n][m] / n > 0.6:
         return None
     out: list[str] = []
     i, j = n, m
@@ -345,31 +371,67 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
     return out[::-1]
 
 
-SPELL_V = 3  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_V = 4  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
 
 
-def _guard(raw: list[str], ws: list[dict]) -> list[str]:
-    """Stay faithful to the voice: a "fix" that is a different word (not the same spoken word) is undone."""
-    fixed = [_faithful(a, w["text"]) for a, w in zip(raw, ws)]
+def _restored_ok(new: str, old: str) -> bool:
+    """A context restoration Gemini declared (Uylaridagi -> Oranglardagi): allowed unless it swaps a real key word
+    Whisper heard correctly for another one (shukr -> sabr)."""
+    b = old.lower().translate(_APOS)
+    a = new.lower().translate(_APOS)
+    if b in _VOCAB or any(len(v) >= 4 and b.startswith(v) for v in _VOCAB):
+        return a.replace(" ", "").startswith(b[:4])
+    return True
+
+
+def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset()) -> list[str]:
+    """Stay faithful to the voice: a "fix" that is a different word (not the same spoken word) is undone, unless
+    Gemini declared it a context restoration from the whole paragraph. "~" (Arabic recitation) always passes."""
+    fixed = [a if a == "~" or (k in restored and _restored_ok(a, w["text"])) else _faithful(a, w["text"])
+             for k, (a, w) in enumerate(zip(raw, ws))]
     for a, b in zip(raw, fixed):
         if a != b:
             print(f"spelling: kept '{b}' (not '{a}')", flush=True)
-    return _sentence_case([_fix_token(t) for t in fixed])
+    return _sentence_case([t if t in ("~", "-") else _fix_token(t) for t in fixed])
 
 
-def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
+def reference_text(vid: str) -> str:
+    """Text the source itself gives about the lecture: a Telegram post the user sent with this video (inbox), else
+    the YouTube title/description. Gemini leans on it for names, terms and the quoted hadith."""
+    parts: list[str] = []
+    inbox = ROOT / "inbox" / "messages.json"
+    try:
+        for m in json.loads(inbox.read_text()) if inbox.exists() else []:
+            if vid in (m.get("text", "") + " ".join(m.get("links") or [])) and m.get("text"):
+                parts.append(m["text"])
+    except (ValueError, TypeError):
+        pass
+    meta = WORK / vid / "meta.json"
+    try:
+        if meta.exists():
+            mj = json.loads(meta.read_text())
+            parts += [mj.get("title") or "", mj.get("description") or ""]
+    except ValueError:
+        pass
+    text = re.sub(r"https?://\S+", "", "\n".join(p for p in parts if p)).strip()
+    return text[:1500]
+
+
+def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str], set[int]] | None:
     """Gemini spelling pass over the clip's words, one corrected token per Whisper token – the timestamps
     stay exactly where Whisper put them. Returns (texts, key indices) or None (then the planner's fix is used)."""
     if cache.exists():  # valid only for the same clip span (a new plan can move the clip)
         c = json.loads(cache.read_text())
         if len(c.get("raw", [])) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None) \
                 and c.get("v") == SPELL_V:
-            return _guard(c["raw"], ws), set(c["keys"])
+            return _guard(c["raw"], ws, set(c.get("restored", []))), set(c["keys"])
     if not ws:
         return None
     try:
         r = _loads_lenient(_ask_planner(FIX_PROMPT.format(
-            n=len(ws), tokens="\n".join(f"{k}: {w['text']}" for k, w in enumerate(ws)))))
+            n=len(ws), tokens="\n".join(f"{k}: {w['text']}" for k, w in enumerate(ws)),
+            paragraph=" ".join(w["text"] for w in ws),
+            reference=(f"\nManba matni (Telegram post / video tavsifi, tayanch sifatida): {ref}\n" if ref else ""))))
         fixed = [str(t).strip() for t in r.get("words", [])]
         if fixed and len(fixed) != len(ws) and all(fixed):
             aligned = _align(fixed, ws)  # one token too many / too few: map it back instead of dropping it all
@@ -380,16 +442,18 @@ def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | N
             print(f"spelling: {len(fixed)}/{len(ws)} tokens back – ignored", flush=True)
             return None
         keys = {int(k) for k in r.get("keys", []) if 0 <= int(k) < len(ws)}
+        restored = {int(k) for k in r.get("restored", []) if 0 <= int(k) < len(ws)}
     except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
         print("spelling pass failed:", str(e)[:160], flush=True)
         return None
-    raw, fixed = fixed, _guard(fixed, ws)
+    raw, fixed = fixed, _guard(fixed, ws, restored)
     undone = sum(a != b for a, b in zip(raw, fixed))
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
           flush=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps({"raw": raw, "keys": sorted(keys), "first": ws[0]["start"], "v": SPELL_V},
+    cache.write_text(json.dumps({"raw": raw, "keys": sorted(keys), "restored": sorted(restored),
+                                 "first": ws[0]["start"], "v": SPELL_V},
                                 ensure_ascii=False))
     return fixed, keys
 
@@ -1874,7 +1938,7 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     outro = CFG.get("outro_s", 0)  # 0: no brand card – the reel ends on the last picture + CTA and loops
     # word-for-word spelling fix of the whole clip (covers the cold-open too: it lies inside the clip)
     w_first = b0["w0"]
-    got = correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json")
+    got = correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json", reference_text(v["id"]))
     spell = (got[0], got[1], w_first) if got else None
     # start on a sentence start, word-exact: Whisper often leaves out the full stop between phrases, so the first
     # phrase can open with the tail of the previous sentence ("tavakkulihi. Agar sizlar..."). Within the first
