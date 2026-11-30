@@ -89,6 +89,16 @@ def sheet_message(cast: list[dict], head: str) -> str:
             + (f"Style: {head} " if head else "") + "Do not ask follow-up questions, just generate it.")
 
 
+# Style Lock (2026-12-01): frame 1 is drawn alone first, then every later batch uses it as the style reference
+MASTER_NOTE = ("This is the 'Master style frame' of the reel: frame 1, the picture every later picture of this "
+               "project copies its style from. ")
+STYLE_REF_NOTE = ("STYLE LOCK: earlier in this project you made the 'Master style frame' (frame 1 of this reel). Use "
+                  "it as the style reference image for every picture below: exactly the same art medium, the same "
+                  "soft watercolor wash and delicate fine sepia ink line texture, the same palette, colour temperature "
+                  "and textured paper background - as if painted by the same artist. Take only its style, not its "
+                  "content or composition. ")
+
+
 HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared palette and light; it must stop the scroll "
              "in a feed of pale pictures: one big subject or a close view, strong light-and-shadow contrast, more "
              "saturated colour, one single continuous scene (a dark cool setting with one warm golden light source; never a "
@@ -98,7 +108,7 @@ HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared pale
 
 
 def build_message(head: str, scenes: list[str], tail: str, ref: bool = False,
-                  hooks: dict[int, str] | None = None) -> str:
+                  hooks: dict[int, str] | None = None, master: bool = False, style_ref: bool = False) -> str:
     """hooks: position in `scenes` (0-based) -> that scene's own contrasting style (the opening hook frame)."""
     n = len(scenes)
     hooks = hooks or {}
@@ -110,6 +120,8 @@ def build_message(head: str, scenes: list[str], tail: str, ref: bool = False,
             f"each in a 9:16 vertical aspect ratio, full-bleed edge to edge with no border, no frame and no white "
             f"margin. Use each scene's text as written. Do not combine scenes and do not ask follow-up questions, "
             f"just generate all {n}. "
+            + (MASTER_NOTE if master else "")
+            + (STYLE_REF_NOTE if style_ref else "")
             + (REF_NOTE if ref else "")
             + (f"Shared style for every picture{' except the opening hook frame' if hooks else ''}: {head} "
                if head else "")
@@ -381,7 +393,8 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
     out.mkdir(parents=True, exist_ok=True)
     # the opening hook frame starts with its own contrasting style: keep it out of the shared split (else the
     # common prefix collapses and every scene repeats the whole style), send that style beside its scene only
-    hook_style = {int(b["i"]): b["style"] for b in job["beats"] if b.get("hook") and b.get("style")}
+    # Style Lock: one Style DNA for every frame – an old job's contrasting hook style is ignored
+    hook_style: dict[int, str] = {}
     plain = [i for i in todo if i not in hook_style]
     head, mids, tail = split_prompts([beats[i] for i in plain])
     scene = dict(zip(plain, mids))
@@ -419,6 +432,19 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
                 log("character sheet failed:", type(e).__name__)
         report["cast_ref"] = ref
         picked: dict[int, dict] = {}
+        # Style Lock: frame 1 alone first; every later batch is told to copy its style
+        style_ref = False
+        first = min(beats)
+        if first in todo and len(todo) > 1 and os.environ.get("FLOW_AGENT_STYLE_LOCK", "1") == "1":
+            try:
+                log(f"master style frame: scene {first}")
+                await send_and_wait(page, build_message(head, [scene[first]], tail, ref, master=True), 1)
+                media = await open_project(page, pid)
+                picked.update(match([m for m in media if m["id"] not in skip_ids], {first: scene[first]}))
+                style_ref = first in picked
+            except Exception as e:  # noqa: BLE001 – the Style DNA in the text still holds the style
+                log("master style frame failed:", type(e).__name__)
+        report["style_ref"] = style_ref
         for attempt in (1, 2):  # second pass only re-asks for scenes that did not come back
             missing = [i for i in todo if i not in picked]
             if not missing:
@@ -427,7 +453,8 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
                 part = missing[k:k + BATCH]
                 log(f"pass {attempt}: sending scenes {part[0]}..{part[-1]} ({len(part)})")
                 hooks = {k: hook_style[i] for k, i in enumerate(part) if i in hook_style}
-                await send_and_wait(page, build_message(head, [scene[i] for i in part], tail, ref, hooks), len(part))
+                await send_and_wait(page, build_message(head, [scene[i] for i in part], tail, ref, hooks,
+                                                        style_ref=style_ref), len(part))
             media = await open_project(page, pid)
             have = {m["id"] for m in picked.values()} | skip_ids
             picked.update(match([m for m in media if m["id"] not in have], {i: scene[i] for i in missing}))

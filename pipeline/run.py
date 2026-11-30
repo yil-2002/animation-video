@@ -32,6 +32,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CFG = json.loads((ROOT / "pipeline" / "config.json").read_text())
 STYLE = (ROOT / "pipeline" / "style.md").read_text()
+# Style Lock layer 1 (2026-12-01): a fixed DNA that opens EVERY picture prompt, before style.md, for every
+# generator (Flow, Gemini, Cloudflare, FAL, Kaggle) – text-only models get no reference image, this is their lock
+STYLE_DNA = ("STYLE DNA (identical for every frame of this reel): exact colour palette warm parchment #F5EFE6, "
+             "sepia ink #2C221E, muted ochre #C89D54; one single technique: hand-painted soft watercolor wash with "
+             "delicate fine sepia ink outlines on textured paper. NO 3D render, NO vector flat art, NO neon colors, "
+             "NO anime, NO photorealism, NO heavy dark digital shading.")
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
 STATE = ROOT / "state" / "processed.json"
 WORK = ROOT / "work"
@@ -905,7 +911,7 @@ def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
 
 QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
              '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
-             '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
+             '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. face = any DRAWN facial feature is '
              "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard - OR a face area painted as a black / dark "
              "blob, smudge or hole (a blackened or smudged face is just as bad). Only a person seen from behind (back "
              "of the head) or a small distant silhouette is allowed. Be strict: if eyes, nose or mouth are "
@@ -924,6 +930,17 @@ QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answe
              "vertical wall. Gravity must point to the bottom edge of the picture. "
              "industrial = mechanical or industrial objects that do not belong in a calm watercolour scene: gears, "
              "cogs, clockwork, machinery, robots, engine parts, factory equipment.")
+
+
+QA_IMAGES = " Image 1 is the picture to check; Image 2 is the bottom edge of the same picture, enlarged."
+# Style Lock layer 2: from frame 2 on, the approved frame 1 travels with every candidate
+QA_STYLE = (" Image 1 is the MASTER STYLE REFERENCE (the approved frame 1 of the same reel) - use it ONLY for the "
+            "style comparison; Image 2 is the candidate picture: judge every other key on Image 2 only; Image 3 is "
+            "the bottom edge of Image 2, enlarged. Also answer \"style\": true|false. HARD RULE: Compare Image 2 "
+            "(candidate) against Image 1 (master style reference). Reject immediately if the art medium, "
+            "brush/line texture, color temperature, or background style looks like a different artist or "
+            "different style. style = true in that case (and whenever in doubt); different content, scene or "
+            "camera angle is fine.")
 
 
 def _qa_scene(scene: str) -> str:
@@ -962,7 +979,7 @@ def groq_vision_model() -> str:
     return _GROQ_VISION[0]
 
 
-def qa_groq(path: Path, strip: Path) -> dict | None:
+def qa_groq(images: list[Path], prompt: str) -> dict | None:
     if not os.environ.get("GROQ_API_KEY"):
         return None
     import base64
@@ -976,18 +993,19 @@ def qa_groq(path: Path, strip: Path) -> dict | None:
             model=groq_vision_model(),
             response_format={"type": "json_object"},
             messages=[{"role": "user", "content": [
-                {"type": "image_url", "image_url": {"url": url(path)}},
-                {"type": "image_url", "image_url": {"url": url(strip)}},
-                {"type": "text", "text": QA_PROMPT}]}])
+                *[{"type": "image_url", "image_url": {"url": url(p)}} for p in images],
+                {"type": "text", "text": prompt}]}])
         return _loads_lenient(r.choices[0].message.content)
     except Exception as e:  # noqa: BLE001
         print("groq qa failed:", str(e)[:120], flush=True)
         return None
 
 
-def qa_image(path: Path, scene: str = "") -> list[str]:
+def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[str]:
     """Free Gemini Flash vision check. Returns the problems found ([] = ok, also when the check itself fails).
-    scene = the beat's own scene description: the picture must show its main subject (offtopic otherwise)."""
+    scene = the beat's own scene description: the picture must show its main subject (offtopic otherwise).
+    master = the reel's approved frame 1: sent first, the candidate is rejected ("style") when it looks like
+    another artist or another style."""
     if not CFG.get("qa_images") or not _KEYS:
         return []
     from google.genai import types
@@ -996,6 +1014,10 @@ def qa_image(path: Path, scene: str = "") -> list[str]:
         strip = path.with_suffix(".strip.jpg")
         sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vf", "crop=iw:ih*0.16:0:ih*0.84,scale=1600:-2",
            str(strip))
+        if master is not None and (not master.exists() or master.resolve() == path.resolve()):
+            master = None
+        images = ([master] if master else []) + [path, strip]
+        prompt = QA_PROMPT + (QA_STYLE if master else QA_IMAGES) + _qa_scene(scene)
         v = None
         models = [m for m in [CFG.get("gemini_qa_model")] + CFG.get("gemini_qa_fallbacks", []) + [CFG["gemini_text_model"]] if m]
         for model in dict.fromkeys(models):  # lite models have a much larger free daily quota
@@ -1003,9 +1025,8 @@ def qa_image(path: Path, scene: str = "") -> list[str]:
                 try:
                     r = _client(key).models.generate_content(
                         model=model,
-                        contents=[types.Part.from_bytes(data=path.read_bytes(), mime_type="image/jpeg"),
-                                  types.Part.from_bytes(data=strip.read_bytes(), mime_type="image/jpeg"),
-                                  QA_PROMPT + _qa_scene(scene)],
+                        contents=[*(types.Part.from_bytes(data=p.read_bytes(), mime_type="image/jpeg")
+                                    for p in images), prompt],
                         config=types.GenerateContentConfig(response_mime_type="application/json"))
                     v = _loads_lenient(r.text)
                     break
@@ -1014,7 +1035,7 @@ def qa_image(path: Path, scene: str = "") -> list[str]:
             if v is not None:
                 break
         if v is None:
-            v = qa_groq(path, strip)  # free Groq vision as the second opinion
+            v = qa_groq(images, prompt)  # free Groq vision as the second opinion
         if v is None:
             raise last
         strip.unlink(missing_ok=True)
@@ -1023,15 +1044,16 @@ def qa_image(path: Path, scene: str = "") -> list[str]:
             print(f"qa: {path.name} signature cropped away", flush=True)
         if v.get("garbled"):  # hard rule: garbled AI writing counts as text
             v["text"] = True
-        return [k for k in ("face", "text", "anatomy", "collage", "rotated", "industrial", "offtopic")
-                if v.get(k) and (k != "offtopic" or scene)]
+        return [k for k in ("face", "text", "anatomy", "collage", "rotated", "industrial", "offtopic", "style")
+                if v.get(k) and (k != "offtopic" or scene) and (k != "style" or master)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
         return []
 
 
-HARD_REJECT = {"rotated", "text"}  # sideways picture / garbled AI writing: rejected immediately, never shipped
-SEVERE = {"face", "text", "collage", "rotated", "industrial", "offtopic"}  # never shipped: the beat holds a neighbour's picture instead
+# sideways picture / garbled AI writing / another artist's style: deleted at once, never kept as a fallback
+HARD_REJECT = {"rotated", "text", "style"}
+SEVERE = {"face", "text", "collage", "rotated", "industrial", "offtopic", "style"}  # never shipped: the beat holds a neighbour's picture instead
 
 
 def qa_hint(problems: list[str]) -> str:
@@ -1050,18 +1072,23 @@ def qa_hint(problems: list[str]) -> str:
           if "industrial" in problems else "")
     h += (" IMPORTANT: the main subject of the scene described above must be clearly visible in the centre."
           if "offtopic" in problems else "")
+    h += (" IMPORTANT: paint it exactly like the master style frame: the same hand-painted soft watercolor wash,"
+          " the same delicate fine sepia ink outlines, the same warm parchment paper and colour temperature."
+          if "style" in problems else "")
     return h
 
 
-def gen_checked(prompt: str, dest: Path, ref: Path | None = None, scene: str = "") -> str | None:
-    """Generate, QA, regenerate (max CFG['qa_retries'] times) when a face or text shows up. A picture that still
-    has a severe problem after the last try is deleted and raises (the beat then holds the previous picture)."""
+def gen_checked(prompt: str, dest: Path, ref: Path | None = None, scene: str = "",
+                master: Path | None = None) -> str | None:
+    """Generate, QA, regenerate (at least 2 times) when a face, text or a foreign style shows up. A picture that
+    still has a severe problem after the last try is deleted and raises (the beat then holds the previous picture).
+    master = the reel's approved frame 1, compared against by the QA."""
     extra = ""
     url = None
     problems: list[str] = []
-    for attempt in range(CFG.get("qa_retries", 2) + 1):
+    for attempt in range(max(CFG.get("qa_retries", 2), 2) + 1):
         url = gen_image(prompt + extra, dest, ref)
-        problems = qa_image(dest, scene)
+        problems = qa_image(dest, scene, master)
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
@@ -1162,8 +1189,10 @@ def gemini_image(prompt: str, dest: Path, ref: Path | None) -> None:
     contents: list = []
     if ref and ref.exists():
         contents.append(types.Part.from_bytes(data=ref.read_bytes(), mime_type="image/jpeg"))
-        prompt = ("Use the attached image ONLY as the reference for drawing style, palette, line work and the "
-                  "look of recurring characters. Draw a NEW scene: " + prompt)
+        prompt = ("The attached image is the MASTER STYLE FRAME of this reel. Paint the new picture as if by the "
+                  "same artist: exactly the same art medium, watercolor wash and fine sepia ink line texture, palette, "
+                  "colour temperature and paper background, and the same look of recurring characters. Take only "
+                  "its style, not its content. Draw a NEW scene: " + prompt)
     contents.append(prompt)
     last = None
     for attempt in range(3):
@@ -1291,7 +1320,7 @@ def beat_prompt(clip: dict, b: dict) -> str:
                  " Modest clothing" + (" (a hijab if the character is a woman)." if n == 1
                                          else " (a hijab for any of these characters who is a woman)."))
     style = HOOK_STYLE if b.get("hook_frame") else STYLE.strip()
-    return f"{style} {b['prompt'].rstrip('.')}.{back} {('Characters: ' + people + '. ') if people else ''}{RULES}"
+    return f"{STYLE_DNA} {style} {b['prompt'].rstrip('.')}.{back} {('Characters: ' + people + '. ') if people else ''}{RULES}"
 
 
 def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int, str]:
@@ -1304,6 +1333,24 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
     def full_prompt(b: dict) -> str:
         return beat_prompt(clip, b)
 
+    # Style Lock: frame 1 of the reel (or, when it was rejected, the first picture that passed QA) is the master;
+    # every later picture is QA'd against it and image models that take a reference get it as the style anchor
+    lock: list[Path] = []
+
+    def master() -> Path | None:
+        return lock[0] if lock and lock[0].exists() else None
+
+    def approve(dest: Path) -> None:
+        if master() is None and dest.exists():
+            lock[:] = [dest]
+            print(f"style lock: {dest.name} is the master frame", flush=True)
+
+    def qa(dest: Path, scene: str = "") -> list[str]:
+        problems = qa_image(dest, scene, master())
+        if not problems:
+            approve(dest)
+        return problems
+
     def one(b: dict, ref: Path | None = None) -> tuple[int, str]:
         img = folder / f"b{b['i']:03d}.jpg"
         vid = folder / f"b{b['i']:03d}.mp4"
@@ -1313,7 +1360,8 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         url = None
         if not img.exists():
             try:
-                url = gen_checked(prompt, img, ref, b.get("prompt", ""))
+                url = gen_checked(prompt, img, ref, b.get("prompt", ""), master())
+                approve(img)
             except Exception as e:  # noqa: BLE001 – one bad beat must not kill the video
                 print("image failed", b["i"], e)
                 return b["i"], "placeholder.jpg"
@@ -1325,6 +1373,8 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         beats = [b for b in beats if b.get("_t", 0) < limit_s]
     if not beats:
         return {}
+    # pictures cached by an earlier try of this reel: the earliest one is the master
+    approve(next((p for b in beats if (p := folder / f"b{b['i']:03d}.jpg").exists()), folder / "-"))
 
     # 0) pictures the Mac already drew with Google Flow (Nano Banana Pro, 2K) – QA them like any other
     try:
@@ -1336,9 +1386,8 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         have = flow_queue.results(clip_id)
         need = {i: pr for i, pr in need.items() if i not in have}
         if need and CFG.get("flow_first", True):
-            flow_queue.order_now(clip_id, need, {i: HOOK_STYLE for i in need
-                                                 if next((b for b in beats if b["i"] == i), {}).get("hook_frame")},
-                                 alive_min=CFG.get("flow_alive_min", 25))
+            # no contrasting hook style any more: one Style DNA for every frame (the Mac draws frame 1 first)
+            flow_queue.order_now(clip_id, need, {}, alive_min=CFG.get("flow_alive_min", 25))
         if need:  # wait for the Mac to hold every picture this run still lacks
             flow_queue.wait_for(clip_id, len(have) + len(need), CFG.get("flow_wait_min", 0))
         flow = flow_queue.results(clip_id)
@@ -1356,7 +1405,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
                    "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
                    "-q:v", "2", str(dest))
-                problems = qa_image(dest, b.get("prompt", ""))
+                problems = qa(dest, b.get("prompt", ""))
                 if problems:
                     print(f"qa: flow b{b['i']:03d} has {problems} -> the Mac redraws it", flush=True)
                     dest.unlink()
@@ -1371,9 +1420,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
             redo = {REDO + i: full_prompt(by_i[i]) + qa_hint(pr) for i, pr in rejected.items()}
             have = flow_queue.results(clip_id)
             missing = {k: v for k, v in redo.items() if k not in have}
-            if missing and flow_queue.order_now(clip_id, missing, {k: HOOK_STYLE for k in missing
-                                                                   if by_i[k - REDO].get("hook_frame")},
-                                                alive_min=CFG.get("flow_alive_min", 25)):
+            if missing and flow_queue.order_now(clip_id, missing, {}, alive_min=CFG.get("flow_alive_min", 25)):
                 flow_queue.wait_for(clip_id, len(have) + len(missing), CFG.get("flow_redo_min", 10))
             have = flow_queue.results(clip_id)
             for i in rejected:
@@ -1387,7 +1434,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
                    "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
                    "-q:v", "2", str(dest))
-                problems = qa_image(dest, by_i[i].get("prompt", ""))
+                problems = qa(dest, by_i[i].get("prompt", ""))
                 print(f"flow redo b{i:03d}: {problems or 'ok'}", flush=True)
                 if problems:
                     dest.unlink()
@@ -1419,9 +1466,9 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                     sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
                        "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920",
                        "-q:v", "3", str(dest))
-                    return qa_image(dest)
+                    return qa(dest)
 
-                for i, src in got.items():
+                for i, src in sorted(got.items()):
                     if i >= SPARE:
                         continue
                     dest = folder / f"b{i:03d}.jpg"
@@ -1466,19 +1513,17 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 print("kaggle batch failed:", str(e)[:400], flush=True)
 
     # 2) anything still missing: per-image providers (cloudflare / gemini / fal)
-    # first ordinary beat alone -> becomes the style anchor for all others. The contrasting hook frame is
-    # never the anchor (every picture would turn dramatic) and is drawn without one (it would turn pale)
-    plain = [b for b in beats if not b.get("hook_frame")] or beats
-    # an ordinary picture that already exists (a Flow one) is the anchor; else the first one is drawn alone
-    ready = next((b for b in plain if (folder / f"b{b['i']:03d}.jpg").exists()), plain[0])
-    plain = [ready] + [b for b in plain if b is not ready]
-    first = one(plain[0])
-    anchor = folder / f"b{plain[0]['i']:03d}.jpg"
-    out = {first[0]: first[1]}
-    use = CFG["use_style_anchor"]
+    # no master yet -> frame 1 is drawn alone first and QA'd; once approved it is the style reference (Gemini)
+    # and the QA yardstick for all the others. The hook frame uses the same style, so it can be the master too
+    out: dict[int, str] = {}
+    first = None
+    if master() is None:
+        first = next((b for b in beats if not (folder / f"b{b['i']:03d}.jpg").exists()), None)
+        if first is not None:
+            out.update([one(first)])
+    anchor = master() if CFG["use_style_anchor"] else None
     with cf.ThreadPoolExecutor(CFG["parallel"]) as ex:
-        out.update(dict(ex.map(lambda b: one(b, anchor if use and not b.get("hook_frame") else None),
-                               [b for b in beats if b is not plain[0]])))
+        out.update(dict(ex.map(lambda b: one(b, anchor), [b for b in beats if b is not first])))
 
     # 3) key scenes Kaggle did not animate (e.g. Flow pictures, Kaggle down): fal.ai if FAL_KEY is set.
     # Every clip is cached as b###.mp4; anything that fails keeps its still (camera + parallax).
@@ -2154,7 +2199,7 @@ def prepare(n: int, force: bool = False) -> None:
             p = plan(beats, d)
             clip = p["clips"][0]
             flow_queue.enqueue(f"{vid}_1", p, {b["i"]: beat_prompt(clip, b) for b in clip["beats"]},
-                               hooks={b["i"]: HOOK_STYLE for b in clip["beats"] if b.get("hook_frame")})
+                               hooks={})  # Style Lock: no separate hook style
             print(f"prepare: queued {vid} ({len(clip['beats'])} pictures)", flush=True)
         except (Exception, SystemExit) as e:  # noqa: BLE001 – one lecture (e.g. planner quota) must not stop the rest
             print(f"prepare: {vid} skipped: {e}", flush=True)
