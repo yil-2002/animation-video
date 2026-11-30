@@ -3,8 +3,9 @@ import { staticFile } from "remotion";
 
 // Fonts are bundled in public/fonts so rendering never depends on Google Fonts.
 export const sans = "Inter";
+const loading: Promise<void>[] = [];
 for (const w of ["500", "700", "800"]) {
-  loadFont({ family: sans, url: staticFile(`fonts/inter-latin-${w}-normal.woff2`), weight: w });
+  loading.push(loadFont({ family: sans, url: staticFile(`fonts/inter-latin-${w}-normal.woff2`), weight: w }));
 }
 // emphasis words: bookish serif italic (editorial-emphasis idea from the HyperFrames catalog)
 export const serif = "Lora";
@@ -13,14 +14,16 @@ const ranges: Record<string, string> = {
   "latin-ext": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
 };
 for (const sub of ["latin", "latin-ext"]) {
-  loadFont({
+  loading.push(loadFont({
     family: serif,
     url: staticFile(`fonts/lora-${sub}-700-italic.woff2`),
     weight: "700",
     style: "italic",
     unicodeRange: ranges[sub],
-  });
+  }));
 }
+// captions measure real text widths (@remotion/layout-utils): only valid once these fonts are loaded
+export const fontsReady: Promise<void> = Promise.all(loading).then(() => undefined);
 
 // Measured from the reference reels.
 export const theme = {

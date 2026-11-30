@@ -224,12 +224,46 @@ def _faithful(new: str, old: str) -> str:
     r = lambda x, y: difflib.SequenceMatcher(None, x, y).ratio()  # noqa: E731
     # Whisper often writes a garbled non-word ("uspchik" for "uchib"): the pass restores it from the context.
     # Only a word that sounds clearly different (a synonym) is undone
-    return new if (r(ca, cb) >= 0.6 and r(fa, fb) >= 0.6) or r(fa, fb) >= 0.5 else old
+    # a phonetic neighbour (q/k/x/h, sh/s, vowels) keeps most consonants: kaldi->holda, kusli->qushni, Kadin->Qarang.
+    # A different word with only a similar vowel rhythm (qalam->kitob) is a meaning change: undone
+    if r(ca, cb) >= 0.6 or (r(ca, cb) >= 0.5 and r(fa, fb) >= 0.6):
+        return new
+    # Whisper's garbled non-word ("uspchik" for "uchib": a consonant cluster no Uzbek word has) is restored from
+    # the context; a real word with a similar vowel rhythm (qalam->kitob) is not
+    return new if re.search(r"[^V]{3,}", fb) and r(fa, fb) >= 0.5 else old
+
+
+# Whisper's frequent Uzbek mishearings that are not words at all: fixed even when the Gemini pass missed them
+_MISHEARD = {"kusli": "qushni", "kushni": "qushni", "kaldi": "holda", "kayaqa": "qayoqqa", "kayoqqa": "qayoqqa",
+             "xolat": "holat", "xolda": "holda", "xamma": "hamma", "xech": "hech", "rizkini": "rizqini"}
+# a function word glued to a pronoun ("Agarsizlar" -> "Agar sizlar")
+_GLUED = re.compile(r"^(agar|lekin|chunki|ammo|demak|hatto|balki|yoki|ham|endi)"
+                    r"(sizlar|siz|bizlar|biz|men|sen|ular|u|bu|shu)(\W*)$", re.I)
+
+
+def _fix_token(t: str) -> str:
+    """Deterministic last pass on one caption token: known mishearings, glued words, missing space after . ! ?"""
+    core = re.match(r"^(\W*)(.*?)(\W*)$", t, re.S)
+    pre, word, post = core.group(1), core.group(2), core.group(3)
+    low = word.lower()
+    if low in _MISHEARD:
+        fix = _MISHEARD[low]
+        word = fix[:1].upper() + fix[1:] if word[:1].isupper() else fix
+    m = _GLUED.match(word + post)
+    if m and not re.search(r"\s", word):
+        a = word[: len(m.group(1))]
+        word, post = f"{a} {word[len(a):]}", post
+    t = pre + word + post
+    # "qildi.Keyin" -> "qildi. Keyin" (never inside numbers like 2.5)
+    t = re.sub(r"([.!?…])(?=[^\W\d_])", r"\1 ", t)
+    return re.sub(r"([.!?…] )(\w)", lambda x: x.group(1) + x.group(2).upper(), t)
 
 
 def _sentence_case(texts: list[str]) -> list[str]:
-    """After . ! ? … the next word starts with a capital letter."""
+    """After . ! ? … the next word starts with a capital letter; the clip's first word too."""
     out = list(texts)
+    if out and out[0][:1].islower():
+        out[0] = out[0][0].upper() + out[0][1:]
     for k in range(1, len(out)):
         if _SENT_END.search(out[k - 1].strip()) and out[k][:1].islower():
             out[k] = out[k][0].upper() + out[k][1:]
@@ -278,7 +312,7 @@ def _guard(raw: list[str], ws: list[dict]) -> list[str]:
     for a, b in zip(raw, fixed):
         if a != b:
             print(f"spelling: kept '{b}' (not '{a}')", flush=True)
-    return _sentence_case(fixed)
+    return _sentence_case([_fix_token(t) for t in fixed])
 
 
 def correct_words(ws: list[dict], cache: Path) -> tuple[list[str], set[int]] | None:
@@ -760,7 +794,7 @@ def gen_image(prompt: str, dest: Path, ref: Path | None = None) -> str | None:
 
 QA_PROMPT = ("You are checking an illustration for an Islamic short video. Answer ONLY JSON "
              '{"face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
-             '"collage": true|false, "rotated": true|false, "industrial": true|false}. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
+             '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. The second image is the bottom edge of the same picture, enlarged. face = any DRAWN facial feature is '
              "visible: eyes, eyebrows, nose, mouth, lips or a detailed beard - OR a face area painted as a black / dark "
              "blob, smudge or hole (a blackened or smudged face is just as bad). Only a person seen from behind (back "
              "of the head) or a small distant silhouette is allowed. Be strict: if eyes, nose or mouth are "
@@ -876,6 +910,8 @@ def qa_image(path: Path, scene: str = "") -> list[str]:
         if v.get("signature") and not v.get("text"):
             crop_signature(path)  # cheap fix: zoom in from the top, the edge with the scribble falls outside
             print(f"qa: {path.name} signature cropped away", flush=True)
+        if v.get("garbled"):  # hard rule: garbled AI writing counts as text
+            v["text"] = True
         return [k for k in ("face", "text", "anatomy", "collage", "rotated", "industrial", "offtopic")
                 if v.get(k) and (k != "offtopic" or scene)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
@@ -883,6 +919,7 @@ def qa_image(path: Path, scene: str = "") -> list[str]:
         return []
 
 
+HARD_REJECT = {"rotated", "text"}  # sideways picture / garbled AI writing: rejected immediately, never shipped
 SEVERE = {"face", "text", "collage", "rotated", "industrial", "offtopic"}  # never shipped: the beat holds a neighbour's picture instead
 
 
@@ -917,6 +954,8 @@ def gen_checked(prompt: str, dest: Path, ref: Path | None = None, scene: str = "
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
+        if attempt == 0 and HARD_REJECT & set(problems):
+            dest.unlink(missing_ok=True)  # rejected at once: never kept as a fallback
         extra = qa_hint(problems)
     if set(problems) & SEVERE:
         dest.unlink(missing_ok=True)
@@ -1115,21 +1154,9 @@ def flow_fix(src: Path, tmp: Path) -> Path | None:
     return tmp
 
 
-def _hook_style(style: str) -> str:
-    """The same watercolour style, but saturated and high-contrast: the opening picture must stop the scroll
-    in a feed of pale beige reels. Only the hook-frame beats get it."""
-    s = style.strip()
-    for old, new in (("flat muted shading", "deep rich shading"),
-                     ("warm desaturated palette", "saturated, vivid palette"),
-                     ("soft golden light, calm mood", "strong contrast, dramatic light, glowing golden highlights "
-                                                      "against deep cool shadows")):
-        s = s.replace(old, new)
-    if "strong contrast" not in s:  # style.md was reworded: still say it
-        s = s.rstrip(".") + ". Saturated, vivid palette, strong contrast, dramatic light."
-    return s
-
-
-HOOK_STYLE = _hook_style(STYLE)
+# 2026-11-30: one style for the whole reel. The saturated hook variant mixed a hard blue/yellow comic look with
+# the watercolour frames; every generator (Flow, Gemini, Cloudflare, FAL, Kaggle) now gets style.md as is.
+HOOK_STYLE = STYLE.strip()
 
 
 def beat_prompt(clip: dict, b: dict) -> str:
@@ -1538,6 +1565,9 @@ _NAME = re.compile(r"(Alloh|Rasul|Qurʼon|Qur'on|Muhammad|Paygʻambar|Payg'ambar
 # a reel never ends on a word that announces more ("... demak." is the start of the conclusion)
 _CONJ = {"demak", "lekin", "ammo", "biroq", "chunki", "va", "uchun", "deb", "yaʼni", "yani", "shuning", "agar",
          "balki", "hamda", "yoki", "keyin"}
+# "... hadisi Qudsiyda aytadi." announces a quote that the reel would cut off
+_ANNOUNCE = {"aytadi", "aytdi", "aytganlar", "aytadilar", "deydi", "dedi", "dedilar", "deganlar", "buyuradi",
+             "buyurdi", "buyurganlar", "marhamat", "qiladilar", "rivoyat", "qilinadi", "mana", "quyidagicha"}
 
 
 def _full_stop(text: str) -> bool:
@@ -1545,8 +1575,10 @@ def _full_stop(text: str) -> bool:
     t = text.strip()
     if not _SENT_END.search(t):
         return False
+    if t.endswith(":"):
+        return False
     last = re.sub(r"[^\wʻʼ']", "", t.split()[-1].lower()) if t.split() else ""
-    return last.replace("'", "ʼ") not in _CONJ and last not in _CONJ
+    return not ({last, last.replace("'", "ʼ")} & (_CONJ | _ANNOUNCE))
 
 
 def _reel_span() -> tuple[float, float]:
@@ -1565,10 +1597,23 @@ def _fit_range(beats: list[dict], s: int, e: int, lo: float, hi: float, e_max: i
     back = next((z for z in range(e, s, -1) if ends(z) and span(z) >= lo), None)
     fwd = next((z for z in range(e + 1, e_max + 1) if ends(z) and span(z) <= hi + 6), None)
     short = next((z for z in range(e, s, -1) if ends(z) and span(z) >= 0.6 * lo), None)  # text too short for lo
-    new = back if back is not None else fwd if fwd is not None else short if short is not None else e
+    # the end phrase closes a sentence but on a conjunction / an announced quote ("... demak.", "... aytadi."):
+    # carry on to the end of the next sentence rather than dropping the thought
+    t_e = beats[e]["text"].strip()
+    dangling = bool(_SENT_END.search(t_e) or t_e.endswith(":")) and not _full_stop(t_e)
+    if dangling and fwd is not None:
+        new = fwd
+    else:
+        new = back if back is not None else fwd if fwd is not None else short if short is not None else e
     if new != e:
         print(f"clip: end moved {e} -> {new} ({span(new):.0f}s, sentence end)", flush=True)
     # and start on a sentence start: the phrase before s must close a sentence (or s opens the lecture)
+    if s > 0 and not _SENT_END.search(beats[s - 1]["text"].strip()):
+        z = next((z for z in range(s - 1, max(0, s - 3), -1) if _SENT_END.search(beats[z - 1]["text"].strip())
+                  and span(new) + beats[s]["start"] - beats[z]["start"] <= hi + 6), None)  # a step back first
+        if z is not None:
+            print(f"clip: start moved {s} -> {z} (sentence start, earlier)", flush=True)
+            s = z
     if s > 0 and not _SENT_END.search(beats[s - 1]["text"].strip()):
         z = next((z for z in range(s + 1, new) if _SENT_END.search(beats[z - 1]["text"].strip())
                   and beats[new]["end"] - beats[z]["start"] >= 0.6 * lo), None)

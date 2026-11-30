@@ -1,7 +1,8 @@
-import React from "react";
-import { Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import React, { useEffect, useState } from "react";
+import { measureText } from "@remotion/layout-utils";
+import { continueRender, delayRender, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Word } from "./schema";
-import { sans, serif, theme } from "./theme";
+import { fontsReady, sans, serif, theme } from "./theme";
 
 // Reference style (bashar.uz): no box. One line at a time; the whole line is laid out and each
 // letter fades in (no blur) in step with the voice, white with a dark outline. Keywords are gold.
@@ -11,25 +12,66 @@ import { sans, serif, theme } from "./theme";
 // ideas, kept calm: 6 % pop, no bounce). Each new line rises in softly instead of jumping in.
 // `words` are relative to the beat start (the parent <Sequence>).
 
-const MAX_CHARS = 26; // two centered lines at 74px Inter ExtraBold fit the safe width
+// Caption box: 1080 wide minus the padding (60 left, 120 right for Instagram's like/comment buttons).
+export const CAPTION_WIDTH = 1080 - 60 - 120;
+const MAX_LINES = 2; // a third line would reach y 1500+ (Instagram's caption, username and buttons)
+const GAP = 18; // columnGap between words
+const STROKE = 3; // -webkit-text-stroke widens every word a little
+const BASE = { fontFamily: sans, fontWeight: 800, fontSize: 74 } as const;
+const EMPH = { fontFamily: serif, fontWeight: 700, fontSize: 82 } as const;
 
-const toLines = (words: Word[]): Word[][] => {
-  const lines: Word[][] = [];
-  let cur: Word[] = [];
-  let len = 0;
+// real pixel width of one caption word in its own font (emphasis words: Lora italic 82px)
+const wordWidth = (w: Word, scale = 1): number => {
+  const f = w.highlight ? EMPH : BASE;
+  const { width } = measureText({
+    text: w.text,
+    fontFamily: f.fontFamily,
+    fontWeight: f.fontWeight,
+    fontSize: f.fontSize * scale,
+    additionalStyles: w.highlight ? { fontStyle: "italic" } : undefined,
+  });
+  return width + 2 * STROKE * scale;
+};
+
+// how many centered lines flex-wrap makes of these words inside the caption box
+const lineCount = (words: Word[], scale = 1): number => {
+  let lines = 1;
+  let x = 0;
   for (const w of words) {
-    const add = (cur.length ? 1 : 0) + w.text.length;
+    const ww = wordWidth(w, scale);
+    if (x > 0 && x + GAP * scale + ww > CAPTION_WIDTH) {
+      lines += 1;
+      x = ww;
+    } else {
+      x += (x > 0 ? GAP * scale : 0) + ww;
+    }
+  }
+  return lines;
+};
+
+// chunk the words into caption pages that wrap into at most MAX_LINES lines at the real font widths
+export const toLines = (words: Word[]): Word[][] => {
+  const pages: Word[][] = [];
+  let cur: Word[] = [];
+  for (const w of words) {
     // never break right after a Whisper sub-token that ends with "-"
-    if (cur.length && len + add > MAX_CHARS && !cur[cur.length - 1].text.endsWith("-")) {
-      lines.push(cur);
+    if (cur.length && lineCount([...cur, w]) > MAX_LINES && !cur[cur.length - 1].text.endsWith("-")) {
+      pages.push(cur);
       cur = [];
-      len = 0;
     }
     cur.push(w);
-    len += (cur.length > 1 ? 1 : 0) + w.text.length;
   }
-  if (cur.length) lines.push(cur);
-  return lines;
+  if (cur.length) pages.push(cur);
+  return pages;
+};
+
+// a page that still does not fit (one very long word) is scaled down until it does
+export const pageScale = (page: Word[]): number => {
+  let scale = 1;
+  while (scale > 0.5 && (lineCount(page, scale) > MAX_LINES || page.some((w) => wordWidth(w, scale) > CAPTION_WIDTH))) {
+    scale -= 0.05;
+  }
+  return scale;
 };
 
 // dark outline (-webkit-text-stroke, painted behind the fill) + soft dark shadow: readable on any picture
@@ -41,8 +83,9 @@ const LOGO_GLOW = "drop-shadow(0 0 12px rgba(252,248,238,1)) drop-shadow(0 0 22p
 export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }> = ({ words, logo }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const ready = useFontsReady();
   const ms = (frame / fps) * 1000;
-  if (!words.length) return null;
+  if (!words.length || !ready) return null;
 
   const lines = toLines(words);
   // the line that contains the latest started word (first line before anything is spoken)
@@ -51,6 +94,7 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
     if (ln[0].startMs - 150 <= ms) li = i;
   });
   const line = lines[li];
+  const scale = pageScale(line);
   // soft rise-in of each new line (waterfall entry, small travel)
   const lineAt = line[0].startMs - 150;
   const rise = interpolate(ms, [lineAt, lineAt + 220], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
@@ -73,12 +117,12 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
         style={{
           display: "flex",
           justifyContent: "center",
-          columnGap: 18,
+          columnGap: GAP * scale,
           fontFamily: sans,
           fontWeight: 800,
-          fontSize: 74,
+          fontSize: 74 * scale,
           lineHeight: 1.18,
-          flexWrap: "wrap", // a chunk of <= MAX_CHARS wraps into at most 2 centered lines
+          flexWrap: "wrap", // a page measured to wrap into at most 2 centered lines
           rowGap: 4,
           textAlign: "center",
           hyphens: "none",
@@ -101,7 +145,7 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
           const span = Math.min(Math.max(80, w.endMs - w.startMs), chars.length * 110);
           const per = (span * 0.92) / chars.length;
           return (
-            <Word key={i} hl={!!w.highlight} pop={interpolate(ms, [w.startMs - 60, w.startMs + 260], [0, 1], { ...clampE, easing: Easing.out(Easing.back(1.6)) })}
+            <Word key={i} hl={!!w.highlight} scale={scale} pop={interpolate(ms, [w.startMs - 60, w.startMs + 260], [0, 1], { ...clampE, easing: Easing.out(Easing.back(1.6)) })}
               stroke={interpolate(ms, [w.startMs + 60, w.startMs + 420], [0, 1], { ...clampE, easing: Easing.out(Easing.cubic) })}>
               {chars.map((c, k) => {
                 const at = w.startMs - 30 + k * per; // 30 ms lead: the eye catches up with the ear
@@ -125,7 +169,7 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
 
 // One caption word. Emphasis words: serif italic, ochre, a gentle scale pop when spoken and a
 // brush stroke drawn left → right under them.
-const Word: React.FC<{ hl: boolean; pop: number; stroke: number; children: React.ReactNode }> = ({ hl, pop, stroke, children }) => {
+const Word: React.FC<{ hl: boolean; scale: number; pop: number; stroke: number; children: React.ReactNode }> = ({ hl, scale: fs, pop, stroke, children }) => {
   if (!hl) return <span style={{ color: theme.ink, textShadow: GLOW, whiteSpace: "nowrap", ...OUTLINE }}>{children}</span>;
   const scale = 0.94 + 0.06 * pop;
   return (
@@ -137,7 +181,7 @@ const Word: React.FC<{ hl: boolean; pop: number; stroke: number; children: React
         fontFamily: serif,
         fontStyle: "italic",
         fontWeight: 700,
-        fontSize: 82,
+        fontSize: 82 * fs,
         color: theme.highlight,
         textShadow: GLOW,
         ...OUTLINE,
@@ -162,4 +206,23 @@ const Word: React.FC<{ hl: boolean; pop: number; stroke: number; children: React
       {children}
     </span>
   );
+};
+
+// measureText is only exact once Inter / Lora are loaded: hold the frame until then
+const useFontsReady = (): boolean => {
+  const [ready, setReady] = useState(false);
+  const [handle] = useState(() => delayRender("caption fonts"));
+  useEffect(() => {
+    fontsReady.then(
+      () => {
+        setReady(true);
+        continueRender(handle);
+      },
+      () => {
+        setReady(true); // a missing font must not hang the render: fallback-font widths
+        continueRender(handle);
+      },
+    );
+  }, [handle]);
+  return ready;
 };

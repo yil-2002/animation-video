@@ -10,9 +10,11 @@
   "private": true,
   "dependencies": {
     "@remotion/cli": "4.0.543",
+    "@remotion/effects": "4.0.543",
     "@remotion/fonts": "4.0.543",
+    "@remotion/layout-utils": "4.0.543",
     "@remotion/media": "4.0.543",
-    "@remotion/transitions": "^4.0.543",
+    "@remotion/transitions": "4.0.543",
     "@remotion/zod-types": "4.0.543",
     "react": "19.3.1",
     "react-dom": "19.3.1",
