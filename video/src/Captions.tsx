@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { measureText } from "@remotion/layout-utils";
 import { continueRender, delayRender, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Word } from "./schema";
-import { fontsReady, sans, serif, theme } from "./theme";
+import { arabic, fontsReady, isArabic, sans, serif, shownText, theme } from "./theme";
 
 // Reference style (bashar.uz): no box. One line at a time; the whole line is laid out and each
 // letter fades in (no blur) in step with the voice, white with a dark outline. Keywords are gold.
@@ -19,16 +19,18 @@ const GAP = 18; // columnGap between words
 const STROKE = 3; // -webkit-text-stroke widens every word a little
 const BASE = { fontFamily: sans, fontWeight: 800, fontSize: 74 } as const;
 const EMPH = { fontFamily: serif, fontWeight: 700, fontSize: 82 } as const;
+// a recited hadith / ayah: Amiri, right-to-left, on its own caption line (never mixed with Uzbek words)
+const ARAB = { fontFamily: arabic, fontWeight: 700, fontSize: 80 } as const;
 
 // real pixel width of one caption word in its own font (emphasis words: Lora italic 82px)
 const wordWidth = (w: Word, scale = 1): number => {
-  const f = w.highlight ? EMPH : BASE;
+  const f = isArabic(w.text) ? ARAB : w.highlight ? EMPH : BASE;
   const { width } = measureText({
     text: w.text,
     fontFamily: f.fontFamily,
     fontWeight: f.fontWeight,
     fontSize: f.fontSize * scale,
-    additionalStyles: w.highlight ? { fontStyle: "italic" } : undefined,
+    additionalStyles: w.highlight && !isArabic(w.text) ? { fontStyle: "italic" } : undefined,
   });
   return width + 2 * STROKE * scale;
 };
@@ -54,8 +56,10 @@ export const toLines = (words: Word[]): Word[][] => {
   const pages: Word[][] = [];
   let cur: Word[] = [];
   for (const w of words) {
+    // Arabic and Uzbek words never share a page: the right-to-left line stays intact
+    const scriptChange = cur.length > 0 && isArabic(w.text) !== isArabic(cur[0].text);
     // never break right after a Whisper sub-token that ends with "-"
-    if (cur.length && lineCount([...cur, w]) > MAX_LINES && !cur[cur.length - 1].text.endsWith("-")) {
+    if (scriptChange || (cur.length && lineCount([...cur, w]) > MAX_LINES && !cur[cur.length - 1].text.endsWith("-"))) {
       pages.push(cur);
       cur = [];
     }
@@ -80,7 +84,8 @@ const OUTLINE = { WebkitTextStroke: `3px ${theme.outline}`, paintOrder: "stroke 
 
 const LOGO_GLOW = "drop-shadow(0 0 12px rgba(252,248,238,1)) drop-shadow(0 0 22px rgba(252,248,238,0.9))";
 
-export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }> = ({ words, logo }) => {
+export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }> = ({ words: raw, logo }) => {
+  const words = raw.map((w) => ({ ...w, text: shownText(w.text) })).filter((w) => w.text);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const ready = useFontsReady();
@@ -95,6 +100,7 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
   });
   const line = lines[li];
   const scale = pageScale(line);
+  const rtl = isArabic(line[0].text);
   // soft rise-in of each new line (waterfall entry, small travel)
   const lineAt = line[0].startMs - 150;
   const rise = interpolate(ms, [lineAt, lineAt + 220], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
@@ -114,14 +120,16 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
       }}
     >
       <div
+        dir={rtl ? "rtl" : "ltr"}
+        lang={rtl ? "ar" : "uz"}
         style={{
           display: "flex",
           justifyContent: "center",
           columnGap: GAP * scale,
-          fontFamily: sans,
-          fontWeight: 800,
-          fontSize: 74 * scale,
-          lineHeight: 1.18,
+          fontFamily: rtl ? arabic : sans,
+          fontWeight: rtl ? 700 : 800,
+          fontSize: (rtl ? ARAB.fontSize : 74) * scale,
+          lineHeight: rtl ? 1.6 : 1.18,
           flexWrap: "wrap", // a page measured to wrap into at most 2 centered lines
           rowGap: 4,
           textAlign: "center",
@@ -135,6 +143,15 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
         }}
       >
         {line.map((w, i) => {
+          if (rtl) {
+            // Arabic letters join: the word appears whole (a span per letter would break the shaping)
+            const t = interpolate(ms, [w.startMs - 60, w.startMs + 120], [0, 1], clampE);
+            return (
+              <span key={i} style={{ color: theme.ink, textShadow: GLOW, whiteSpace: "nowrap", opacity: 0.85 + 0.15 * t, ...OUTLINE }}>
+                {w.text}
+              </span>
+            );
+          }
           // letter by letter: the word's letters are spread over its spoken span, so the text
           // "types" in step with the voice; each letter fades in within ~45 ms
           const chars = Array.from(w.text);

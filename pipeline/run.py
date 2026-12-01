@@ -182,15 +182,25 @@ FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so
    ajralib qolgan bo'g'inlarni birlashtir ("hali" + "gi" -> "haligi" + "-"), gap oxiridagi uzilgan bo'lakni to'liq
    so'zga aylantir ("yonidan." -> "turadiganidir."). Bunday maʼno-kontekst tiklashlarning raqamlarini "restored"
    ga yoz. Lekin maʼruzachi aytmagan fikrni qo'shma, sinonimga almashtirma.
-   ARABCHA: maʼruzachi arabcha oyat/hadis o'qigan joyda Whisper buzilgan lotincha fonetika yozadi ("sharroqu l-nas
-   iddabid", "Al-nasu ma'hafata sharihi"). Bunday har bir tokenga faqat "~" yoz (ekranda ko'rinmaydi). Undan oldingi
-   o'zbekcha gap ikki nuqta bilan tugasin ("Asarlarda keltiriladi:"), keyin darhol o'zbekcha tarjima keladi.
+   ARABCHA: maʼruzachi arabcha oyat/hadis o'qigan joyda Whisper buzilgan lotincha fonetika yozadi ("An umrihi fima
+   afnahu", "Va an shababihi fima ablahu", "Va an malihi min ayna iktasabahu", "Va an ilmihi maza amila fihi").
+   Kontekst va mashhur hadis/oyat matniga tayanib uning ASL ARABCHA YOZUVINI harakatlari bilan tikla va o'sha
+   tokenlarga tartib bilan yoz: masalan "An"->"عَنْ", "umrihi"->"عُمُرِهِ", "fima"->"فِيمَا", "afnahu"->"أَفْنَاهُ"
+   (to'liq: عَنْ عُمُرِهِ فِيمَا أَفْنَاهُ، وَعَنْ شَبَابِهِ فِيمَا أَبْلَاهُ، وَعَنْ مَالِهِ مِنْ أَيْنَ اكْتَسَبَهُ وَفِيمَا أَنْفَقَهُ،
+   وَعَنْ عِلْمِهِ مَاذَا عَمِلَ فِيهِ). Bitta tokenga bir nechta arabcha so'z yozish mumkin (bo'sh joy bilan); arabcha
+   so'zlar tokenlardan kam bo'lsa ortiqcha tokenga "-" yoz. Faqat arab harflari – lotincha transliteratsiya,
+   "~" yoki boshqa belgi YOZMA. Matnni aniq bilmasang ham eng yaqin mashhur asl matnni yoz. Bu tokenlarning
+   raqamlarini "arabic" ga yoz. Undan oldingi o'zbekcha gap ikki nuqta bilan tugasin ("Asarlarda keltiriladi:").
    "Alloh", "Rasululloh", "inshaalloh" kabi o'zbek nutqidagi so'zlar arabcha parcha emas.
+   SO'Z TARTIBI: Whisper so'zlarni almashtirib yoki takrorlab yozgan bo'lsa ("Qimor insonni qiyomatda insanini
+   ahvolga qiyin" -> "Qimor insonni qiyomatda qiyin ahvolga solib qoʻyadi"), gapni to'g'ri tartibda o'sha
+   tokenlar ustiga qayta yoz (tushib qolgan so'zni qo'shni token ichiga bo'sh joy bilan qo'sh) va raqamlarini
+   "restored" ga yoz. Sanoq: "to tort" -> "toʻrtta" + "-", "Ikintisi" -> "Ikkinchisi".
 2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: tokenlarni birlashtirma, tashlab ketma
    (qo'shilib ketgan so'zni bitta token ichida bo'sh joy bilan ajratish mumkin).
    Tinish belgilarini so'zga yopishtirib qoldir.
 3) "keys": ma'no jihatdan eng muhim so'zlarning raqamlari (har 5–8 so'zga ko'pi bilan 1 ta; olmosh, bog'lovchi emas).
-Faqat JSON: {{"words": ["..."], "keys": [3, 17], "restored": [0, 12]}}
+Faqat JSON: {{"words": ["..."], "keys": [3, 17], "restored": [0, 12], "arabic": [20, 21]}}
 {reference}
 To'liq paragraf (Whisper): {paragraph}
 
@@ -253,7 +263,24 @@ def _faithful(new: str, old: str) -> str:
 
 # Whisper's frequent Uzbek mishearings that are not words at all: fixed even when the Gemini pass missed them
 _MISHEARD = {"kusli": "qushni", "kushni": "qushni", "kaldi": "holda", "kayaqa": "qayoqqa", "kayoqqa": "qayoqqa",
-             "xolat": "holat", "xolda": "holda", "xamma": "hamma", "xech": "hech", "rizkini": "rizqini"}
+             "xolat": "holat", "xolda": "holda", "xamma": "hamma", "xech": "hech", "rizkini": "rizqini",
+             "ikintisi": "ikkinchisi", "ikinchisi": "ikkinchisi", "ikkintisi": "ikkinchisi", "ikinchi": "ikkinchi",
+             "insanini": "insonni", "insanni": "insonni"}
+# two Whisper tokens that are one mis-heard word: ("to", "tort") -> ("toʻrtta", "-")
+_BIGRAMS = {("to", "tort"): ("toʻrtta", "-"), ("to", "tortta"): ("toʻrtta", "-")}
+# Arabic script (a recited hadith / ayah restored by the spelling pass): shown right-to-left on its own line
+_ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def is_arabic(t: str) -> bool:
+    return bool(_ARABIC.search(t))
+
+
+def shown_text(t: str) -> str:
+    """Hard filter for every caption token: no "~" hide-marker ever reaches the screen ("~." included); a token
+    left without a letter or digit is dropped ("")."""
+    t = t.replace("~", "").strip()
+    return t if re.search(r"\w", t) else ""
 # a function word glued to a pronoun ("Agarsizlar" -> "Agar sizlar")
 _GLUED = re.compile(r"^(agar|lekin|chunki|ammo|demak|hatto|balki|yoki|ham|endi)"
                     r"(sizlar|siz|bizlar|biz|men|sen|ular|u|bu|shu)(\W*)$", re.I)
@@ -261,6 +288,8 @@ _GLUED = re.compile(r"^(agar|lekin|chunki|ammo|demak|hatto|balki|yoki|ham|endi)"
 
 def _fix_token(t: str) -> str:
     """Deterministic last pass on one caption token: known mishearings, glued words, missing space after . ! ?"""
+    if is_arabic(t):
+        return t.replace("~", "").strip()
     core = re.match(r"^(\W*)(.*?)(\W*)$", t, re.S)
     pre, word, post = core.group(1), core.group(2), core.group(3)
     low = word.lower()
@@ -278,14 +307,14 @@ def _fix_token(t: str) -> str:
 
 
 def _sentence_case(texts: list[str]) -> list[str]:
-    """After . ! ? … (and after a hidden Arabic passage) the next word starts with a capital letter; the clip's
-    first shown word too. Markers ("~", "-") are skipped."""
+    """After . ! ? … (and after an Arabic passage) the next word starts with a capital letter; the clip's
+    first shown word too. Markers ("-") and Arabic tokens are skipped."""
     out = list(texts)
     prev = None  # previous shown token
     after_arabic = False
     for k, t in enumerate(out):
-        if t == "~":
-            after_arabic = True
+        if is_arabic(t) or not shown_text(t):
+            after_arabic = after_arabic or is_arabic(t) or "~" in t
             continue
         if t == "-":
             continue
@@ -302,8 +331,10 @@ def _join_split(ws: list[dict]) -> list[dict]:
     out: list[dict] = []
     for w in ws:
         t = w["text"].strip()
-        if t == "~":  # Arabic recitation (garbled Latin phonetics): never on screen
-            continue
+        if "~" in t:  # old hide-marker ("~", "~."): never on screen
+            t = t.replace("~", "").strip()
+            if not re.search(r"\w", t):
+                continue
         if out and (t in ("-", "–") or out[-1]["text"].endswith("-")):
             prev = out[-1]
             if t not in ("-", "–"):
@@ -352,7 +383,7 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
             for k in (1, 2, 3):  # Whisper token i <- answer tokens j..j+k-1
                 if j + k <= m:
                     seg = fixed[j:j + k]
-                    if seg == ["~"]:  # Arabic recitation hidden: any garbled Whisper token may map to it
+                    if all(is_arabic(x) for x in seg):  # restored Arabic: any garbled Whisper phonetics map to it
                         c = 0.1
                     else:
                         c = 1 - difflib.SequenceMatcher(None, norm("".join(seg)), old[i]).ratio() + 0.15 * (k - 1)
@@ -376,7 +407,7 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
     return out[::-1]
 
 
-SPELL_V = 4  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_V = 5  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
 
 
 def _restored_ok(new: str, old: str) -> bool:
@@ -389,15 +420,50 @@ def _restored_ok(new: str, old: str) -> bool:
     return True
 
 
-def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset()) -> list[str]:
+def _reorder_ok(k: int, raw: list[str], ws: list[dict], restored: set[int]) -> bool:
+    """A restored token inside a re-ordered run (qiyomatda insanini ahvolga qiyin -> qiyomatda qiyin ahvolga
+    solib qoʻyadi): fine when every key word Whisper heard in the run is still somewhere in the new run."""
+    a = b = k
+    while a - 1 in restored:
+        a -= 1
+    while b + 1 in restored:
+        b += 1
+    norm = lambda t: t.lower().translate(_APOS)  # noqa: E731
+    new = " ".join(norm(t) for t in raw[a:b + 1]).split()
+    for w in ws[a:b + 1]:
+        o = norm(w["text"])
+        if (o in _VOCAB or any(len(v) >= 4 and o.startswith(v) for v in _VOCAB)) \
+                and not any(x.startswith(o[:4]) for x in new):
+            return False
+    return b > a
+
+
+def _bigrams(texts: list[str], ws: list[dict]) -> list[str]:
+    out = list(texts)
+    for k in range(len(ws) - 1):
+        pair = (ws[k]["text"].lower().strip(".,!?"), ws[k + 1]["text"].lower().strip(".,!?"))
+        if pair in _BIGRAMS and not is_arabic(out[k]):
+            a, b = _BIGRAMS[pair]
+            post = re.search(r"[.,!?…:;]*$", ws[k + 1]["text"]).group(0)
+            out[k] = ((a[:1].upper() + a[1:]) if ws[k]["text"][:1].isupper() else a) + post
+            out[k + 1] = b
+    return out
+
+
+def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset(),
+           arabic: set[int] = frozenset()) -> list[str]:
     """Stay faithful to the voice: a "fix" that is a different word (not the same spoken word) is undone, unless
-    Gemini declared it a context restoration from the whole paragraph. "~" (Arabic recitation) always passes."""
-    fixed = [a if a == "~" or (k in restored and _restored_ok(a, w["text"])) else _faithful(a, w["text"])
+    Gemini declared it a context restoration from the whole paragraph (a re-ordered run is checked as a whole).
+    Restored Arabic script (a recited hadith / ayah) always passes; the old "~" hide-marker never survives."""
+    fixed = [a if is_arabic(a) or a == "-"
+             or (k in restored and (_restored_ok(a, w["text"]) or _reorder_ok(k, raw, ws, restored)))
+             else _faithful(a, w["text"])
              for k, (a, w) in enumerate(zip(raw, ws))]
     for a, b in zip(raw, fixed):
         if a != b:
             print(f"spelling: kept '{b}' (not '{a}')", flush=True)
-    return _sentence_case([t if t in ("~", "-") else _fix_token(t) for t in fixed])
+    fixed = _bigrams(fixed, ws)
+    return _sentence_case([t if t == "-" else _fix_token(t) for t in fixed])
 
 
 def reference_text(vid: str) -> str:
@@ -429,7 +495,7 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
         c = json.loads(cache.read_text())
         if len(c.get("raw", [])) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None) \
                 and c.get("v") == SPELL_V:
-            return _guard(c["raw"], ws, set(c.get("restored", []))), set(c["keys"])
+            return _guard(c["raw"], ws, set(c.get("restored", [])), set(c.get("arabic", []))), set(c["keys"])
     if not ws:
         return None
     try:
@@ -448,16 +514,19 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
             return None
         keys = {int(k) for k in r.get("keys", []) if 0 <= int(k) < len(ws)}
         restored = {int(k) for k in r.get("restored", []) if 0 <= int(k) < len(ws)}
+        arabic = {int(k) for k in r.get("arabic", []) if 0 <= int(k) < len(ws)}
     except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
         print("spelling pass failed:", str(e)[:160], flush=True)
         return None
-    raw, fixed = fixed, _guard(fixed, ws, restored)
+    raw, fixed = fixed, _guard(fixed, ws, restored, arabic)
     undone = sum(a != b for a, b in zip(raw, fixed))
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
           flush=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
+    print(f"spelling: {sum(is_arabic(t) for t in fixed)} Arabic words restored", flush=True)
     cache.write_text(json.dumps({"raw": raw, "keys": sorted(keys), "restored": sorted(restored),
+                                 "arabic": sorted(arabic),
                                  "first": ws[0]["start"], "v": SPELL_V},
                                 ensure_ascii=False))
     return fixed, keys
@@ -767,7 +836,10 @@ Eng ko'p ko'rilgan va ulashilgan reellar: "Og'ir odamlar bilan muloqot" (26.7k k
 - 9-10 ball faqat odamlar bir-biriga DM'da yuboradigan mavzular: og'ir va yomon odamlar bilan muomala, sabr va
   ruhiy xotirjamlik, sinovlar ortidagi hikmat, oila va do'stlikdagi munosabatlar, ichki og'riq va qalb pokligi.
 - Past ball (1-3): nazariy/atamaviy ta'riflar ("Tavfiq nima?", "Fitratning ta'rifi", lug'aviy ma'no) va
-  tomoshabinni ayblovchi savollar ("O'zingizga ortiqcha ishonib yubormadingizmi?").
+  tomoshabinni ayblovchi/so'roqqa tutuvchi savollar ("Umringizni nimaga sarflayapsiz?",
+  "O'zingizga ortiqcha ishonib yubormadingizmi?", "Nega namoz o'qimaysiz?").
+- USTUN: hayotiy muomala, sabr, tasalli yoki ANIQ XULOSA bilan boshlanadigan parcha ("Og'ir odam bilan gaplashganda
+  avval o'zingizni asrang", "Sinov – Allohning sizni unutmaganining belgisi").
 - Parcha BIRINCHI 3 SONIYADA hayotiy savol yoki kuchli fikr bilan boshlansin, kirish-muqaddimasiz.
 Har birini 1-10 baholа:
 - "topic": mavzu yuqoridagi DM-ulashiladigan mavzulardan qanchalik (ta'rif yoki ayblov = 1-3)
@@ -775,11 +847,13 @@ Har birini 1-10 baholа:
   ta'rif bilan yoki ayblovchi savol bilan boshlansa = 1-3)
 - "clear": oldingi kontekstsiz to'liq tushunarlimi, bitta fikr oxirigacha yetkazilganmi
 - "emotion": his-tuyg'u, hayotiylik, tomoshabin o'zini ko'radimi
+- "accuse": 1 agar parcha (yoki uning birinchi gapi) tomoshabinni ayblovchi/so'roqqa tutuvchi savol bilan
+  boshlansa, aks holda 0
 - "send": odam buni qiyin damdagi yaqiniga YUBORARMIDI yoki keyin o'qish uchun SAQLARMIDI? (tasalli, umid, nazarni
   o'zgartiruvchi bir jumla; "sen/siz"ga murojaat; hamma o'zini topadigan holat). Uchinchi shaxsni (yoshlar, ayollar,
   boylar) tanqid qiluvchi, nasihat-ayblov ohangidagi parchalarga past ber.
 - "arabic_s": parchada tomoshabin o'qib tushunmaydigan arabcha tilovat/transliteratsiya necha soniya (taxminan)
-Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"hook":0,"clear":0,"emotion":0,"send":0,"arabic_s":0,"why":"..."}}]}}
+Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"hook":0,"clear":0,"emotion":0,"send":0,"accuse":0,"arabic_s":0,"why":"..."}}]}}
 
 IBORALAR:
 {transcript}
@@ -805,6 +879,7 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
                 sc = (1.5 * float(c.get("hook", 0)) + float(c.get("clear", 0)) + float(c.get("emotion", 0))
                       + 1.5 * float(c.get("send", 0)) + 2 * float(c.get("topic", 5)))
                 sc -= 0.4 * max(0.0, float(c.get("arabic_s", 0)) - 6)  # unreadable recitation = viewers leave
+                sc -= 12 * min(1.0, float(c.get("accuse", 0)))  # an accusing opening loses the viewer at once
             except (KeyError, TypeError, ValueError):
                 continue
             # dense speech kept viewers moving in the best reel (2.3 words/s vs 1.4-1.8 in the older ones)
@@ -1724,7 +1799,8 @@ Qaytar (faqat JSON):
    tugasin. Kirish so'zlari, takrorlar, "endi buning..." kabi davomlar bilan boshlanmasin. Birinchi ibora
    tinglovchini darhol ushlasin. ENG YAXSHI hook: "sen/siz"ga to'g'ridan murojaat qilgan tasalli yoki fikrni
    o'zgartiruvchi da'vo ("Sen yomon deb o'ylagan narsang orqasida yaxshilik bor"). Keyin: savol, kutilmagan da'vo,
-   aniq holat. Yoshlarni/odamlarni uchinchi shaxsda tanqid qilish bilan boshlama.
+   aniq holat. Yoshlarni/odamlarni uchinchi shaxsda tanqid qilish yoki tomoshabinni ayblovchi savol bilan
+   boshlama.
 2) "cold_open": [i0,i1] – parchadagi ENG ta'sirli 1-2 ibora (jami 2-7 s, GAP BOSHIDAN boshlanadigan,
    o'zi alohida tushunarli to'liq gap),
    video boshida "teaser" sifatida takrorlanadi. Agar start_i ning o'zi juda kuchli bo'lsa – [].
@@ -1732,6 +1808,8 @@ Qaytar (faqat JSON):
    ("Internetdagi soxta baxt", "Va'daga vafo"). Qisqa, chiroyli, esda qoladigan.
 4) "hook_title": birinchi 2.5 s ekranning tepasida turadigan sarlavha, o'zbek lotinida, 3-7 so'z. Tomoshabinning
    O'Z hayotiga tegadigan savol ("Yomon deb o'ylagan narsangiz yaxshilik bo'lishi mumkinmi?"). Javobni bermaydi.
+   Ayblovchi/so'roqqa tutuvchi savol EMAS ("Umringizni nimaga sarflayapsiz?" – yo'q): qiziqish yoki tasalli
+   uyg'otsin ("Qiyomatda har kimdan so'raladigan 4 savol").
    Klikbeyt yolg'on emas – parchada javobi bo'lsin.
 5) "caption": Instagram izohi: 1-qator kuchli savol/da'vo, 2-3 jumla mazmun, so'ng bitta CTA qatori: ULASHISH va
    SAQLASH ("Shu gapga muhtoj insonga yuboring. O'zingiz uchun saqlab qo'ying."), keyin 5 ta hashtag.
@@ -2075,8 +2153,10 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
                 # the teaser -> clip cut gets the warm light leak, so the jump reads as intended
                 "leak": bool(p.get("leak")) or (k > 0 and bi == i0),
                 "motion": p.get("motion", "zoomIn"), "particles": p.get("particles", "dust"),
-                "words": [{"text": w["text"], "startMs": m(w["start"]), "endMs": m(w["end"]),
-                           "highlight": bool(w.get("key")) or _is_highlight(w["text"], hl_of(bi))} for w in ws],
+                # hard filter: no "~" ever on screen; Arabic words are never highlighted (no Arabic in Lora)
+                "words": [{"text": t, "startMs": m(w["start"]), "endMs": m(w["end"]),
+                           "highlight": not is_arabic(t) and (bool(w.get("key")) or _is_highlight(t, hl_of(bi)))}
+                          for w in ws if (t := shown_text(w["text"]))],
             })
         pieces += ps
         off = acc

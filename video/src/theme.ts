@@ -22,6 +22,18 @@ for (const sub of ["latin", "latin-ext"]) {
     unicodeRange: ranges[sub],
   }));
 }
+// recited hadith / ayah lines: Amiri (Naskh) is bundled too, so Linux CI never renders Arabic as boxes
+export const arabic = "Amiri";
+for (const w of ["400", "700"]) {
+  loading.push(loadFont({ family: arabic, url: staticFile(`fonts/amiri-arabic-${w}-normal.woff2`), weight: w }));
+}
+export const ARABIC_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+export const isArabic = (t: string): boolean => ARABIC_RE.test(t);
+// hard filter: the old "~" hide-marker never reaches the screen ("~." included)
+export const shownText = (t: string): string => {
+  const s = t.replace(/~/g, "").trim();
+  return /[\p{L}\p{N}]/u.test(s) ? s : "";
+};
 // captions measure real text widths (@remotion/layout-utils): only valid once these fonts are loaded
 export const fontsReady: Promise<void> = Promise.all(loading).then(() => undefined);
 
