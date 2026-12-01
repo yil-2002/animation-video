@@ -1,28 +1,35 @@
 """One source of truth for the reel look, shared by pipeline/run.py and mac/flow_agent.py.
-2026-12-01 v5: Zero-Face Cinematic POV & Silhouette - the moody 4K film look stays, but no human face is ever
-shown: every frame is a POV / hands shot, a back-to-camera silhouette or a symbolic close-up without people."""
+2026-12-01 v6: Moody Cinematic Painterly Realism - the look of the best reel so far ("Og'ir odamlar bilan muloqot",
+26.7k views, 1.8% shares): painterly cinema concept art, slate-teal shadows against glowing golden-amber street
+light on wet pavement. No face, no phone, no raw photo: 70% a lone figure seen only from behind, 30% an
+atmospheric landscape / architectural detail. Frame 1 (the Reels cover) is always a lit outdoor street scene."""
 
-STYLE_DNA = ("STYLE DNA (identical for every frame of this reel): Zero-Face Cinematic Moody Realism - 4K anamorphic "
-             "film still, 35mm cinema lens, shallow depth of field, ultra-crisp contemporary realism, moody chiaroscuro "
-             "lighting, deep charcoal shadows (#121619), slate night tones (#1E293B), warm golden amber rim light "
-             "(#D49A42), subtle 35mm anamorphic film grain, vertical 9:16 composition. STRICTLY NO human faces, NO "
-             "visible eyes, NO nose or mouth, NO front-facing portraits, NO recognizable facial profiles, NO people "
-             "looking at camera, NO watercolor, NO illustration, NO cartoon, NO anime, NO 3D CGI render, NO flat "
-             "vector art, NO historical/vintage costume, NO split-screen collage, NO garbled text or watermarks.")
+STYLE_DNA = ("STYLE DNA (identical for every frame of this reel): Moody Cinematic Painterly Realism - atmospheric "
+             "semi-realistic painterly cinema art, crisp architectural edges with rich textured brushwork, deep moody "
+             "slate-teal shadows (#16222A) contrasting with luminous glowing golden-amber streetlights and wet pavement "
+             "reflections (#E09F3E), dramatic volumetric mist and rain glow, Makoto Shinkai / moody graphic novel "
+             "lighting depth, vertical 9:16 composition. STRICTLY NO human faces, NO visible eyes or facial profiles, "
+             "NO smartphones or hands holding phones, NO raw stock photography, NO pale washed-out watercolor, NO flat "
+             "vector cartoon, NO garbled text, NO split-screen collage, NO watermarks.")
 
-# the recurring figure of the back_silhouette frames: recognisable by his clothes and build only, never by a face
-SILHOUETTE_DNA = ("The figure: a contemporary man in a modern matte dark charcoal structured overshirt jacket over a "
-                  "black crewneck t-shirt, seen ONLY from behind (back to the camera or over the shoulder) or as a "
-                  "dark silhouette whose head and face are completely hidden in shadow; his face is never visible.")
+# the recurring lone figure: recognisable by his coat and build only, never by a face
+SILHOUETTE_DNA = ("The figure: a lone man in a dark charcoal coat or jacket, seen ONLY from behind (back to the "
+                  "camera), standing or walking in an atmospheric setting - a rainy night city street, a wet sidewalk "
+                  "mirroring golden streetlights, a narrow sunlit alley, a bridge or a window; his face is never "
+                  "visible, no phone in his hands.")
 
-# the three face-free compositions of the storyboard and their share of a reel's frames
-SHOTS = {"pov_hands": 0.35, "back_silhouette": 0.35, "symbolic_closeup": 0.30}
+# the two compositions of the storyboard and their share of a reel's frames
+SHOTS = {"back_silhouette": 0.70, "symbolic_closeup": 0.30}
 SHOT_DNA = {
-    "pov_hands": ("First-person POV shot or a shot of hands only (no head, no face in the frame): e.g. hands holding "
-                  "a phone in a dark room, the night city through a rainy window, footsteps on wet asphalt."),
     "back_silhouette": SILHOUETTE_DNA,
-    "symbolic_closeup": ("Symbolic 4K cinematic close-up with NO people at all: a single meaningful detail "
-                         "(e.g. a locked heavy wooden door, a lone lantern at night, raindrops on glass, an empty "
-                         "night corridor, morning fog)."),
+    "symbolic_closeup": ("Atmospheric landscape or architectural detail with NO people, matching the words: e.g. a "
+                         "rain-soaked lantern glowing at night, a closed heavy wooden door under a warm lamp, a "
+                         "winding mountain road in mist, a wet cobbled alley shining with amber light."),
 }
-STYLE_V = 5  # 2026-12-01 v4 realism + face; v5 Zero-Face POV / silhouette (older plans / Flow jobs are re-made)
+
+# frame 1 becomes the Reels cover: never a dark closed room
+COVER_DNA = ("COVER FRAME: a lone figure in a dark charcoal coat seen only from behind, standing on a night street "
+             "glowing with bright golden-amber streetlights reflected on the wet pavement (or in a sunlit narrow "
+             "alley), strong luminous light against deep slate-teal shadow; outdoors, never a dark closed room.")
+
+STYLE_V = 6  # v5 Zero-Face photoreal POV; v6 painterly back-view figure (older plans / Flow jobs are re-made)

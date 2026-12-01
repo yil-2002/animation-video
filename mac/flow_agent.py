@@ -94,15 +94,16 @@ def sheet_message(cast: list[dict], head: str) -> str:
 
 # Style Lock (2026-12-01): frame 1 is drawn alone first, then every later batch uses it as the style reference
 MASTER_NOTE = ("This is the 'Master style frame' of the reel: frame 1, the picture every later picture of this "
-               "project copies its style from. ")
+               "project copies its style from, and the Reels cover: a lone figure seen only from behind on an outdoor "
+               "street glowing with golden-amber light (never a dark closed room). ")
 STYLE_REF_NOTE = ("STYLE LOCK: earlier in this project you made the 'Master style frame' (frame 1 of this reel). Use "
-                  "it as the style reference image for every picture below: exactly the same cinematic film look - "
-                  "the same lens, chiaroscuro lighting, colour grade (charcoal shadows, slate night tones, golden amber "
-                  "rim light) and 35mm film grain, as if shot by the same cinematographer. Take only its look, not its "
+                  "it as the style reference image for every picture below: exactly the same moody painterly cinema "
+                  "look - the same textured brushwork, deep slate-teal shadows, glowing golden-amber streetlights and "
+                  "wet reflections, volumetric mist, as if painted by the same artist. Take only its look, not its "
                   "content or composition. ")
-ZERO_FACE_NOTE = ("ZERO-FACE RULE for every picture: no human face, eyes, nose, mouth or facial profile anywhere - "
-                  "people only from behind, as hands in a first-person POV, or as a silhouette whose face is fully "
-                  "hidden in shadow; nobody looks at the camera. ")
+ZERO_FACE_NOTE = ("ZERO-FACE RULE for every picture: no human face, eyes or facial profile anywhere - a lone figure "
+                  "only from behind (back to the camera), or a place with no people; no smartphones, no hands holding "
+                  "a phone, no first-person POV; not a raw photograph. ")
 
 
 HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared palette and light; it must stop the scroll "

@@ -35,7 +35,7 @@ STYLE = (ROOT / "pipeline" / "style.md").read_text()
 # Style Lock layer 1: a fixed DNA opens EVERY picture prompt for every generator (Flow, Gemini, Cloudflare, FAL,
 # Kaggle); the main character's passport + anchor photo keep him identical in every reel. See style_dna.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style_dna import SHOT_DNA, SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V  # noqa: E402
+from style_dna import COVER_DNA, SHOT_DNA, SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V  # noqa: E402
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
 STATE = ROOT / "state" / "processed.json"
 WORK = ROOT / "work"
@@ -483,27 +483,24 @@ def make_beats(words: list[dict]) -> list[dict]:
 
 # ------------------------------------------------------------------ 5
 PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun kino rejissyorisan. Uslub: har 2-4 soniyalik ibora uchun
-ALOHIDA kinematografik kadr – zamonaviy kino fotorealizmi (4K film kadri, 35mm linza, kayfiyatli yorug'lik-soya).
-RASM = GAPNING O'ZI: ma'ruzachi aynan nima haqida gapirayotgan bo'lsa – aniq narsa yoki hayotiy holat – ekranda
-AYNAN O'ZI ko'rinsin: "tungi shahar" -> tungi shahar ko'chasi; "olomon" -> olomon; "yolg'iz yo'l" -> yolg'iz yo'l;
-"suvdagi baliq" -> suv ostidagi baliq; "tog'dagi kiyik" -> tog'dagi kiyik; "odamlar munosabati" -> ikki odam
-o'rtasidagi aniq vaziyat. Matnga aloqasiz tasodifiy buyum (choynak, piyola, kitob, sham, chiroq, soat) CHIZILMASIN.
-Mavhum metafora o'rniga gapdagi aniq obraz yoki aniq hayotiy vaziyat.
+ALOHIDA atmosferali kadr – kayfiyatli kinematografik painterly realizm (badiiy kino-konsept art: to'q slate-teal
+soyalar, ho'l yo'lakda aks etgan yorqin oltin-amber chiroqlar, tuman va yomg'ir nuri). Xom kamera fotosi EMAS.
+RASM = GAPNING MA'NOSI: ma'ruzachi nima haqida gapirayotgan bo'lsa, u atmosferali sahna orqali ko'rinsin:
+"yolg'izlik" -> yomg'irli tungi ko'chada yolg'iz turgan odam (orqadan); "yo'l" -> tumanli tog' yo'li;
+"eshik" -> yopiq og'ir eshik ustidagi iliq chiroq; "sabr" -> ko'prikda kutib turgan odam (orqadan).
+Matnga aloqasiz tasodifiy buyum (choynak, piyola, kitob, sham, soat, telefon) CHIZILMASIN.
 
-ZERO-FACE: hech bir kadrda odam YUZI, ko'zi, burni, og'zi yoki yuz profili KO'RINMAYDI. Har kadr gapga moslab FAQAT
-shu 3 yuzsiz kompozitsiyadan biri ("shot"):
-   pov_hands        (~35%) – birinchi shaxs nigohi (POV) yoki faqat qo'llar/oyoqlar: qorong'u xonada telefon ekranini
-                     ushlab turgan qo'llar (ekran yozuvsiz), yomg'irli oyna ortidan tungi shahar, ho'l asfaltda
-                     qadam tashlayotgan oyoqlar, stoldagi soat yoki yopiq daftar. Kadrda bosh/yuz YO'Q.
-   back_silhouette  (~35%) – zamonaviy to'q ko'mirrang kurtkadagi odam FAQAT orqadan (kamera uning orqasida, yelka
-                     ortidan) yoki boshi/yuzi butunlay soyada qolgan quyuq siluet: balkonda, tungi ko'chada, masjid
-                     ravog'ida, uzoq yo'lga qarab turibdi. Kiyimini kod o'zi qo'shadi – "the figure" deb yoz.
-   symbolic_closeup (~30%) – ODAMSIZ, gap ma'nosini ochuvchi 4K kino detal: qulflangan og'ir yog'och eshik, tungi
-                     yolg'iz fonus, oynadagi yomg'ir tomchilari, bo'm-bo'sh tungi koridor, tonggi tuman.
-Bir xil "shot" ketma-ket 3 tadan ko'p bo'lmasin – almashtirib tur.
-OCHUVCHI KADR ("hook_frame": true): BIRINCHI ibora rasmi lentada barmoqni to'xtatadigan kadr – u muqova ham bo'ladi.
-Kuchli kinematografik kompozitsiya, qorong'i muhitda bitta iliq oltin nur manbai, gapning o'zini ko'rsatadi; u ham
-yuzsiz (shu 3 shot'dan biri). BITTA YAXLIT SAHNA: split-screen, kollaj YO'Q. Parchada hook_frame ko'pi bilan 2 ta.
+KOMPOZITSIYA – har kadr FAQAT shu 2 turdan biri ("shot"):
+   back_silhouette  (~70%) – to'q ko'mirrang kurtka/paltodagi YOLG'IZ odam FAQAT orqadan (kamera uning orqasida),
+                     atmosferali muhitda: yomg'irli tungi shahar ko'chasi, oltin chiroqlar aks etgan ho'l yo'lak,
+                     quyosh nuri tushayotgan tor ko'cha, ko'prik, deraza oldi, tog' yo'li. Kiyimini kod o'zi qo'shadi –
+                     "the figure" deb yoz. Qo'lida telefon YO'Q.
+   symbolic_closeup (~30%) – ODAMSIZ atmosferali peyzaj yoki me'moriy detal, gap ma'nosiga mos: yomg'irdagi
+                     yonib turgan fonus, yopiq eshik, tumanli tog' yo'li, ho'l tosh ko'cha, ravoq.
+Ketma-ket 3 ta symbolic_closeup bo'lmasin.
+1-KADR = REELS MUQOVASI ("hook_frame": true, "shot": "back_silhouette"): HECH QACHON qorong'u yopiq xona emas.
+Doim tashqarida: yorqin oltin-amber chiroqlar ho'l yo'lakda aks etgan tungi ko'cha yoki quyoshli tor ko'chada
+orqadan turgan yolg'iz qahramon. Kuchli yorug'lik-soya kontrasti. BITTA YAXLIT SAHNA. Parchada hook_frame ko'pi bilan 2 ta.
 
 Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
@@ -512,9 +509,9 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
    tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
 2) Parcha ichidagi HAR bir ibora uchun:
-   - "prompt": INGLIZ tilida kadr tavsifi (gapdagi aniq sahna, kadr turi, kamera qayerdan, joy, yorug'lik).
-     Uslubni yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama. Yuz/ko'z/portret so'rama.
-   - "shot": pov_hands|back_silhouette|symbolic_closeup (yuqoridagi ulushlar bilan).
+   - "prompt": INGLIZ tilida kadr tavsifi (gap ma'nosidagi atmosferali sahna, kamera qayerdan, joy, yorug'lik).
+     Uslubni yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama. Yuz/ko'z/portret, telefon so'rama.
+   - "shot": back_silhouette|symbolic_closeup (yuqoridagi ulushlar bilan; birinchi ibora doim back_silhouette).
    - "hook_frame": birinchi ibora uchun true (+ ixtiyoriy bitta kulminatsiya), qolganlari false.
    - "motion": zoomIn|zoomOut|panUp ; "particles": dust|leaves|none. (Yon tomonga surilish – panLeft/panRight – ISHLATILMAYDI.)
      Ketma-ket sahnalarda motion takrorlanmasin (zoomIn va zoomOut almashib tursin), yangi fikr zoomIn bilan boshlansin.
@@ -527,7 +524,7 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
 ZAMON VA JOY (bashar.uz kabi): hamma sahna BUGUNGI O'zbekistonda, 2020-yillarda. Toshkent va viloyat shaharlari:
 ko'p qavatli uylar, zamonaviy mahalla hovlisi, ofis, kafe, do'kon, bozor, metro, avtobus bekati, mashina, yo'l,
-universitet, kvartira oshxonasi, telefon va noutbuk. Kiyim: hozirgi oddiy kiyim (ko'ylak, kurtka, shim, jinsi,
+universitet, kvartira oshxonasi. Kiyim: hozirgi oddiy kiyim (ko'ylak, kurtka, shim, jinsi,
 kostyum; erkakda ba'zan do'ppi; ayollar zamonaviy hijobda). Ma'ruzachi misol keltirsa (usta, tadbirkor, talaba,
 ota-ona, haydovchi, sotuvchi) – uni bugungi hayotda ko'rsat. Tarixiy kiyim, karvon, qadimiy shahar, qilich, chopon
 kiygan qadimgi odamlar YO'Q. Faqat ma'ruzachi aniq tarixiy voqea yoki o'tgan zamon haqida gapirsa, o'sha iboraga
@@ -535,12 +532,12 @@ tarixiy kadr ber. Siluet har doim zamonaviy kiyimida.
 
 QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi – ular haqida gap ketsa
 manzara, masjid, yo'l, osmon kabi kadr ber.
-ODAMLAR: hech kimning yuzi ko'rinmaydi – odam faqat orqadan, yelka ortidan, qo'l/oyoq plani yoki yuzi soyada
-qolgan siluet. Olomon bo'lsa – orqadan yoki uzoqda xira. Bir kadrda ko'pi bilan 2 odam. Bitta kadr = bitta
+ODAMLAR: hech kimning yuzi ko'rinmaydi – odam faqat orqadan (yolg'iz, o'rta-uzoq planda). Qo'l plani, POV,
+telefon ushlagan qo'llar YO'Q. Olomon bo'lsa – orqadan yoki uzoqda xira. Bir kadrda ko'pi bilan 2 odam. Bitta kadr = bitta
 yaxlit sahna: kollaj, bo'lingan ekran, bir-biriga aloqasiz narsalar uyumi YO'Q. Mexanik/sanoat obyektlari
 (tishli g'ildirak, mexanizm, robot, zavod) ISHLATILMASIN.
 YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati, ekrandagi matn so'rama.
-ANATOMIYA: qo'llar faqat pov_hands kadrida, o'rta-yaqin planda, tabiiy (besh barmoq); odam oddiy pozada (turibdi, yuribdi, o'tiribdi,
+ANATOMIYA: qo'l yaqin plani yo'q; odam oddiy pozada (turibdi, yuribdi, o'tiribdi,
 qarab turibdi). Har "prompt"ni aniq yoz: kim, qayerda, qanday poza, kamera qayerdan, nima kadrda – 1-2 jumla.
 Mavhum so'zlar ("gratitude", "blessing", "soul") yozma – faqat ko'rinadigan narsalarni tasvirla.
 Ayollar hijobda. Alkogol, musiqa asboblari, nomahram yaqinlik tasvirlanmaydi.
@@ -661,9 +658,10 @@ def _normalise_plan(data, n_beats: int | None = None) -> dict:
 
 FILL_PROMPT = """Reels rejasida quyidagi iboralar uchun sahna yetishmayapti. Har biri uchun xuddi shu JSON
 shaklida bitta beat yoz (qoidalar o'sha: kadr INGLIZcha, gapdagi aniq narsa/holat ekranda o'zi, tasodifiy buyum
-yo'q, yozuv yo'q, HECH QANDAY YUZ yo'q). "shot": pov_hands (POV yoki faqat qo'llar) | back_silhouette (zamonaviy
-to'q kurtkadagi odam faqat orqadan yoki yuzi soyadagi siluet – "the figure") | symbolic_closeup (odamsiz 4K detal).
-Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","shot":"pov_hands","hook_frame":false,"motion":"zoomIn",
+yo'q, yozuv yo'q, HECH QANDAY YUZ va telefon yo'q). "shot": back_silhouette (~70%: to'q ko'mirrang paltodagi yolg'iz
+odam faqat orqadan, atmosferali ko'cha/ko'prik/deraza oldida – "the figure") | symbolic_closeup (~30%: odamsiz
+atmosferali peyzaj yoki me'moriy detal). Uslub: kayfiyatli painterly kino-konsept art.
+Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","shot":"back_silhouette","hook_frame":false,"motion":"zoomIn",
 "particles":"dust","animate":false,"motion_prompt":"","highlight":[],"leak":false,"fix":""}}]}}
 
 IBORALAR:
@@ -707,7 +705,7 @@ def _check_plan(data: dict, beats: list[dict]) -> dict:
 
 # STYLE_V comes from style_dna.py (older cached plans are re-made – unless their pictures are already drawn)
 
-SHOTS = {"pov_hands": "pov", "back_silhouette": "bs", "symbolic_closeup": "sym"}  # Zero-Face: the only three
+SHOTS = {"back_silhouette": "bs", "symbolic_closeup": "sym"}  # v6: lone back-view figure 70% / place 30%
 MAX_HOOK_FRAMES = 2  # the opening picture + at most one climax
 
 
@@ -722,8 +720,12 @@ def _shape_plan(data: dict) -> dict:
             want = k == 0 or (b.get("hook_frame") is True and hooks < MAX_HOOK_FRAMES)
             b["hook_frame"] = want
             hooks += want
-            if b.get("shot") not in SHOTS:
-                b["shot"] = "symbolic_closeup"  # unknown / missing -> the safest face-free shot
+            if want and k == 0:
+                b["shot"] = "back_silhouette"  # the cover: a lone figure from behind on a lit street
+            elif b.get("shot") == "pov_hands":
+                b["shot"] = "back_silhouette"  # no hands / phone POV any more
+            elif b.get("shot") not in SHOTS:
+                b["shot"] = "symbolic_closeup"  # unknown / missing -> a face-free place
         n = max(1, len(c["beats"]))
         for shot, want in SHOT_SHARE.items():
             got = sum(b["shot"] == shot for b in c["beats"]) / n
@@ -760,15 +762,24 @@ boshidan boshlansin, nuqta bilan tugasin. Siyosiy, bahsli yoki kontekstsiz noto'
 Tomoshabin: 18-44 yoshli (asosan 25-34) o'zbek yoshlari – ish, qarz, oila, sinov va charchoq bilan yashayotgan
 shahar odami. Eng yaxshi ishlagan reel: "Sen yomon deb o'ylagan narsang orqasida yaxshilik bor" – tasalli beruvchi,
 "sen"ga to'g'ridan gapiruvchi, hamma o'zini topadigan fikr; odamlar uni og'ir damdagi yaqiniga yuborgan va saqlagan.
+Eng ko'p ko'rilgan va ulashilgan reellar: "Og'ir odamlar bilan muloqot" (26.7k ko'rish, 1.8% ulashish) va
+"Sinovlar ortidagi yaxshilik" (6.5k). MAVZU FILTRI:
+- 9-10 ball faqat odamlar bir-biriga DM'da yuboradigan mavzular: og'ir va yomon odamlar bilan muomala, sabr va
+  ruhiy xotirjamlik, sinovlar ortidagi hikmat, oila va do'stlikdagi munosabatlar, ichki og'riq va qalb pokligi.
+- Past ball (1-3): nazariy/atamaviy ta'riflar ("Tavfiq nima?", "Fitratning ta'rifi", lug'aviy ma'no) va
+  tomoshabinni ayblovchi savollar ("O'zingizga ortiqcha ishonib yubormadingizmi?").
+- Parcha BIRINCHI 3 SONIYADA hayotiy savol yoki kuchli fikr bilan boshlansin, kirish-muqaddimasiz.
 Har birini 1-10 baholа:
-- "hook": birinchi ibora qanchalik darhol ushlaydi (savol, kutilmagan da'vo, "siz"ga murojaat, aniq holat)
+- "topic": mavzu yuqoridagi DM-ulashiladigan mavzulardan qanchalik (ta'rif yoki ayblov = 1-3)
+- "hook": birinchi 3 soniya qanchalik darhol ushlaydi (hayotiy savol, kuchli fikr, "siz"ga tasalli, aniq holat;
+  ta'rif bilan yoki ayblovchi savol bilan boshlansa = 1-3)
 - "clear": oldingi kontekstsiz to'liq tushunarlimi, bitta fikr oxirigacha yetkazilganmi
 - "emotion": his-tuyg'u, hayotiylik, tomoshabin o'zini ko'radimi
 - "send": odam buni qiyin damdagi yaqiniga YUBORARMIDI yoki keyin o'qish uchun SAQLARMIDI? (tasalli, umid, nazarni
   o'zgartiruvchi bir jumla; "sen/siz"ga murojaat; hamma o'zini topadigan holat). Uchinchi shaxsni (yoshlar, ayollar,
   boylar) tanqid qiluvchi, nasihat-ayblov ohangidagi parchalarga past ber.
 - "arabic_s": parchada tomoshabin o'qib tushunmaydigan arabcha tilovat/transliteratsiya necha soniya (taxminan)
-Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"hook":0,"clear":0,"emotion":0,"send":0,"arabic_s":0,"why":"..."}}]}}
+Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"hook":0,"clear":0,"emotion":0,"send":0,"arabic_s":0,"why":"..."}}]}}
 
 IBORALAR:
 {transcript}
@@ -792,7 +803,7 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
             try:
                 a, z = int(c["start_i"]), int(c["end_i"])
                 sc = (1.5 * float(c.get("hook", 0)) + float(c.get("clear", 0)) + float(c.get("emotion", 0))
-                      + 1.5 * float(c.get("send", 0)))
+                      + 1.5 * float(c.get("send", 0)) + 2 * float(c.get("topic", 5)))
                 sc -= 0.4 * max(0.0, float(c.get("arabic_s", 0)) - 6)  # unreadable recitation = viewers leave
             except (KeyError, TypeError, ValueError):
                 continue
@@ -893,12 +904,21 @@ def gen_image(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None) -
     raise RuntimeError(f"all image providers failed: {last}")
 
 
-QA_PROMPT = ("You are checking a cinematic film still for an Islamic short video. Answer ONLY JSON "
-             '{"realism": true|false, "has_visible_face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
+QA_PROMPT = ("You are checking a moody painterly cinematic frame for an Islamic short video. Answer ONLY JSON "
+             '{"has_visible_face": true|false, "phone_hands": true|false, "raw_photo": true|false, '
+             '"low_contrast": true|false, "flat_medium": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
              '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. '
-             "realism = true (REJECT) unless the picture looks like a real contemporary 4K cinematic photograph / film "
-             "still: answer true for ANY watercolor, painting, brush strokes, drawing, sketch, illustration, cartoon, "
-             "anime, comic, 3D CGI render or flat vector look, even if only part of the picture is painted. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. has_visible_face = ZERO-FACE RULE: true (REJECT) if ANY human face, eye, nose, mouth, lips or facial profile is visible even slightly - on anyone, even small, blurred, in the background, in a reflection or on a screen; a front, three-quarter or side view of a head; a person looking at the camera. Only the back of a head, a figure seen from behind, hands/feet, or a silhouette whose face is completely hidden in shadow is allowed. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
+             "The wanted look: atmospheric semi-realistic painterly cinema concept art with textured brushwork, deep "
+             "slate-teal shadows and luminous golden-amber light. "
+             "phone_hands = true (REJECT) if a smartphone, a phone screen or hands holding a phone are visible, or the "
+             "shot is a first-person POV of hands. "
+             "raw_photo = true (REJECT) if the picture looks like a raw camera photograph or stock photo (plain "
+             "photographic realism, no painterly brushwork). "
+             "low_contrast = true (REJECT) unless the picture has BOTH deep dark shadows AND a bright glowing "
+             "golden-amber light source (street lamps, lantern, sunlight, warm reflections): true for flat, grey, "
+             "evenly lit, washed-out or uniformly dark pictures. "
+             "flat_medium = true (REJECT) for a pale washed-out watercolor, flat vector cartoon, anime cel, comic "
+             "line art or 3D CGI render look. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. has_visible_face = ZERO-FACE RULE: true (REJECT) if ANY human face, eye, nose, mouth, lips or facial profile is visible even slightly - on anyone, even small, blurred, in the background, in a reflection or on a screen; a front, three-quarter or side view of a head; a person looking at the camera. Only the back of a head, a figure seen from behind, or a silhouette whose face is completely hidden in shadow is allowed. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
              "INCLUDING garbled, made-up AI pseudo-words or squiggles on shop signs, road signs, billboards, "
              "screens, papers or walls (e.g. 'Flackontan'); look at every sign, even small or far away. "
              "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
@@ -995,7 +1015,8 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
     """Free Gemini Flash vision check. Returns the problems found ([] = ok, also when the check itself fails).
     scene = the beat's own scene description: the picture must show its main subject (offtopic otherwise).
     master = the reel's approved frame 1: sent first, the candidate is rejected ("style") when it looks like
-    another artist or another style. Zero-Face: any visible face is rejected ("has_visible_face")."""
+    another artist or another style. Any visible face, phone / hands POV, raw photo look or missing shadow-vs-amber
+    contrast is rejected ("has_visible_face", "phone_hands", "raw_photo", "low_contrast")."""
     if not CFG.get("qa_images") or not _KEYS:
         return []
     from google.genai import types
@@ -1036,8 +1057,8 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
             v["text"] = True
         if v.get("face"):  # a model answering with the old key name
             v["has_visible_face"] = True
-        return [k for k in ("realism", "has_visible_face", "text", "anatomy", "collage", "rotated", "industrial",
-                            "offtopic", "style")
+        return [k for k in ("has_visible_face", "phone_hands", "raw_photo", "low_contrast", "flat_medium", "text",
+                            "anatomy", "collage", "rotated", "industrial", "offtopic", "style")
                 if v.get(k) and (k != "offtopic" or scene) and (k != "style" or master)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
@@ -1045,18 +1066,25 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
 
 
 # sideways picture / garbled AI writing / another artist's style: deleted at once, never kept as a fallback
-# not photoreal / any visible face (Zero-Face): also deleted at once and redrawn
-HARD_REJECT = {"rotated", "text", "style", "realism", "has_visible_face"}
-SEVERE = {"has_visible_face", "text", "collage", "rotated", "industrial", "offtopic", "style", "realism"}  # never shipped: the beat holds a neighbour's picture instead
+# v6 standard: a face, a phone / hands POV, a raw photo look, no shadow-vs-amber contrast, a flat medium: also
+# deleted at once and redrawn
+LOOK_REJECT = {"has_visible_face", "phone_hands", "raw_photo", "low_contrast", "flat_medium"}
+HARD_REJECT = {"rotated", "text", "style"} | LOOK_REJECT
+SEVERE = {"text", "collage", "rotated", "industrial", "offtopic", "style"} | LOOK_REJECT  # never shipped: the beat holds a neighbour's picture instead
 
 
 def qa_hint(problems: list[str]) -> str:
     """Extra prompt text that fixes what QA found."""
-    h = (" IMPORTANT: ZERO FACES - no face, eye, nose, mouth or facial profile of anyone; show the person only"
-         " from behind (back to the camera), only hands, or as a silhouette whose face is fully hidden in shadow."
-         if "has_visible_face" in problems else "")
-    h += (" IMPORTANT: a real photographic 4K cinematic film still - not a painting, watercolor, drawing,"
-          " illustration, cartoon or 3D render." if "realism" in problems else "")
+    h = (" IMPORTANT: ZERO FACES - no face, eye, nose, mouth or facial profile of anyone; show the lone figure"
+         " only from behind (back to the camera), face fully hidden." if "has_visible_face" in problems else "")
+    h += (" IMPORTANT: no smartphone, no screen, no hands in the foreground, no first-person POV - a lone figure"
+          " seen from behind in an atmospheric street, or a place with no people." if "phone_hands" in problems else "")
+    h += (" IMPORTANT: not a photograph - atmospheric semi-realistic painterly cinema concept art with rich textured"
+          " brushwork and crisp architectural edges." if "raw_photo" in problems else "")
+    h += (" IMPORTANT: strong contrast - deep slate-teal shadows against bright glowing golden-amber streetlights"
+          " and their reflections on wet pavement." if "low_contrast" in problems else "")
+    h += (" IMPORTANT: rich painterly cinema art with deep colour, not pale watercolor, flat cartoon or 3D render."
+          if "flat_medium" in problems else "")
     h += (" IMPORTANT: absolutely no letters, symbols or writing anywhere; every sign, shop front and screen is"
           " blank." if "text" in problems else "")
     h += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
@@ -1069,8 +1097,8 @@ def qa_hint(problems: list[str]) -> str:
           if "industrial" in problems else "")
     h += (" IMPORTANT: the main subject of the scene described above must be clearly visible in the centre."
           if "offtopic" in problems else "")
-    h += (" IMPORTANT: shoot it exactly like the master style frame: the same cinematic lens, chiaroscuro"
-          " lighting, colour grade and film grain." if "style" in problems else "")
+    h += (" IMPORTANT: paint it exactly like the master style frame: the same painterly brushwork, slate-teal"
+          " shadows, golden-amber light and mist." if "style" in problems else "")
     return h
 
 
@@ -1195,7 +1223,7 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     for k, r in enumerate(_refs(ref), 1):
         contents.append(types.Part.from_bytes(data=r.read_bytes(), mime_type=_mime(r)))
         notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
-                         "exactly the same cinematic look - lens, lighting, colour grade, film grain and realism. "
+                         "exactly the same painterly cinematic look - brushwork, slate-teal shadows, golden-amber light and mist. "
                          "Take only its look, not its content (and never a face).")
     if notes:
         prompt = " ".join(notes) + " Create a NEW picture of this scene: " + prompt
@@ -1306,17 +1334,19 @@ HOOK_STYLE = STYLE.strip()
 
 
 def shot_of(b: dict) -> str:
-    """The beat's face-free composition (plans before STYLE_V 5: people -> silhouette, else a close-up)."""
+    """The beat's face-free composition (older plans: people / hands -> back-view figure, else a place)."""
     if b.get("shot") in SHOTS:
         return b["shot"]
-    return "back_silhouette" if b.get("hero") or b.get("cast") else "symbolic_closeup"
+    return ("back_silhouette" if b.get("hero") or b.get("cast") or b.get("shot") == "pov_hands"
+            else "symbolic_closeup")
 
 
 def beat_prompt(clip: dict, b: dict) -> str:
     # FLUX reads at most 256 T5 tokens (CLIP only 77): the Style DNA (with the Zero-Face ban) first, then the
     # scene with its face-free composition, then style.md and the hard rules
-    return (f"{STYLE_DNA} {b['prompt'].rstrip('.')}. {SHOT_DNA[shot_of(b)]} One single continuous scene, no collage,"
-            f" no split screen. {STYLE.strip()} {RULES}")
+    cover = f" {COVER_DNA}" if b.get("hook_frame") else ""  # frame 1 = the Reels cover: a lit outdoor street
+    return (f"{STYLE_DNA} {b['prompt'].rstrip('.')}. {SHOT_DNA[shot_of(b)]}{cover} One single continuous scene, no"
+            f" collage, no split screen. {STYLE.strip()} {RULES}")
 
 
 def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int, str]:
