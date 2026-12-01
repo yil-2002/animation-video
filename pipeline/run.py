@@ -35,7 +35,7 @@ STYLE = (ROOT / "pipeline" / "style.md").read_text()
 # Style Lock layer 1: a fixed DNA opens EVERY picture prompt for every generator (Flow, Gemini, Cloudflare, FAL,
 # Kaggle); the main character's passport + anchor photo keep him identical in every reel. See style_dna.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style_dna import CHARACTER_ANCHOR, CHARACTER_DNA, STYLE_DNA, STYLE_V  # noqa: E402
+from style_dna import SHOT_DNA, SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V  # noqa: E402
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
 STATE = ROOT / "state" / "processed.json"
 WORK = ROOT / "work"
@@ -490,20 +490,20 @@ AYNAN O'ZI ko'rinsin: "tungi shahar" -> tungi shahar ko'chasi; "olomon" -> olomo
 o'rtasidagi aniq vaziyat. Matnga aloqasiz tasodifiy buyum (choynak, piyola, kitob, sham, chiroq, soat) CHIZILMASIN.
 Mavhum metafora o'rniga gapdagi aniq obraz yoki aniq hayotiy vaziyat.
 
-DOIMIY BOSH QAHRAMON (hamma reel'da bir xil zamonaviy yigit – tashqi ko'rinishi, yuzi va kiyimini kod o'zi qo'shadi;
-"prompt"da uni faqat "the main character" deb yoz, yuzi/sochi/kiyimini TASVIRLAMA):
-- Kadrlarning 60-70% ida "hero": true – qahramon o'sha voqea yoki muhit ICHIDA: zamonaviy shahar yoki tabiatda yurib
-  ketayotgan, kuzatayotgan yoki o'ylayotgan holda (o'rta yoki umumiy plan, yuzi ko'rinishi mumkin, tabiiy poza).
-- Qolgan 30-40% ida "hero": false – ma'ruzada aytilgan detalning o'ta tiniq 4K kino yaqin plani (close-up): o'sha
-  aniq narsa (baliq, kiyik ko'zi, yomg'ir tomchisi, qo'ldagi telefon ekrani – yozuvsiz, ochilgan eshik).
-- Ketma-ket 3 tadan ortiq close-up yoki 4 tadan ortiq hero kadr bo'lmasin – almashtirib tur.
-Har beat'ga "shot" yoz:
-   hero_wide   – keng muhit (shahar, yo'l, tog', olomon), qahramon kadrda kichikroq, muhit gapni ko'rsatadi;
-   hero_medium – o'rta plan: qahramon yurib ketyapti / kuzatyapti / o'ylayapti, orqada gapdagi muhit;
-   closeup     – aytilgan detalning 4K yaqin plani, qahramonsiz.
+ZERO-FACE: hech bir kadrda odam YUZI, ko'zi, burni, og'zi yoki yuz profili KO'RINMAYDI. Har kadr gapga moslab FAQAT
+shu 3 yuzsiz kompozitsiyadan biri ("shot"):
+   pov_hands        (~35%) – birinchi shaxs nigohi (POV) yoki faqat qo'llar/oyoqlar: qorong'u xonada telefon ekranini
+                     ushlab turgan qo'llar (ekran yozuvsiz), yomg'irli oyna ortidan tungi shahar, ho'l asfaltda
+                     qadam tashlayotgan oyoqlar, stoldagi soat yoki yopiq daftar. Kadrda bosh/yuz YO'Q.
+   back_silhouette  (~35%) – zamonaviy to'q ko'mirrang kurtkadagi odam FAQAT orqadan (kamera uning orqasida, yelka
+                     ortidan) yoki boshi/yuzi butunlay soyada qolgan quyuq siluet: balkonda, tungi ko'chada, masjid
+                     ravog'ida, uzoq yo'lga qarab turibdi. Kiyimini kod o'zi qo'shadi – "the figure" deb yoz.
+   symbolic_closeup (~30%) – ODAMSIZ, gap ma'nosini ochuvchi 4K kino detal: qulflangan og'ir yog'och eshik, tungi
+                     yolg'iz fonus, oynadagi yomg'ir tomchilari, bo'm-bo'sh tungi koridor, tonggi tuman.
+Bir xil "shot" ketma-ket 3 tadan ko'p bo'lmasin – almashtirib tur.
 OCHUVCHI KADR ("hook_frame": true): BIRINCHI ibora rasmi lentada barmoqni to'xtatadigan kadr – u muqova ham bo'ladi.
-Kuchli kinematografik kompozitsiya, qorong'i muhitda bitta iliq oltin nur manbai, gapning o'zini ko'rsatadi. BITTA
-YAXLIT SAHNA: split-screen, kollaj, ramka ichida ramka YO'Q. Parchada hook_frame ko'pi bilan 2 ta.
+Kuchli kinematografik kompozitsiya, qorong'i muhitda bitta iliq oltin nur manbai, gapning o'zini ko'rsatadi; u ham
+yuzsiz (shu 3 shot'dan biri). BITTA YAXLIT SAHNA: split-screen, kollaj YO'Q. Parchada hook_frame ko'pi bilan 2 ta.
 
 Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
@@ -512,10 +512,9 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
    tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
 2) Parcha ichidagi HAR bir ibora uchun:
-   - "prompt": INGLIZ tilida kadr tavsifi (gapdagi aniq sahna, qahramon nima qilyapti, kadr turi, joy, yorug'lik).
-     Uslubni yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama.
-   - "hero": true – kadrda doimiy bosh qahramon bor; false – qahramonsiz close-up (60-70% true bo'lsin).
-   - "shot": hero_wide|hero_medium|closeup (yuqoridagi qoidalar bilan).
+   - "prompt": INGLIZ tilida kadr tavsifi (gapdagi aniq sahna, kadr turi, kamera qayerdan, joy, yorug'lik).
+     Uslubni yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama. Yuz/ko'z/portret so'rama.
+   - "shot": pov_hands|back_silhouette|symbolic_closeup (yuqoridagi ulushlar bilan).
    - "hook_frame": birinchi ibora uchun true (+ ixtiyoriy bitta kulminatsiya), qolganlari false.
    - "motion": zoomIn|zoomOut|panUp ; "particles": dust|leaves|none. (Yon tomonga surilish – panLeft/panRight – ISHLATILMAYDI.)
      Ketma-ket sahnalarda motion takrorlanmasin (zoomIn va zoomOut almashib tursin), yangi fikr zoomIn bilan boshlansin.
@@ -532,23 +531,23 @@ universitet, kvartira oshxonasi, telefon va noutbuk. Kiyim: hozirgi oddiy kiyim 
 kostyum; erkakda ba'zan do'ppi; ayollar zamonaviy hijobda). Ma'ruzachi misol keltirsa (usta, tadbirkor, talaba,
 ota-ona, haydovchi, sotuvchi) – uni bugungi hayotda ko'rsat. Tarixiy kiyim, karvon, qadimiy shahar, qilich, chopon
 kiygan qadimgi odamlar YO'Q. Faqat ma'ruzachi aniq tarixiy voqea yoki o'tgan zamon haqida gapirsa, o'sha iboraga
-tarixiy kadr ber. Qahramon har doim zamonaviy kiyimida.
+tarixiy kadr ber. Siluet har doim zamonaviy kiyimida.
 
 QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi – ular haqida gap ketsa
 manzara, masjid, yo'l, osmon kabi kadr ber.
-ODAMLAR: faqat bosh qahramonning yuzi aniq ko'rinadi. Boshqa odamlar (olomon, yo'lovchilar) fonda xira (fokusdan
-tashqarida) yoki orqadan; yuzga makro yaqin plan YO'Q. Bir kadrda fokusda ko'pi bilan 2 odam. Bitta kadr = bitta
+ODAMLAR: hech kimning yuzi ko'rinmaydi – odam faqat orqadan, yelka ortidan, qo'l/oyoq plani yoki yuzi soyada
+qolgan siluet. Olomon bo'lsa – orqadan yoki uzoqda xira. Bir kadrda ko'pi bilan 2 odam. Bitta kadr = bitta
 yaxlit sahna: kollaj, bo'lingan ekran, bir-biriga aloqasiz narsalar uyumi YO'Q. Mexanik/sanoat obyektlari
 (tishli g'ildirak, mexanizm, robot, zavod) ISHLATILMASIN.
 YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati, ekrandagi matn so'rama.
-ANATOMIYA: qo'l va barmoqlarni makro yaqin planda ko'rsatma; odam oddiy pozada (turibdi, yuribdi, o'tiribdi,
+ANATOMIYA: qo'llar faqat pov_hands kadrida, o'rta-yaqin planda, tabiiy (besh barmoq); odam oddiy pozada (turibdi, yuribdi, o'tiribdi,
 qarab turibdi). Har "prompt"ni aniq yoz: kim, qayerda, qanday poza, kamera qayerdan, nima kadrda – 1-2 jumla.
 Mavhum so'zlar ("gratitude", "blessing", "soul") yozma – faqat ko'rinadigan narsalarni tasvirla.
 Ayollar hijobda. Alkogol, musiqa asboblari, nomahram yaqinlik tasvirlanmaydi.
 
 Faqat JSON qaytar:
 {{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"Instagram izohi + 5 hashtag",
-  "beats":[{{"i":0,"prompt":"...","hero":true,"shot":"hero_medium","hook_frame":true,"motion":"zoomIn",
+  "beats":[{{"i":0,"prompt":"...","shot":"back_silhouette","hook_frame":true,"motion":"zoomIn",
             "particles":"dust","animate":false,"motion_prompt":"","highlight":["..."],"leak":false,"fix":"..."}}]}}]}}
 
 IBORALAR:
@@ -662,10 +661,9 @@ def _normalise_plan(data, n_beats: int | None = None) -> dict:
 
 FILL_PROMPT = """Reels rejasida quyidagi iboralar uchun sahna yetishmayapti. Har biri uchun xuddi shu JSON
 shaklida bitta beat yoz (qoidalar o'sha: kadr INGLIZcha, gapdagi aniq narsa/holat ekranda o'zi, tasodifiy buyum
-yo'q, yozuv yo'q). "hero": true – doimiy bosh qahramon ("the main character", tashqi ko'rinishini yozma) o'sha muhitda
-yurib/kuzatib/o'ylab; false – aytilgan detalning 4K close-up'i. Kadrlarning 60-70% i hero bo'lsin.
-"shot": hero_wide|hero_medium|closeup.
-Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","hero":true,"shot":"hero_medium","hook_frame":false,"motion":"zoomIn",
+yo'q, yozuv yo'q, HECH QANDAY YUZ yo'q). "shot": pov_hands (POV yoki faqat qo'llar) | back_silhouette (zamonaviy
+to'q kurtkadagi odam faqat orqadan yoki yuzi soyadagi siluet – "the figure") | symbolic_closeup (odamsiz 4K detal).
+Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","shot":"pov_hands","hook_frame":false,"motion":"zoomIn",
 "particles":"dust","animate":false,"motion_prompt":"","highlight":[],"leak":false,"fix":""}}]}}
 
 IBORALAR:
@@ -709,8 +707,7 @@ def _check_plan(data: dict, beats: list[dict]) -> dict:
 
 # STYLE_V comes from style_dna.py (older cached plans are re-made – unless their pictures are already drawn)
 
-SHOTS = {"hero_wide": "hw", "hero_medium": "hm", "closeup": "cu"}
-HERO_SHARE = (0.6, 0.7)  # share of frames with the main character; the rest are 4K close-ups of the detail
+SHOTS = {"pov_hands": "pov", "back_silhouette": "bs", "symbolic_closeup": "sym"}  # Zero-Face: the only three
 MAX_HOOK_FRAMES = 2  # the opening picture + at most one climax
 
 
@@ -726,19 +723,19 @@ def _shape_plan(data: dict) -> dict:
             b["hook_frame"] = want
             hooks += want
             if b.get("shot") not in SHOTS:
-                b.pop("shot", None)
-            # the shot decides: hero_* frames have the main character, a close-up never does
-            b["hero"] = b["shot"] != "closeup" if b.get("shot") else b.get("hero") is True
-        heroes = sum(b["hero"] for b in c["beats"]) / max(1, len(c["beats"]))
-        if not HERO_SHARE[0] - 0.05 <= heroes <= HERO_SHARE[1] + 0.05:
-            print(f"plan: main character in {heroes:.0%} of the frames (want 60-70%)", flush=True)
+                b["shot"] = "symbolic_closeup"  # unknown / missing -> the safest face-free shot
+        n = max(1, len(c["beats"]))
+        for shot, want in SHOT_SHARE.items():
+            got = sum(b["shot"] == shot for b in c["beats"]) / n
+            if abs(got - want) > 0.12:
+                print(f"plan: {shot} in {got:.0%} of the frames (want ~{want:.0%})", flush=True)
         shots = [b.get("shot") for b in c["beats"]]
         for k in range(2, len(shots)):
             if shots[k] and shots[k] == shots[k - 1] == shots[k - 2]:
                 print(f"plan: shot '{shots[k]}' three times in a row at beat {c['beats'][k]['i']}", flush=True)
         for k in range(1, len(shots)):
-            if k >= 3 and shots[k] == shots[k - 1] == shots[k - 2] == shots[k - 3] == "closeup":
-                print(f"plan: four close-ups in a row at beat {c['beats'][k]['i']}", flush=True)
+            if k >= 3 and shots[k] == shots[k - 1] == shots[k - 2] == shots[k - 3]:
+                print(f"plan: '{shots[k]}' four times in a row at beat {c['beats'][k]['i']}", flush=True)
         print(f"plan: shot mix {shot_mix(c)}", flush=True)
     return data
 
@@ -897,11 +894,11 @@ def gen_image(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None) -
 
 
 QA_PROMPT = ("You are checking a cinematic film still for an Islamic short video. Answer ONLY JSON "
-             '{"realism": true|false, "face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
+             '{"realism": true|false, "has_visible_face": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
              '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. '
              "realism = true (REJECT) unless the picture looks like a real contemporary 4K cinematic photograph / film "
              "still: answer true for ANY watercolor, painting, brush strokes, drawing, sketch, illustration, cartoon, "
-             "anime, comic, 3D CGI render or flat vector look, even if only part of the picture is painted. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. face = a distorted, melted, blurred-into-mush, blackened or smudged face on anyone, OR a sharp, in-focus face of anyone other than the one main character (other people must stay out of focus in the background or be seen from behind). text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
+             "anime, comic, 3D CGI render or flat vector look, even if only part of the picture is painted. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. has_visible_face = ZERO-FACE RULE: true (REJECT) if ANY human face, eye, nose, mouth, lips or facial profile is visible even slightly - on anyone, even small, blurred, in the background, in a reflection or on a screen; a front, three-quarter or side view of a head; a person looking at the camera. Only the back of a head, a figure seen from behind, hands/feet, or a silhouette whose face is completely hidden in shadow is allowed. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
              "INCLUDING garbled, made-up AI pseudo-words or squiggles on shop signs, road signs, billboards, "
              "screens, papers or walls (e.g. 'Flackontan'); look at every sign, even small or far away. "
              "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
@@ -918,19 +915,14 @@ QA_PROMPT = ("You are checking a cinematic film still for an Islamic short video
              "cogs, clockwork, machinery, robots, engine parts, factory equipment.")
 
 
-def qa_images_note(master: bool, hero: bool) -> tuple[str, int]:
-    """Which attached image is which: [master frame] [character anchor] candidate, bottom strip."""
-    n, parts = 0, []
-    m = a = 0
+def qa_images_note(master: bool) -> tuple[str, int]:
+    """Which attached image is which: [master frame] candidate, bottom strip."""
+    parts = []
+    m = 1 if master else 0
     if master:
-        n += 1; m = n
-        parts.append(f"Image {n} is the MASTER STYLE REFERENCE (the approved frame 1 of the same reel) - use it ONLY "
+        parts.append("Image 1 is the MASTER STYLE REFERENCE (the approved frame 1 of the same reel) - use it ONLY "
                      "for the style comparison.")
-    if hero:
-        n += 1; a = n
-        parts.append(f"Image {n} is the CHARACTER ANCHOR photo of the reel's fixed main character - use it ONLY for "
-                     "the character comparison.")
-    c = n + 1
+    c = m + 1
     parts.append(f"Image {c} is the candidate picture: judge every key on Image {c} only; Image {c + 1} is the "
                  f"bottom edge of Image {c}, enlarged.")
     if master:
@@ -939,13 +931,6 @@ def qa_images_note(master: bool, hero: bool) -> tuple[str, int]:
                      "(master style reference). Reject immediately if the art medium, brush/line texture, color "
                      "temperature, or background style looks like a different artist or different style. style = "
                      "true in that case (and whenever in doubt); different content, scene or camera angle is fine.")
-    if hero:
-        parts.append(f'Also answer "character": true|false. HARD RULE: if the main character (a man of about 30) '
-                     f"appears in Image {c}, compare him against Image {a} (character anchor): character = true when "
-                     "his face, hair or beard differ (another person, no beard, long hair) or his outfit is not the "
-                     "same matte dark charcoal structured overshirt jacket over a black crewneck t-shirt (a different "
-                     "colour, a coat, a hoodie, a robe, a suit). If the main character is not in the picture, "
-                     "character = false.")
     return " " + " ".join(parts), c
 
 def _qa_scene(scene: str) -> str:
@@ -1006,12 +991,11 @@ def qa_groq(images: list[Path], prompt: str) -> dict | None:
         return None
 
 
-def qa_image(path: Path, scene: str = "", master: Path | None = None, hero: bool = False) -> list[str]:
+def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[str]:
     """Free Gemini Flash vision check. Returns the problems found ([] = ok, also when the check itself fails).
     scene = the beat's own scene description: the picture must show its main subject (offtopic otherwise).
     master = the reel's approved frame 1: sent first, the candidate is rejected ("style") when it looks like
-    another artist or another style. hero = the main character is in this frame: his anchor photo is sent too
-    and a changed face/beard/outfit is rejected ("character")."""
+    another artist or another style. Zero-Face: any visible face is rejected ("has_visible_face")."""
     if not CFG.get("qa_images") or not _KEYS:
         return []
     from google.genai import types
@@ -1022,9 +1006,8 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None, hero: bool
            str(strip))
         if master is not None and (not master.exists() or master.resolve() == path.resolve()):
             master = None
-        hero = hero and CHARACTER_ANCHOR.exists()
-        images = ([master] if master else []) + ([CHARACTER_ANCHOR] if hero else []) + [path, strip]
-        prompt = QA_PROMPT + qa_images_note(bool(master), hero)[0] + _qa_scene(scene)
+        images = ([master] if master else []) + [path, strip]
+        prompt = QA_PROMPT + qa_images_note(bool(master))[0] + _qa_scene(scene)
         v = None
         models = [m for m in [CFG.get("gemini_qa_model")] + CFG.get("gemini_qa_fallbacks", []) + [CFG["gemini_text_model"]] if m]
         for model in dict.fromkeys(models):  # lite models have a much larger free daily quota
@@ -1051,29 +1034,29 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None, hero: bool
             print(f"qa: {path.name} signature cropped away", flush=True)
         if v.get("garbled"):  # hard rule: garbled AI writing counts as text
             v["text"] = True
-        return [k for k in ("realism", "face", "text", "anatomy", "collage", "rotated", "industrial", "offtopic",
-                            "style", "character")
-                if v.get(k) and (k != "offtopic" or scene) and (k != "style" or master) and (k != "character" or hero)]
+        if v.get("face"):  # a model answering with the old key name
+            v["has_visible_face"] = True
+        return [k for k in ("realism", "has_visible_face", "text", "anatomy", "collage", "rotated", "industrial",
+                            "offtopic", "style")
+                if v.get(k) and (k != "offtopic" or scene) and (k != "style" or master)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
         return []
 
 
 # sideways picture / garbled AI writing / another artist's style: deleted at once, never kept as a fallback
-# not photoreal / the main character changed: also deleted at once and redrawn
-HARD_REJECT = {"rotated", "text", "style", "realism", "character"}
-SEVERE = {"face", "text", "collage", "rotated", "industrial", "offtopic", "style", "realism", "character"}  # never shipped: the beat holds a neighbour's picture instead
+# not photoreal / any visible face (Zero-Face): also deleted at once and redrawn
+HARD_REJECT = {"rotated", "text", "style", "realism", "has_visible_face"}
+SEVERE = {"has_visible_face", "text", "collage", "rotated", "industrial", "offtopic", "style", "realism"}  # never shipped: the beat holds a neighbour's picture instead
 
 
 def qa_hint(problems: list[str]) -> str:
     """Extra prompt text that fixes what QA found."""
-    h = (" IMPORTANT: only the main character's face may be sharp and it must be natural and undistorted; every"
-         " other person stays out of focus in the background or is seen from behind." if "face" in problems else "")
+    h = (" IMPORTANT: ZERO FACES - no face, eye, nose, mouth or facial profile of anyone; show the person only"
+         " from behind (back to the camera), only hands, or as a silhouette whose face is fully hidden in shadow."
+         if "has_visible_face" in problems else "")
     h += (" IMPORTANT: a real photographic 4K cinematic film still - not a painting, watercolor, drawing,"
           " illustration, cartoon or 3D render." if "realism" in problems else "")
-    h += (" IMPORTANT: the main character exactly as in the anchor photo: the same face, short dark hair, neatly"
-          " trimmed short beard, matte dark charcoal structured overshirt over a black crewneck t-shirt, black"
-          " minimalist watch." if "character" in problems else "")
     h += (" IMPORTANT: absolutely no letters, symbols or writing anywhere; every sign, shop front and screen is"
           " blank." if "text" in problems else "")
     h += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
@@ -1092,7 +1075,7 @@ def qa_hint(problems: list[str]) -> str:
 
 
 def gen_checked(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None, scene: str = "",
-                master: Path | None = None, hero: bool = False) -> str | None:
+                master: Path | None = None) -> str | None:
     """Generate, QA, regenerate (at least 2 times) when a face, text or a foreign style shows up. A picture that
     still has a severe problem after the last try is deleted and raises (the beat then holds the previous picture).
     master = the reel's approved frame 1, compared against by the QA."""
@@ -1101,7 +1084,7 @@ def gen_checked(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None,
     problems: list[str] = []
     for attempt in range(max(CFG.get("qa_retries", 2), 2) + 1):
         url = gen_image(prompt + extra, dest, ref)
-        problems = qa_image(dest, scene, master, hero)
+        problems = qa_image(dest, scene, master)
         if not problems:
             return url
         print(f"qa: {dest.name} has {problems}, retry {attempt + 1}", flush=True)
@@ -1211,14 +1194,9 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     notes = []
     for k, r in enumerate(_refs(ref), 1):
         contents.append(types.Part.from_bytes(data=r.read_bytes(), mime_type=_mime(r)))
-        if r.resolve() == CHARACTER_ANCHOR.resolve():
-            notes.append(f"Attached image {k} is the CHARACTER ANCHOR: the main character in the new picture must be "
-                         "exactly this man - the same face, short dark hair, trimmed short beard, the same dark charcoal "
-                         "structured overshirt over a black crewneck t-shirt and black minimalist watch.")
-        else:
-            notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
+        notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
                          "exactly the same cinematic look - lens, lighting, colour grade, film grain and realism. "
-                         "Take only its look, not its content.")
+                         "Take only its look, not its content (and never a face).")
     if notes:
         prompt = " ".join(notes) + " Create a NEW picture of this scene: " + prompt
     contents.append(prompt)
@@ -1327,23 +1305,18 @@ def flow_fix(src: Path, tmp: Path) -> Path | None:
 HOOK_STYLE = STYLE.strip()
 
 
-def is_hero(b: dict) -> bool:
-    """The fixed main character is in this frame (plans before STYLE_V 4: any cast member counted)."""
-    return b["hero"] is True if "hero" in b else bool(b.get("cast"))
+def shot_of(b: dict) -> str:
+    """The beat's face-free composition (plans before STYLE_V 5: people -> silhouette, else a close-up)."""
+    if b.get("shot") in SHOTS:
+        return b["shot"]
+    return "back_silhouette" if b.get("hero") or b.get("cast") else "symbolic_closeup"
 
 
 def beat_prompt(clip: dict, b: dict) -> str:
-    # FLUX reads at most 256 T5 tokens (CLIP only 77): the Style DNA first, then the scene (with the main
-    # character's passport), then style.md and the hard rules
-    if is_hero(b):
-        who = (f" {CHARACTER_DNA} He is the only person in sharp focus, in a natural pose (walking, watching or"
-               " thinking), feet on the ground, correct anatomy; any other people stay out of focus in the"
-               " background or are seen from behind.")
-    else:
-        who = (" Ultra-crisp 4K cinematic close-up of exactly this detail; the main character is not in this"
-               " picture; any people only out of focus in the background or seen from behind.")
-    return (f"{STYLE_DNA} {b['prompt'].rstrip('.')}.{who} One single continuous scene, no collage, no split screen."
-            f" {STYLE.strip()} {RULES}")
+    # FLUX reads at most 256 T5 tokens (CLIP only 77): the Style DNA (with the Zero-Face ban) first, then the
+    # scene with its face-free composition, then style.md and the hard rules
+    return (f"{STYLE_DNA} {b['prompt'].rstrip('.')}. {SHOT_DNA[shot_of(b)]} One single continuous scene, no collage,"
+            f" no split screen. {STYLE.strip()} {RULES}")
 
 
 def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int, str]:
@@ -1369,7 +1342,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
             print(f"style lock: {dest.name} is the master frame", flush=True)
 
     def qa(dest: Path, b: dict) -> list[str]:
-        problems = qa_image(dest, b.get("prompt", ""), master(), is_hero(b))
+        problems = qa_image(dest, b.get("prompt", ""), master())
         if not problems:
             approve(dest)
         return problems
@@ -1383,9 +1356,8 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         url = None
         if not img.exists():
             try:
-                # references: the master frame (style) + the main character's anchor photo in every hero frame
-                refs = ([anchor] if anchor else []) + ([CHARACTER_ANCHOR] if is_hero(b) else [])
-                url = gen_checked(prompt, img, refs, b.get("prompt", ""), master(), is_hero(b))
+                # reference: the master frame (style only; Zero-Face - no character photo any more)
+                url = gen_checked(prompt, img, [anchor] if anchor else [], b.get("prompt", ""), master())
                 approve(img)
             except Exception as e:  # noqa: BLE001 – one bad beat must not kill the video
                 print("image failed", b["i"], e)
@@ -1483,7 +1455,7 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
             try:
                 # spare variant (other seed) for scenes with people – they fail QA most often;
                 # a spare avoids holding the previous picture when the daily fallback quotas are gone
-                spares = [{"i": SPARE + b["i"], "prompt": full_prompt(b)} for b in todo if is_hero(b)]
+                spares = [{"i": SPARE + b["i"], "prompt": full_prompt(b)} for b in todo if shot_of(b) != "symbolic_closeup"]
                 got, vids = generate_batch([{"i": b["i"], "prompt": full_prompt(b)} for b in todo] + spares, folder,
                                            width=CFG["kaggle_width"], height=CFG["kaggle_height"],
                                            steps=CFG["kaggle_steps"], animate=anim, video=CFG.get("kaggle_video"))

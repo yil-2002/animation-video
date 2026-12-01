@@ -239,7 +239,7 @@ export const LightLeakOverlay: React.FC<{ seed: number }> = ({ seed }) => {
     <Solid
       width={width}
       height={height}
-      style={{ opacity: 0.65 }} // the calm watercolour reels: a soft warm glow, not a full yellow flash
+      style={{ opacity: 0.38 }} // a soft warm glow over the cut: frame and captions stay readable
       effects={[
         lightLeak({
           seed,
