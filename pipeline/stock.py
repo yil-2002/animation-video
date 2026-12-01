@@ -26,10 +26,20 @@ TOPICS = (r"muomala|munosabat|odamlar|og[ʻ'`‘’]?ir odam|yomon odam|qo[ʻ'`�
           r"xulq|axloq|odob|mehr|yaxshilik")
 
 
+_CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ",
+                ["a", "b", "v", "g", "d", "e", "yo", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t",
+                 "u", "f", "x", "ts", "ch", "sh", "sh", "'", "i", "", "e", "yu", "ya", "o'", "q", "g'", "h"]))
+
+
+def _latin(t: str) -> str:
+    """The channel writes its titles in Uzbek Cyrillic capitals (ШУКР МАНЗИЛАТИ): match them as Latin."""
+    return "".join(_CYR.get(c, c) for c in t.lower())
+
+
 def topic_score(meta: dict) -> int:
     """How many of the DM-share topic words the lecture title / description mention (title counts double)."""
-    title = (meta.get("title") or "").lower()
-    desc = (meta.get("description") or "").lower()[:600]
+    title = _latin(meta.get("title") or "")
+    desc = _latin(meta.get("description") or "")[:600]
     return 2 * len(re.findall(TOPICS, title)) + min(2, len(re.findall(TOPICS, desc)))
 
 
