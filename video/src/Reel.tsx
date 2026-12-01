@@ -94,7 +94,7 @@ export const Reel: React.FC<ReelProps> = ({ audioSrc, brand, beats: rawBeats, lo
           <div
             style={{
               position: "absolute",
-              top: 120,
+              top: 185, // below the Instagram profile name + audio row
               left: 0,
               right: 0,
               textAlign: "center",

@@ -16,6 +16,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from style_dna import STYLE_V
+
 BRANCH = "flow-jobs"
 _DIR: Path | None = None
 
@@ -65,6 +67,31 @@ def _push(msg: str) -> None:
     print("flow-queue: push failed", flush=True)
 
 
+def _fresh(job: Path) -> bool:
+    """Queued in the current look (STYLE_V): older jobs and their pictures are never used for a reel."""
+    try:
+        return json.loads(job.read_text()).get("style_v", 1) >= STYLE_V
+    except (OSError, ValueError):
+        return False
+
+
+def purge_old_style() -> int:
+    """Remove jobs (and their pictures) queued in an older look, so the Mac stops drawing them and no reel
+    mixes them in. They stay in the branch history."""
+    d = checkout()
+    if not d or not (d / "jobs").exists():
+        return 0
+    old = [j for j in (d / "jobs").glob("*.json") if not j.stem.startswith("brand-") and not _fresh(j)]
+    for j in old:
+        for f in (d / "results" / j.stem).glob("*") if (d / "results" / j.stem).exists() else []:
+            f.unlink()
+        j.unlink()
+    if old:
+        _push(f"drop {len(old)} jobs of an older style (style_v < {STYLE_V})")
+        print(f"flow: {len(old)} old-style jobs removed from the queue", flush=True)
+    return len(old)
+
+
 def queued_ids() -> set[str]:
     d = checkout()
     return {p.stem for p in (d / "jobs").glob("*.json")} if d and (d / "jobs").exists() else set()
@@ -79,7 +106,7 @@ def enqueue(clip_id: str, lecture_plan: dict, prompts: dict[int, str], hooks: di
     hooks = hooks or {}
     (d / "jobs").mkdir(exist_ok=True)
     (d / "jobs" / f"{clip_id}.json").write_text(json.dumps(
-        {"id": clip_id, "created": time.time(), "plan": lecture_plan,
+        {"id": clip_id, "created": time.time(), "style_v": STYLE_V, "plan": lecture_plan,
          "beats": [{"i": i, "prompt": p, **({"hook": True, "style": hooks[i]} if i in hooks else {})}
                    for i, p in sorted(prompts.items())]}, ensure_ascii=False, indent=1))
     _push(f"job {clip_id} ({len(prompts)} pictures)")
@@ -89,7 +116,8 @@ def plan_for(lecture_id: str) -> dict | None:
     """The plan that was used to queue a lecture – the reel must use the same one."""
     d = checkout()
     for p in sorted((d / "jobs").glob(f"{lecture_id}_*.json")) if d and (d / "jobs").exists() else []:
-        return json.loads(p.read_text()).get("plan")
+        if _fresh(p):
+            return json.loads(p.read_text()).get("plan")
     return None
 
 
@@ -105,6 +133,9 @@ def _restore(clip_id: str) -> None:
 def results(clip_id: str) -> dict[int, Path]:
     d = checkout()
     res = d / "results" / clip_id if d else None
+    job = d / "jobs" / f"{clip_id}.json" if d else None
+    if job and job.exists() and not _fresh(job):  # drawn in an older look
+        return {}
     if res and not res.exists():
         _restore(clip_id)
     if not res or not res.exists():
@@ -118,6 +149,8 @@ def ready_lectures(min_share: float = 0.6) -> list[str]:
     out = []
     for job in sorted((d / "jobs").glob("*.json")) if d and (d / "jobs").exists() else []:
         if job.stem.startswith("brand-"):  # avatar / logo drafts, not a lecture
+            continue
+        if not _fresh(job):
             continue
         n = len(json.loads(job.read_text())["beats"])
         if n and len(results(job.stem)) >= min_share * n:
@@ -167,12 +200,15 @@ def order_now(clip_id: str, prompts: dict[int, str], hooks: dict[int, str] | Non
         return False
     hooks = hooks or {}
     job = d / "jobs" / f"{clip_id}.json"
-    old = json.loads(job.read_text()) if job.exists() else {}
+    old = json.loads(job.read_text()) if job.exists() and _fresh(job) else {}
+    if job.exists() and not old:  # an older-style job: its pictures must be drawn again
+        for f in (d / "results" / clip_id).glob("*") if (d / "results" / clip_id).exists() else []:
+            f.unlink()
     beats = {int(b["i"]): b for b in old.get("beats", [])}
     for i, pr in prompts.items():
         beats.setdefault(i, {"i": i, "prompt": pr, **({"hook": True, "style": hooks[i]} if i in hooks else {})})
     (d / "jobs").mkdir(exist_ok=True)
-    job.write_text(json.dumps({**old, "id": clip_id, "created": 0, "plan": old.get("plan", {}),
+    job.write_text(json.dumps({**old, "id": clip_id, "created": 0, "style_v": STYLE_V, "plan": old.get("plan", {}),
                                "beats": [beats[i] for i in sorted(beats)]}, ensure_ascii=False, indent=1))
     (d / "mac").mkdir(exist_ok=True)
     (d / "mac" / "PAUSE").unlink(missing_ok=True)

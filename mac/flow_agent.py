@@ -29,6 +29,9 @@ from gflow_cli.api.client import FlowApiClient
 from gflow_cli.api.image_upscale import TargetResolution
 from gflow_cli.api.transports.migrated_upscale import upscale_image_migrated
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+from style_dna import CHARACTER_ANCHOR, STYLE_DNA  # noqa: E402 – one source with pipeline/run.py
+
 BATCH = int(os.environ.get("FLOW_AGENT_BATCH", "10"))
 # which image model the Agent draws with: pro | 2 | lite. Starts from FLOW_AGENT_MODEL; when Flow shows its
 # "quota is short" panel the agent switches DOWN at once (see handle_quota_panel) and remembers it for the day.
@@ -93,22 +96,27 @@ def sheet_message(cast: list[dict], head: str) -> str:
 MASTER_NOTE = ("This is the 'Master style frame' of the reel: frame 1, the picture every later picture of this "
                "project copies its style from. ")
 STYLE_REF_NOTE = ("STYLE LOCK: earlier in this project you made the 'Master style frame' (frame 1 of this reel). Use "
-                  "it as the style reference image for every picture below: exactly the same art medium, the same "
-                  "soft watercolor wash and delicate fine sepia ink line texture, the same palette, colour temperature "
-                  "and textured paper background - as if painted by the same artist. Take only its style, not its "
+                  "it as the style reference image for every picture below: exactly the same cinematic film look - "
+                  "the same lens, chiaroscuro lighting, colour grade (charcoal shadows, slate night tones, golden amber "
+                  "rim light) and 35mm film grain, as if shot by the same cinematographer. Take only its look, not its "
                   "content or composition. ")
+ANCHOR_NOTE = ("MAIN CHARACTER: the photo I uploaded to this project (the man in the dark charcoal overshirt, not made by "
+               "you) is the reel's fixed main character. Use it as the reference image for him in EVERY scene that "
+               "mentions the main character: exactly the same face, short dark hair, trimmed short beard, the same "
+               "matte dark charcoal structured overshirt over a black crewneck t-shirt and the black watch. ")
 
 
 HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared palette and light; it must stop the scroll "
              "in a feed of pale pictures: one big subject or a close view, strong light-and-shadow contrast, more "
              "saturated colour, one single continuous scene (a dark cool setting with one warm golden light source; never a "
-             "split screen or collage); still the same hand-drawn watercolour look, people only from behind or as small "
+             "split screen or collage); still the same cinematic film look, people only from behind or as small "
              "distant silhouettes (never a face, never a dark smudge for a face, golden rim light); take only the "
              "characters' looks from the reference sheet, not its pale light. Its own style: ")
 
 
 def build_message(head: str, scenes: list[str], tail: str, ref: bool = False,
-                  hooks: dict[int, str] | None = None, master: bool = False, style_ref: bool = False) -> str:
+                  hooks: dict[int, str] | None = None, master: bool = False, style_ref: bool = False,
+                  anchor: bool = False) -> str:
     """hooks: position in `scenes` (0-based) -> that scene's own contrasting style (the opening hook frame)."""
     n = len(scenes)
     hooks = hooks or {}
@@ -122,6 +130,7 @@ def build_message(head: str, scenes: list[str], tail: str, ref: bool = False,
             f"just generate all {n}. "
             + (MASTER_NOTE if master else "")
             + (STYLE_REF_NOTE if style_ref else "")
+            + (ANCHOR_NOTE if anchor else "")
             + (REF_NOTE if ref else "")
             + (f"Shared style for every picture{' except the opening hook frame' if hooks else ''}: {head} "
                if head else "")
@@ -396,6 +405,8 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
     # Style Lock: one Style DNA for every frame – an old job's contrasting hook style is ignored
     hook_style: dict[int, str] = {}
     plain = [i for i in todo if i not in hook_style]
+    # Style Lock: every prompt opens with the Style DNA (an older job without it gets it here)
+    beats = {i: p if p.startswith(STYLE_DNA) else f"{STYLE_DNA} {p}" for i, p in beats.items()}
     head, mids, tail = split_prompts([beats[i] for i in plain])
     scene = dict(zip(plain, mids))
     for i in todo:
@@ -431,6 +442,17 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
             except Exception as e:  # noqa: BLE001 – the scenes still carry the text description
                 log("character sheet failed:", type(e).__name__)
         report["cast_ref"] = ref
+        # the fixed main character: upload assets/character_anchor.png; every scene with him is told to follow it
+        anchor = False
+        if CHARACTER_ANCHOR.exists() and any("MAIN CHARACTER" in beats[i] for i in todo):
+            try:
+                await client.upload_image(pid, CHARACTER_ANCHOR)
+                skip_ids |= {m["id"] for m in await open_project(page, pid)}  # never mistake the photo for a scene
+                anchor = True
+                log("character anchor uploaded")
+            except Exception as e:  # noqa: BLE001 – the CHARACTER_DNA text still describes him
+                log("character anchor upload failed:", type(e).__name__)
+        report["character_anchor"] = anchor
         picked: dict[int, dict] = {}
         # Style Lock: frame 1 alone first; every later batch is told to copy its style
         style_ref = False
@@ -438,7 +460,8 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
         if first in todo and len(todo) > 1 and os.environ.get("FLOW_AGENT_STYLE_LOCK", "1") == "1":
             try:
                 log(f"master style frame: scene {first}")
-                await send_and_wait(page, build_message(head, [scene[first]], tail, ref, master=True), 1)
+                await send_and_wait(page, build_message(head, [scene[first]], tail, ref, master=True,
+                                                        anchor=anchor), 1)
                 media = await open_project(page, pid)
                 picked.update(match([m for m in media if m["id"] not in skip_ids], {first: scene[first]}))
                 style_ref = first in picked
@@ -454,7 +477,7 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
                 log(f"pass {attempt}: sending scenes {part[0]}..{part[-1]} ({len(part)})")
                 hooks = {k: hook_style[i] for k, i in enumerate(part) if i in hook_style}
                 await send_and_wait(page, build_message(head, [scene[i] for i in part], tail, ref, hooks,
-                                                        style_ref=style_ref), len(part))
+                                                        style_ref=style_ref, anchor=anchor), len(part))
             media = await open_project(page, pid)
             have = {m["id"] for m in picked.values()} | skip_ids
             picked.update(match([m for m in media if m["id"] not in have], {i: scene[i] for i in missing}))
