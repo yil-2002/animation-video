@@ -184,10 +184,28 @@ $tracked"
   echo "vault: ok ($n files, none tracked in plaintext)"
 }
 
+# one file (a stocked lecture's audio) sealed with the same cipher + HMAC as vault.enc: it can sit in a public
+# GitHub release, only VAULT_KEY opens it
+cmd_seal() {  # $1 plaintext file -> $2 sealed file
+  [ -f "${1:-}" ] && [ -n "${2:-}" ] || die "usage: seal <in> <out>"
+  load_key
+  "$OPENSSL" enc -aes-256-cbc -pbkdf2 -iter "$ITER" -md sha256 -salt -pass env:VAULT_KEY -in "$1" -out "$TMP/f.ct"
+  mac_append "$TMP/f.ct" "$2"
+}
+cmd_open() {  # $1 sealed file -> $2 plaintext file (HMAC checked first)
+  [ -f "${1:-}" ] && [ -n "${2:-}" ] || die "usage: open <in> <out>"
+  load_key
+  mac_strip "$1" "$TMP/f.ct"
+  "$OPENSSL" enc -d -aes-256-cbc -pbkdf2 -iter "$ITER" -md sha256 -pass env:VAULT_KEY -in "$TMP/f.ct" -out "$2" \
+    || die "open: decryption failed"
+}
+
 case "${1:-}" in
   lock) cmd_lock "${2:-}" ;;
   lock-state) cmd_lock_state ;;
   unlock) cmd_unlock "${2:-}" ;;
   check) cmd_check ;;
-  *) echo "usage: $0 lock [--force] | lock-state | unlock [--force] | check" >&2; exit 2 ;;
+  seal) cmd_seal "${2:-}" "${3:-}" ;;
+  open) cmd_open "${2:-}" "${3:-}" ;;
+  *) echo "usage: $0 lock [--force] | lock-state | unlock [--force] | check | seal <in> <out> | open <in> <out>" >&2; exit 2 ;;
 esac

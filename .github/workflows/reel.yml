@@ -136,6 +136,14 @@ jobs:
           python pipeline/cookies.py "$RUNNER_TEMP/cookies.raw" "$RUNNER_TEMP/cookies.txt"
           rm "$RUNNER_TEMP/cookies.raw"
 
+      - name: Lecture stock from the Mac (sealed 'lecture-stock' release -> work/<id>/audio.mp3)
+        if: inputs.smoke == '' && inputs.url == '' && inputs.audio_url == '' && inputs.audio_file == ''
+        continue-on-error: true # no stock: pick_video falls back to the old cache / YouTube
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python pipeline/stock.py pull 2
+
       - name: Pick lecture, transcribe, plan, generate illustrations
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -293,7 +301,7 @@ jobs:
           low=$(python -c "import json;print(json.load(open('pipeline/config.json'))['stock_warn_below'])")
           echo "Zaxirada $n ta ma'ruza qoldi"
           if [ "$n" -lt "$low" ]; then
-            msg="SIROAT ESHIGI: zaxirada $n ta ma'ruza qoldi. 'Lecture stock' workflow'ini ishga tushiring (cookie shart emas)."
+            msg="SIROAT ESHIGI: zaxirada $n ta ma'ruza qoldi. Mac stock worker'i (launchd com.siroat.stockworker) ishlayotganini tekshiring."
             echo "::warning::$msg"
             python pipeline/tg_send.py --text "$msg" || true
           fi

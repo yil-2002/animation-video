@@ -55,11 +55,14 @@ def sh(*args: str) -> str:
     return r.stdout
 
 
-# YouTube without cookies (2026-12): IPv4 only (GitHub's IPv6 ranges are blocked more often), the mweb / tv
-# player clients, and a PO token from the bgutil provider (plugin; its HTTP server runs on 127.0.0.1:4416 in CI)
-YTDLP_BASE = ["yt-dlp", "--no-warnings", "-4", "--extractor-args", "youtube:player_client=mweb,tv"]
-# a stale YT_COOKIES makes YouTube answer with these: drop --cookies and try again with the PO token alone
+# YouTube without cookies (2026-12): IPv4 only (GitHub's IPv6 ranges are blocked more often) and a PO token from
+# the bgutil provider (plugin; its HTTP server on 127.0.0.1:4416). yt-dlp's default clients first (they serve m4a
+# on a home IP), then the mweb / tv clients
+YTDLP_BASE = ["yt-dlp", "--no-warnings", "-4"]
+CLIENTS = [None, "mweb,tv"]
+# a stale YT_COOKIES / a client without formats: try the next variant (cookies dropped, other clients)
 _COOKIE_DEAD = ("confirm you", "cookies are no longer valid", "cookies are invalid", "no longer valid")
+_RETRY = _COOKIE_DEAD + ("requested format is not available", "page needs to be reloaded", "po token")
 
 
 def _cookies() -> str | None:
@@ -67,9 +70,10 @@ def _cookies() -> str | None:
     return c if c and Path(c).exists() and Path(c).stat().st_size else None
 
 
-def ytdlp(cookies: bool = True) -> list[str]:
+def ytdlp(cookies: bool = True, clients: str | None = None) -> list[str]:
     c = _cookies() if cookies else None
-    return YTDLP_BASE + (["--cookies", c] if c else [])
+    return (YTDLP_BASE + (["--extractor-args", f"youtube:player_client={clients}"] if clients else [])
+            + (["--cookies", c] if c else []))
 
 
 class YtdlpError(RuntimeError):
@@ -87,21 +91,24 @@ def ytdlp_reason(stderr: str) -> str:
 
 
 def ytdlp_run(*args: str) -> str:
-    """yt-dlp with cookies when YT_COOKIES is set; when YouTube rejects them (bot wall / cookies no longer valid)
-    the same call runs again WITHOUT --cookies (PO token only). Raises YtdlpError with the exact reason."""
-    try:
-        return sh(*ytdlp(), *args)
-    except subprocess.CalledProcessError as e:
-        err = e.stderr or ""
-        if _cookies() and any(k in err.lower() for k in _COOKIE_DEAD):
-            print("::warning::YT_COOKIES rad etildi – cookiesiz (PO token) qayta urinilmoqda", flush=True)
-            try:
-                return sh(*ytdlp(cookies=False), *args)
-            except subprocess.CalledProcessError as e2:
-                err = e2.stderr or ""
-        reason = ytdlp_reason(err)
-        print(f"::error::yt-dlp: {reason}", flush=True)
-        raise YtdlpError(reason) from None
+    """yt-dlp with cookies when YT_COOKIES is set, else without. When YouTube rejects the cookies (bot wall /
+    "no longer valid") or a client serves no formats, the same call runs again: without --cookies (PO token only),
+    then with the mweb / tv clients. Raises YtdlpError with the exact reason of the last try."""
+    tries = [(ck, cl) for cl in CLIENTS for ck in ((True, False) if _cookies() else (False,))]
+    err = ""
+    for k, (ck, cl) in enumerate(tries):
+        try:
+            return sh(*ytdlp(cookies=ck, clients=cl), *args)
+        except subprocess.CalledProcessError as e:
+            err = e.stderr or ""
+            if not any(m in err.lower() for m in _RETRY) or k == len(tries) - 1:
+                break
+            nxt = tries[k + 1]
+            print(f"::warning::yt-dlp: {ytdlp_reason(err)[:120]} – qayta: "
+                  f"{'cookie bilan' if nxt[0] else 'cookiesiz (PO token)'}, klient {nxt[1] or 'standart'}", flush=True)
+    reason = ytdlp_reason(err)
+    print(f"::error::yt-dlp: {reason}", flush=True)
+    raise YtdlpError(reason) from None
 
 
 # ------------------------------------------------------------------ 1-2

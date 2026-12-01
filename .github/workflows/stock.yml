@@ -1,117 +1,52 @@
 name: Lecture stock
 
-# ~30 ta ma'ruza audiosini oldindan yuklab, keshda saqlaydi (muomala/sabr mavzulari birinchi). Kundalik reel'lar
-# shundan keyin YouTube'ga murojaat qilmaydi. YT_COOKIES ixtiyoriy: cookiesiz IPv4 + PO token (bgutil) bilan ishlaydi.
+# The lectures are downloaded by the Mac (mac/stock_worker.sh, launchd com.siroat.stockworker, every 6 h): YouTube
+# blocks GitHub's IPs with its bot wall. The Mac seals the audio with VAULT_KEY into the 'lecture-stock' release and
+# lists it in the vault (state/stock.json). This workflow never calls YouTube: it reports the stock and warns when
+# it runs low (the Mac tops it up on its own).
 on:
   workflow_dispatch:
-    inputs:
-      target:
-        description: "Nechta ma'ruza saqlansin (standart 30)"
-        required: false
   schedule:
-    - cron: "41 1 * * 0" # har yakshanba zaxirani to'ldiradi
+    - cron: "41 1 * * 0" # har yakshanba: zaxira hisoboti
 
 # Security (public repo): schedule / workflow_dispatch only; never pull_request(_target). See reel.yml.
 permissions:
-  contents: write
-
-concurrency: reel
+  contents: read
 
 jobs:
   stock:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    env:
-      HAS_COOKIES: ${{ secrets.YT_COOKIES != '' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Unlock vault
-        id: vault
         env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
-        run: bash scripts/vault.sh unlock && cp pipeline/config.json "$RUNNER_TEMP/config.orig.json"
-      - uses: denoland/setup-deno@v2
-        with: { deno-version: v2.x }
-      - name: Install
+        run: bash scripts/vault.sh unlock
+      - name: Count the Mac stock
+        id: count
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -r pipeline/requirements.txt
-          pip install -U "yt-dlp[default]" bgutil-ytdlp-pot-provider
-          yt-dlp --version
-      - name: PO token server (bgutil, 127.0.0.1:4416)
-        run: bash scripts/pot_server.sh
-
-      - name: Restore lecture cache
-        uses: actions/cache/restore@v4
-        with:
-          path: work
-          key: work-${{ github.run_id }}
-          restore-keys: work-
-
-      - name: YouTube cookies (optional)
-        if: env.HAS_COOKIES == 'true'
-        continue-on-error: true # a broken export must not stop the cookie-less download
-        env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
-        run: |
-          printf '%s' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.raw"
-          python pipeline/cookies.py "$RUNNER_TEMP/cookies.raw" "$RUNNER_TEMP/cookies.txt"
-          rm "$RUNNER_TEMP/cookies.raw"
-
-      - name: Fill the stock
-        id: fill
-        env:
-          YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
-          TARGET: ${{ inputs.target }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
-        run: |
-          if [ -n "$TARGET" ]; then python - <<PY
-          import json; p='pipeline/config.json'; c=json.load(open(p)); c['stock_target']=int("$TARGET"); json.dump(c, open(p,'w'), indent=2)
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          done = set(json.load(open("state/processed.json"))) if os.path.exists("state/processed.json") else set()
+          st = json.load(open("state/stock.json")) if os.path.exists("state/stock.json") else []
+          ready = [e for e in st if e["id"] not in done]
+          print(f"count={len(ready)}")
+          print("titles=" + " | ".join(e.get("title", "")[:40] for e in ready[:5]).replace("\n", " "))
           PY
-          fi
-          python pipeline/stock.py fill
-          rm -f "$RUNNER_TEMP/cookies.txt"
-
-      - name: Remember lectures blocked by the source filter
-        if: always() && steps.vault.outcome == 'success'
-        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
-        run: |
-          git config user.name "reel-bot"; git config user.email "reel-bot@users.noreply.github.com"
-          cp "$RUNNER_TEMP/config.orig.json" pipeline/config.json  # the stock target change is for this run only
-          # vault.enc is binary (no merge) and may have changed during the run (config/style edits): always start
-          # from the latest origin/main vault and put only this run's state/ into it, never the run's old copies
-          ok=; for i in 1 2 3; do
-            git fetch -q origin main && git reset -q --hard origin/main  # plaintext vault files are ignored: they stay
-            bash scripts/vault.sh lock-state
-            bash scripts/vault.sh check
-            git add vault.enc
-            git diff --cached --quiet && { ok=1; break; }
-            git commit -qm "source filter: blocked lectures (vault)"
-            git push -q origin HEAD:main && { ok=1; break; }
-            sleep 5
-          done
-          [ -n "$ok" ] || { echo "::error::state (vault.enc) push failed"; exit 1; }
-
-      - name: Save lecture cache
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: work
-          key: work-${{ github.run_id }}
-
+          n_assets=$(gh release view lecture-stock --json assets -q '.assets | length' 2>/dev/null || echo 0)
+          echo "assets=$n_assets" >> "$GITHUB_OUTPUT"
       - name: Telegram
-        if: always()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
-          N: ${{ steps.fill.outputs.count }}
-          REASON: ${{ steps.fill.outputs.reason }}
-          FILL: ${{ steps.fill.outcome }}
+          N: ${{ steps.count.outputs.count }}
+          A: ${{ steps.count.outputs.assets }}
         run: |
-          msg="SIROAT ESHIGI: zaxirada ${N:-?} ta ma'ruza bor."
-          if [ -n "$REASON" ] || [ "$FILL" != "success" ]; then
-            msg="$msg Yuklash muvaffaqiyatsiz: ${REASON:-step $FILL – logni qarang} (log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
-            echo "::error::$msg"
-          fi
+          low=$(python -c "import json;print(json.load(open('pipeline/config.json')).get('stock_warn_below', 5))")
+          msg="SIROAT ESHIGI: Mac zaxirasida ${N:-0} ta ma'ruza (release: ${A:-0} ta fayl)."
+          if [ "${N:-0}" -lt "$low" ]; then msg="$msg Kam qoldi – Mac stock worker'ini tekshiring (launchd com.siroat.stockworker)."; fi
+          echo "$msg"
           python pipeline/tg_send.py --text "$msg"
