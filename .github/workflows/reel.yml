@@ -100,7 +100,10 @@ jobs:
       - name: Install
         run: |
           pip install -r pipeline/requirements.txt
+          pip install -U "yt-dlp[default]" bgutil-ytdlp-pot-provider
           cd video && npm ci
+      - name: PO token server (bgutil, 127.0.0.1:4416) – YouTube without cookies
+        run: bash scripts/pot_server.sh
 
       - name: Mac Flow worker alerts -> Telegram (the Mac has no bot token; it leaves them on the flow-jobs branch)
         if: env.HAS_TG == 'true'
@@ -124,8 +127,9 @@ jobs:
           path: ~/.cache/depth
           key: depth-anything-v2-vits-onnx
 
-      - name: YouTube cookies
+      - name: YouTube cookies (optional)
         if: env.HAS_COOKIES == 'true'
+        continue-on-error: true # a broken export must not stop the cookie-less (PO token) path
         env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
         run: |
           printf '%s' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.raw"
@@ -289,7 +293,7 @@ jobs:
           low=$(python -c "import json;print(json.load(open('pipeline/config.json'))['stock_warn_below'])")
           echo "Zaxirada $n ta ma'ruza qoldi"
           if [ "$n" -lt "$low" ]; then
-            msg="SIROAT ESHIGI: zaxirada $n ta ma'ruza qoldi. YT_COOKIES ni yangilab, 'Lecture stock' workflow'ini ishga tushiring."
+            msg="SIROAT ESHIGI: zaxirada $n ta ma'ruza qoldi. 'Lecture stock' workflow'ini ishga tushiring (cookie shart emas)."
             echo "::warning::$msg"
             python pipeline/tg_send.py --text "$msg" || true
           fi

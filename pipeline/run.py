@@ -51,17 +51,57 @@ def sh(*args: str) -> str:
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode:
         print(r.stderr[-3000:], file=sys.stderr, flush=True)
-        if "confirm you" in r.stderr and "bot" in r.stderr:
-            print("::error::YouTube cookie eskirgan yoki yo'q. Yangi cookies.txt ni YT_COOKIES secret'iga qo'ying.",
-                  flush=True)
-        raise subprocess.CalledProcessError(r.returncode, args[0])
+        raise subprocess.CalledProcessError(r.returncode, args[0], r.stdout, r.stderr)
     return r.stdout
 
 
-def ytdlp() -> list[str]:
-    base = ["yt-dlp", "--no-warnings"]
+# YouTube without cookies (2026-12): IPv4 only (GitHub's IPv6 ranges are blocked more often), the mweb / tv
+# player clients, and a PO token from the bgutil provider (plugin; its HTTP server runs on 127.0.0.1:4416 in CI)
+YTDLP_BASE = ["yt-dlp", "--no-warnings", "-4", "--extractor-args", "youtube:player_client=mweb,tv"]
+# a stale YT_COOKIES makes YouTube answer with these: drop --cookies and try again with the PO token alone
+_COOKIE_DEAD = ("confirm you", "cookies are no longer valid", "cookies are invalid", "no longer valid")
+
+
+def _cookies() -> str | None:
     c = os.environ.get("YT_COOKIES_FILE")
-    return base + (["--cookies", c] if c and Path(c).exists() and Path(c).stat().st_size else [])
+    return c if c and Path(c).exists() and Path(c).stat().st_size else None
+
+
+def ytdlp(cookies: bool = True) -> list[str]:
+    c = _cookies() if cookies else None
+    return YTDLP_BASE + (["--cookies", c] if c else [])
+
+
+class YtdlpError(RuntimeError):
+    """yt-dlp failed; .reason is its last ERROR line (shown in the log and the Telegram alert)."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def ytdlp_reason(stderr: str) -> str:
+    lines = [l.strip() for l in (stderr or "").splitlines() if l.strip()]
+    err = [l for l in lines if l.startswith("ERROR")]
+    return ((err or lines or ["yt-dlp failed"])[-1])[:300]
+
+
+def ytdlp_run(*args: str) -> str:
+    """yt-dlp with cookies when YT_COOKIES is set; when YouTube rejects them (bot wall / cookies no longer valid)
+    the same call runs again WITHOUT --cookies (PO token only). Raises YtdlpError with the exact reason."""
+    try:
+        return sh(*ytdlp(), *args)
+    except subprocess.CalledProcessError as e:
+        err = e.stderr or ""
+        if _cookies() and any(k in err.lower() for k in _COOKIE_DEAD):
+            print("::warning::YT_COOKIES rad etildi – cookiesiz (PO token) qayta urinilmoqda", flush=True)
+            try:
+                return sh(*ytdlp(cookies=False), *args)
+            except subprocess.CalledProcessError as e2:
+                err = e2.stderr or ""
+        reason = ytdlp_reason(err)
+        print(f"::error::yt-dlp: {reason}", flush=True)
+        raise YtdlpError(reason) from None
 
 
 # ------------------------------------------------------------------ 1-2
@@ -72,7 +112,13 @@ def source_meta(vid: str, listed: bool = False) -> dict:
     import policy
 
     try:
-        return policy.youtube_meta(vid, ytdlp(), WORK / vid / "meta.json")
+        try:
+            return policy.youtube_meta(vid, ytdlp(), WORK / vid / "meta.json")
+        except RuntimeError as e:  # stale cookies: the same request without them (PO token only)
+            if not (_cookies() and any(k in str(e).lower() for k in _COOKIE_DEAD)):
+                raise
+            print("::warning::YT_COOKIES rad etildi – metadata cookiesiz olinmoqda", flush=True)
+            return policy.youtube_meta(vid, ytdlp(cookies=False), WORK / vid / "meta.json")
     except Exception as e:  # noqa: BLE001
         print("metadata unavailable:", str(e)[:160], flush=True)
         handle = re.search(r"/(@[\w.-]+)", CFG["source_url"])
@@ -100,7 +146,7 @@ def pick_video(skip: set[str] = frozenset()) -> dict:
         if vid not in done and not policy.is_blocked(vid) and (WORK / vid / "audio.mp3").exists():
             print("zaxiradan:", vid, flush=True)  # no YouTube call needed
             return {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}"}
-    raw = json.loads(sh(*ytdlp(), "--flat-playlist", "-J", "--playlist-end", str(CFG["lookback_videos"]),
+    raw = json.loads(ytdlp_run("--flat-playlist", "-J", "--playlist-end", str(CFG["lookback_videos"]),
                         CFG["source_url"]))
     for e in raw.get("entries", []):
         if e["id"] not in done and not policy.is_blocked(e["id"]) and (e.get("duration") or 9999) > 5 * 60:
@@ -115,7 +161,7 @@ def pick_video(skip: set[str] = frozenset()) -> dict:
 def fetch_audio(v: dict, d: Path) -> Path:
     out = d / "audio.mp3"
     if not out.exists():
-        sh(*ytdlp(), "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "5",
+        ytdlp_run("-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "5",
            "-o", str(d / "audio.%(ext)s"), v["url"])
     return out
 

@@ -1,7 +1,7 @@
 name: Lecture stock
 
-# Cookie yangilangan kuni bir marta ishga tushiring: ~30 ta ma'ruza audiosini oldindan yuklab,
-# keshda saqlaydi. Kundalik reel'lar shundan keyin YouTube'ga murojaat qilmaydi.
+# ~30 ta ma'ruza audiosini oldindan yuklab, keshda saqlaydi (muomala/sabr mavzulari birinchi). Kundalik reel'lar
+# shundan keyin YouTube'ga murojaat qilmaydi. YT_COOKIES ixtiyoriy: cookiesiz IPv4 + PO token (bgutil) bilan ishlaydi.
 on:
   workflow_dispatch:
     inputs:
@@ -9,7 +9,7 @@ on:
         description: "Nechta ma'ruza saqlansin (standart 30)"
         required: false
   schedule:
-    - cron: "41 1 * * 0" # har yakshanba: cookie hali tirik bo'lsa, zaxirani to'ldiradi
+    - cron: "41 1 * * 0" # har yakshanba zaxirani to'ldiradi
 
 # Security (public repo): schedule / workflow_dispatch only; never pull_request(_target). See reel.yml.
 permissions:
@@ -21,6 +21,8 @@ jobs:
   stock:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      HAS_COOKIES: ${{ secrets.YT_COOKIES != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,6 +37,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -r pipeline/requirements.txt
+          pip install -U "yt-dlp[default]" bgutil-ytdlp-pot-provider
+          yt-dlp --version
+      - name: PO token server (bgutil, 127.0.0.1:4416)
+        run: bash scripts/pot_server.sh
 
       - name: Restore lecture cache
         uses: actions/cache/restore@v4
@@ -43,7 +49,9 @@ jobs:
           key: work-${{ github.run_id }}
           restore-keys: work-
 
-      - name: YouTube cookies
+      - name: YouTube cookies (optional)
+        if: env.HAS_COOKIES == 'true'
+        continue-on-error: true # a broken export must not stop the cookie-less download
         env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
         run: |
           printf '%s' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.raw"
@@ -98,5 +106,12 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
           N: ${{ steps.fill.outputs.count }}
+          REASON: ${{ steps.fill.outputs.reason }}
+          FILL: ${{ steps.fill.outcome }}
         run: |
-          python pipeline/tg_send.py --text "SIROAT ESHIGI: zaxirada ${N:-?} ta ma'ruza bor."
+          msg="SIROAT ESHIGI: zaxirada ${N:-?} ta ma'ruza bor."
+          if [ -n "$REASON" ] || [ "$FILL" != "success" ]; then
+            msg="$msg Yuklash muvaffaqiyatsiz: ${REASON:-step $FILL – logni qarang} (log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo "::error::$msg"
+          fi
+          python pipeline/tg_send.py --text "$msg"
