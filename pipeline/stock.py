@@ -26,13 +26,6 @@ RELEASE = "lecture-stock"
 VAULT_SH = ROOT / "scripts" / "vault.sh"
 FAIL: list[str] = []  # the exact yt-dlp reason of a failed fill (Telegram alert)
 
-# the topics viewers share in DMs (the best reels: "Og'ir odamlar bilan muloqot", "Sinovlar ortidagi yaxshilik")
-TOPICS = (r"muomala|munosabat|odamlar|og[ʻ'`‘’]?ir odam|yomon odam|qo[ʻ'`‘’]?shni|do[ʻ'`‘’]?st|oila|er[- ]xotin|"
-          r"ota[- ]ona|farzand|qarindosh|kechir|xafa|g[ʻ'`‘’]?azab|jahl|sabr|xotirjam|tinch|qalb|ko[ʻ'`‘’]?ngil|"
-          r"sinov|musibat|qayg[ʻ'`‘’]?u|g[ʻ'`‘’]?am|tashvish|stress|umid|shukr|tavakkul|hasad|g[ʻ'`‘’]?iybat|"
-          r"xulq|axloq|odob|mehr|yaxshilik")
-
-
 _CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ",
                 ["a", "b", "v", "g", "d", "e", "yo", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t",
                  "u", "f", "x", "ts", "ch", "sh", "sh", "'", "i", "", "e", "yu", "ya", "o'", "q", "g'", "h"]))
@@ -43,11 +36,44 @@ def _latin(t: str) -> str:
     return "".join(_CYR.get(c, c) for c in t.lower())
 
 
-def topic_score(meta: dict) -> int:
-    """How many of the DM-share topic words the lecture title / description mention (title counts double)."""
+# the 4 viral pillars (DM-shared reels: "Og'ir odamlar bilan muloqot" 26.7k, the dark 2D reel 35.2k):
+# the channel's titles are Cyrillic series names, so the description (fetched per lecture) counts too
+_A = "[ʻ'`‘’]?"
+PILLARS = {
+    1: rf"muomala|munosabat|og{_A}ir odam|yomon odam|odamlar|zaharli|hasad|g{_A}iybat|tuhmat|adovat|dushman|zulm|"
+       rf"ozor|haqorat|xafa|kechir|g{_A}azab|jahl|qo{_A}shni|do{_A}st|sherik|xiyonat|munofiq",
+    2: rf"sinov|sabr|musibat|balo|qiyinchilik|hikmat|qazo|qadar|taqdir|imtihon|kasal|bemor|yo{_A}qot|g{_A}am|"
+       rf"qayg{_A}u|tashvish|umid|tavakkul|mashaqqat",
+    3: rf"xotirjam|tinch|qalb|ko{_A}ngil|shukr|nafs|poklash|ixlos|rizo|qanoat|zikr|muroqaba|sakina|halovat|"
+       rf"ruhiy|vijdon|tavba|iyso?r|saxovat",
+    4: rf"oila|er[- ]?xotin|ota[- ]?ona|farzand|qarindosh|silai rahm|mas{_A}uliyat|omonat|haqq?i|qarz|qimor|"
+       rf"oqibat|hisob|qiyomat|umr|yoshlik|halol|harom|ichkilik|giyohvand|ajrim|nikoh",
+}
+# lexical / theoretical lessons rank last ("Ихтикор нима?", the names-of-Allah lesson series)
+THEORY = r"\bnima\s*\?|ta{_A}rif|lug{_A}aviy|ma{_A}nosi|asma[- ]?ul|husn[ao]|al-jabbar|as-salaam|\bdars\b".replace("{_A}", _A)
+
+
+def topic_pillars(meta: dict) -> dict[int, int]:
+    """Hits per viral pillar in the title (x2) and the description."""
     title = _latin(meta.get("title") or "")
-    desc = _latin(meta.get("description") or "")[:600]
-    return 2 * len(re.findall(TOPICS, title)) + min(2, len(re.findall(TOPICS, desc)))
+    desc = _latin(" ".join([meta.get("description") or "", " ".join(meta.get("tags") or [])]))[:1500]
+    return {k: 2 * len(re.findall(rx, title)) + min(3, len(re.findall(rx, desc))) for k, rx in PILLARS.items()}
+
+
+def topic_score(meta: dict) -> int:
+    """Viral-pillar score of a lecture: its best pillar plus a little for the others; theory lessons -3."""
+    hits = topic_pillars(meta)
+    best = max(hits.values()) if hits else 0
+    sc = best + min(2, sum(hits.values()) - best)
+    if re.search(THEORY, _latin(meta.get("title") or "")):
+        sc -= 3
+    return sc
+
+
+def topic_pillar(meta: dict) -> int:
+    hits = topic_pillars(meta)
+    k = max(hits, key=hits.get) if hits else 0
+    return k if hits.get(k) else 0
 
 
 def processed() -> set[str]:
@@ -127,6 +153,23 @@ def fill() -> int:
 
 
 # ------------------------------------------------------------------ Mac stock (sealed release assets)
+def full_meta(vid: str) -> dict:
+    """Title, description and tags of one lecture (yt-dlp metadata, no download; cached in work/_meta)."""
+    cache = WORK / "_meta" / f"{vid}.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
+    try:
+        d = json.loads(ytdlp_run("-J", "--skip-download", "--no-playlist", f"https://www.youtube.com/watch?v={vid}"))
+    except (YtdlpError, ValueError) as e:
+        print(f"stock(mac): {vid} metadata olinmadi: {str(e)[:120]}", flush=True)
+        return {}
+    meta = {"title": d.get("title") or "", "description": (d.get("description") or "")[:2000],
+            "tags": (d.get("tags") or [])[:30]}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(meta, ensure_ascii=False))
+    return meta
+
+
 def mac_list() -> list[dict]:
     return json.loads(MAC_STOCK.read_text()) if MAC_STOCK.exists() else []
 
@@ -169,6 +212,11 @@ def mac_fill(target: int | None = None) -> int:
     for e in [e for e in entries if e["id"] in done]:  # turned into a reel: its audio is no longer needed
         _gh("release", "delete-asset", RELEASE, e["asset"], "-y", check=False)
     entries = [e for e in entries if e["id"] not in done]
+    for e in entries:  # lectures stocked before the description was used: score them again
+        if not (e.get("meta") or {}).get("description"):
+            e["meta"] = {**(e.get("meta") or {}), **full_meta(e["id"])}
+        e["topic"], e["pillar"] = topic_score(e["meta"]), topic_pillar(e["meta"])
+    entries.sort(key=lambda e: -e.get("topic", 0))
     mac_save(entries)
     print(f"stock(mac): {len(entries)} ta ma'ruza bor, maqsad {target}", flush=True)
     if len(entries) >= target:
@@ -191,6 +239,8 @@ def mac_fill(target: int | None = None) -> int:
             continue
         cands.append(vid)
         metas[vid] = meta
+    for vid in cands[: max(40, 2 * (target - len(entries)))]:  # titles are series names: read the descriptions
+        metas[vid] = {**metas[vid], **full_meta(vid)}
     pos = {v: i for i, v in enumerate(cands)}
     cands.sort(key=lambda v: (-topic_score(metas[v]), pos[v]))
     print("stock(mac): mavzu tartibi:", ", ".join(f"{v}({topic_score(metas[v])})" for v in cands[:10]), flush=True)
@@ -215,7 +265,8 @@ def mac_fill(target: int | None = None) -> int:
         subprocess.run(["bash", str(VAULT_SH), "seal", str(audio), str(tmp / asset)], check=True)
         _gh("release", "upload", RELEASE, str(tmp / asset), "--clobber")
         entries.append({"id": vid, "asset": asset, "title": metas[vid].get("title", ""), "ext": audio.suffix,
-                        "topic": topic_score(metas[vid]), "meta": metas[vid], "added": time.strftime("%F")})
+                        "topic": topic_score(metas[vid]), "pillar": topic_pillar(metas[vid]), "meta": metas[vid],
+                        "added": time.strftime("%F")})
         entries.sort(key=lambda e: -e.get("topic", 0))  # best topic first: reels take them in this order
         mac_save(entries)
         print(f"stock(mac): +{vid} [{topic_score(metas[vid])}] {metas[vid].get('title', '')[:70]} "

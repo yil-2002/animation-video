@@ -605,8 +605,9 @@ def make_beats(words: list[dict]) -> list[dict]:
 
 # ------------------------------------------------------------------ 5
 PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun kino rejissyorisan. Uslub: har 2-4 soniyalik ibora uchun
-ALOHIDA atmosferali kadr – kayfiyatli kinematografik painterly realizm (badiiy kino-konsept art: to'q slate-teal
-soyalar, ho'l yo'lakda aks etgan yorqin oltin-amber chiroqlar, tuman va yomg'ir nuri). Xom kamera fotosi EMAS.
+ALOHIDA atmosferali kadr – qorong'u 2D qo'lda chizilgan grafik-roman / animatsion film illyustratsiyasi (aniq
+qora siyoh chiziqlar, akvarel va guash soyalar, to'q tungi slate-ko'k soyalar, ho'l yo'lakda aks etgan yorqin
+oltin-amber chiroqlar, yomg'ir va tuman). Fotorealizm, kamera fotosi, 3D render EMAS.
 RASM = GAPNING MA'NOSI: ma'ruzachi nima haqida gapirayotgan bo'lsa, u atmosferali sahna orqali ko'rinsin:
 "yolg'izlik" -> yomg'irli tungi ko'chada yolg'iz turgan odam (orqadan); "yo'l" -> tumanli tog' yo'li;
 "eshik" -> yopiq og'ir eshik ustidagi iliq chiroq; "sabr" -> ko'prikda kutib turgan odam (orqadan).
@@ -782,7 +783,7 @@ FILL_PROMPT = """Reels rejasida quyidagi iboralar uchun sahna yetishmayapti. Har
 shaklida bitta beat yoz (qoidalar o'sha: kadr INGLIZcha, gapdagi aniq narsa/holat ekranda o'zi, tasodifiy buyum
 yo'q, yozuv yo'q, HECH QANDAY YUZ va telefon yo'q). "shot": back_silhouette (~70%: to'q ko'mirrang paltodagi yolg'iz
 odam faqat orqadan, atmosferali ko'cha/ko'prik/deraza oldida – "the figure") | symbolic_closeup (~30%: odamsiz
-atmosferali peyzaj yoki me'moriy detal). Uslub: kayfiyatli painterly kino-konsept art.
+atmosferali peyzaj yoki me'moriy detal). Uslub: qorong'u 2D grafik-roman illyustratsiyasi (foto emas).
 Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","shot":"back_silhouette","hook_frame":false,"motion":"zoomIn",
 "particles":"dust","animate":false,"motion_prompt":"","highlight":[],"leak":false,"fix":""}}]}}
 
@@ -810,7 +811,74 @@ def _fill_missing(data: dict, beats: list[dict]) -> dict:
             c["beats"] = sorted(c["beats"] + new, key=lambda b: int(b["i"]))
             have = {int(b["i"]) for b in c["beats"]}
             miss = [i for i in miss if i not in have]
+        if miss:  # the planner (Groq fallback) still skipped some: a safe default scene, never a failed reel
+            print(f"plan: {len(miss)} beats got the default scene", flush=True)
+            c["beats"] = sorted(c["beats"] + [_default_beat(i, k) for k, i in enumerate(miss)],
+                                key=lambda b: int(b["i"]))
     return data
+
+
+WIDEN_S = (35.0, 50.0)  # a too-short clip (Groq fallback: 11-25 s) is widened to this, on sentence edges
+
+
+def _widen(a: int, z: int, beats: list[dict], lo: float = WIDEN_S[0], hi: float = WIDEN_S[1]) -> tuple[int, int]:
+    """Grow beats[a..z] to lo-hi seconds without cutting a sentence: start on a sentence start, end on a sentence
+    end, add whole sentences after it (then before it); only when the transcript has no punctuation to go by,
+    phrase by phrase."""
+    n = len(beats)
+    span = lambda x, y: beats[y]["end"] - beats[x]["start"]  # noqa: E731
+    ends = lambda k: bool(_SENT_END.search(beats[k]["text"].strip()))  # noqa: E731
+    k = a
+    while k > 0 and not ends(k - 1) and span(k - 1, z) <= hi and a - k < 8:
+        k -= 1
+    if k == 0 or ends(k - 1):
+        a = k
+    k = z
+    while k + 1 < n and not ends(k) and span(a, k + 1) <= hi and k - z < 8:
+        k += 1
+    if ends(k):
+        z = k
+    while span(a, z) < lo and z + 1 < n:  # whole sentences after the clip
+        k = z + 1
+        while k + 1 < n and not ends(k) and span(a, k + 1) <= hi:
+            k += 1
+        if span(a, k) > hi or not ends(k):
+            break
+        z = k
+    while span(a, z) < lo and a > 0:  # ... then before it
+        k = a - 1
+        while k > 0 and not ends(k - 1) and span(k - 1, z) <= hi:
+            k -= 1
+        if span(k, z) > hi or (k > 0 and not ends(k - 1)):
+            break
+        a = k
+    while span(a, z) < lo and z + 1 < n and span(a, z + 1) <= hi:  # no punctuation left: phrase by phrase
+        z += 1
+    return a, z
+
+
+def _widen_clips(data: dict, beats: list[dict]) -> dict:
+    """A clip shorter than WIDEN_S[0] (the Groq fallback likes 11-25 s) is widened instead of rejected."""
+    for c in data["clips"]:
+        a, z = int(c["start_i"]), int(c["end_i"])
+        if beats[z]["end"] - beats[a]["start"] < WIDEN_S[0]:
+            na, nz = _widen(a, z, beats)
+            if (na, nz) != (a, z):
+                print(f"plan: clip {a}-{z} ({beats[z]['end'] - beats[a]['start']:.0f}s) widened to {na}-{nz} "
+                      f"({beats[nz]['end'] - beats[na]['start']:.0f}s)", flush=True)
+                c["start_i"], c["end_i"] = na, nz
+                c["beats"] = [b for b in c["beats"] if na <= int(b.get("i", -1)) <= nz]
+    return data
+
+
+def _default_beat(i: int, k: int) -> dict:
+    """A beat the planner could not write (Groq fallback): a safe face-free scene in the reel's look."""
+    scene = ("A lone figure in a dark coat seen from behind, walking down a rainy night street under glowing "
+             "golden streetlights" if k % 3 else
+             "A glowing lantern on a wet cobbled alley at night, rain and mist, no people")
+    return {"i": i, "prompt": scene, "shot": "back_silhouette" if k % 3 else "symbolic_closeup", "hook_frame": False,
+            "motion": "zoomIn" if k % 2 else "zoomOut", "particles": "dust", "animate": False, "motion_prompt": "",
+            "highlight": [], "leak": False, "fix": ""}
 
 
 def _check_plan(data: dict, beats: list[dict]) -> dict:
@@ -885,9 +953,12 @@ Tomoshabin: 18-44 yoshli (asosan 25-34) o'zbek yoshlari – ish, qarz, oila, sin
 shahar odami. Eng yaxshi ishlagan reel: "Sen yomon deb o'ylagan narsang orqasida yaxshilik bor" – tasalli beruvchi,
 "sen"ga to'g'ridan gapiruvchi, hamma o'zini topadigan fikr; odamlar uni og'ir damdagi yaqiniga yuborgan va saqlagan.
 Eng ko'p ko'rilgan va ulashilgan reellar: "Og'ir odamlar bilan muloqot" (26.7k ko'rish, 1.8% ulashish) va
-"Sinovlar ortidagi yaxshilik" (6.5k). MAVZU FILTRI:
-- 9-10 ball faqat odamlar bir-biriga DM'da yuboradigan mavzular: og'ir va yomon odamlar bilan muomala, sabr va
-  ruhiy xotirjamlik, sinovlar ortidagi hikmat, oila va do'stlikdagi munosabatlar, ichki og'riq va qalb pokligi.
+"Sinovlar ortidagi yaxshilik" (6.5k), qorong'u 2D uslubdagi 35.2k reel. MAVZU FILTRI – 4 ta VIRAL USTUN:
+- 9-10 ball faqat shu 4 ustunga (odamlar bir-biriga DM'da yuboradi):
+  (1) og'ir odamlar bilan muomala va zaharli muhit;
+  (2) sinovlar va sabr ortidagi hikmat;
+  (3) ichki xotirjamlik, qalb pokligi va shukr;
+  (4) tanbehsiz hayotiy oqibat va oila / haq mas'uliyati (nasihat-ayblovsiz, aniq hayotiy natija bilan).
 - Past ball (1-3): nazariy/atamaviy ta'riflar ("Tavfiq nima?", "Fitratning ta'rifi", lug'aviy ma'no) va
   tomoshabinni ayblovchi/so'roqqa tutuvchi savollar ("Umringizni nimaga sarflayapsiz?",
   "O'zingizga ortiqcha ishonib yubormadingizmi?", "Nega namoz o'qimaysiz?").
@@ -895,7 +966,8 @@ Eng ko'p ko'rilgan va ulashilgan reellar: "Og'ir odamlar bilan muloqot" (26.7k k
   avval o'zingizni asrang", "Sinov – Allohning sizni unutmaganining belgisi").
 - Parcha BIRINCHI 3 SONIYADA hayotiy savol yoki kuchli fikr bilan boshlansin, kirish-muqaddimasiz.
 Har birini 1-10 baholа:
-- "topic": mavzu yuqoridagi DM-ulashiladigan mavzulardan qanchalik (ta'rif yoki ayblov = 1-3)
+- "topic": parcha 4 ta viral ustundan biriga qanchalik mos (aniq mos = 9-10; ta'rif yoki ayblov = 1-3)
+- "pillar": 1|2|3|4 (mos ustun raqami) yoki 0
 - "hook": birinchi 3 soniya qanchalik darhol ushlaydi (hayotiy savol, kuchli fikr, "siz"ga tasalli, aniq holat;
   ta'rif bilan yoki ayblovchi savol bilan boshlansa = 1-3)
 - "clear": oldingi kontekstsiz to'liq tushunarlimi, bitta fikr oxirigacha yetkazilganmi
@@ -906,7 +978,7 @@ Har birini 1-10 baholа:
   o'zgartiruvchi bir jumla; "sen/siz"ga murojaat; hamma o'zini topadigan holat). Uchinchi shaxsni (yoshlar, ayollar,
   boylar) tanqid qiluvchi, nasihat-ayblov ohangidagi parchalarga past ber.
 - "arabic_s": parchada tomoshabin o'qib tushunmaydigan arabcha tilovat/transliteratsiya necha soniya (taxminan)
-Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"hook":0,"clear":0,"emotion":0,"send":0,"accuse":0,"arabic_s":0,"why":"..."}}]}}
+Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"pillar":0,"hook":0,"clear":0,"emotion":0,"send":0,"accuse":0,"arabic_s":0,"why":"..."}}]}}
 
 IBORALAR:
 {transcript}
@@ -926,27 +998,49 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
             print("pick: failed, the planner chooses on its own:", str(e)[:120], flush=True)
             return None
         good = []
-        for c in cands if isinstance(cands, list) else []:
+        raw = cands if isinstance(cands, list) else []
+        if not raw:
+            print(f"pick: no candidates in the answer ({str(data)[:120]!r})", flush=True)
+        for c in raw:
             try:
                 a, z = int(c["start_i"]), int(c["end_i"])
-                sc = (1.5 * float(c.get("hook", 0)) + float(c.get("clear", 0)) + float(c.get("emotion", 0))
-                      + 1.5 * float(c.get("send", 0)) + 2 * float(c.get("topic", 5)))
-                sc -= 0.4 * max(0.0, float(c.get("arabic_s", 0)) - 6)  # unreadable recitation = viewers leave
-                sc -= 12 * min(1.0, float(c.get("accuse", 0)))  # an accusing opening loses the viewer at once
-            except (KeyError, TypeError, ValueError):
+                parts = {k: float(c.get(k, 0)) for k in ("hook", "clear", "emotion", "send", "topic", "accuse")}
+                arabic_s = float(c.get("arabic_s", 0))
+            except (KeyError, TypeError, ValueError) as e:
+                print(f"pick: candidate skipped (bad fields: {e}): {str(c)[:100]}", flush=True)
                 continue
+            if not 0 <= a <= z < len(beats):
+                print(f"pick: candidate {a}-{z} skipped (outside 0-{len(beats) - 1})", flush=True)
+                continue
+            if beats[z]["end"] - beats[a]["start"] < WIDEN_S[0]:  # Groq fallback: often 11-25 s
+                na, nz = _widen(a, z, beats)
+                print(f"pick: candidate {a}-{z} ({beats[z]['end'] - beats[a]['start']:.0f}s) widened to {na}-{nz} "
+                      f"({beats[nz]['end'] - beats[na]['start']:.0f}s)", flush=True)
+                a, z = na, nz
+            sc = (1.5 * parts["hook"] + parts["clear"] + parts["emotion"] + 1.5 * parts["send"]
+                  + 2 * (parts["topic"] if "topic" in c else 5))
+            sc -= 0.4 * max(0.0, arabic_s - 6)  # unreadable recitation = viewers leave
+            sc -= 12 * min(1.0, parts["accuse"])  # an accusing opening loses the viewer at once
             # dense speech kept viewers moving in the best reel (2.3 words/s vs 1.4-1.8 in the older ones)
-            if 0 <= a < z < len(beats):
-                words = sum(len(b["text"].split()) for b in beats[a:z + 1])
-                rate = words / max(1.0, beats[z]["end"] - beats[a]["start"])
-                sc += 2 * min(1.0, max(0.0, (rate - 1.6) / 0.7))
-            if 0 <= a < z < len(beats) and beats[z]["end"] - beats[a]["start"] >= 0.75 * CFG["min_clip_s"]:
-                good.append({**c, "start_i": a, "end_i": z, "score": round(sc, 1)})
+            words = sum(len(b["text"].split()) for b in beats[a:z + 1])
+            rate = words / max(1.0, beats[z]["end"] - beats[a]["start"])
+            sc += 2 * min(1.0, max(0.0, (rate - 1.6) / 0.7))
+            if beats[z]["end"] - beats[a]["start"] < 0.75 * CFG["min_clip_s"]:
+                print(f"pick: candidate {a}-{z} skipped (still {beats[z]['end'] - beats[a]['start']:.0f}s)", flush=True)
+                continue
+            good.append({**c, "start_i": a, "end_i": z, "score": round(sc, 1)})
         good.sort(key=lambda c: -c["score"])
         out.write_text(json.dumps(good, ensure_ascii=False, indent=1))
         for c in good:
-            print(f"pick: {c['start_i']}-{c['end_i']} score {c['score']} – {str(c.get('why', ''))[:80]}", flush=True)
+            print(f"pick: {c['start_i']}-{c['end_i']} score {c['score']} (topic {c.get('topic', '-')}, hook "
+                  f"{c.get('hook', '-')}, accuse {c.get('accuse', 0)}) – {str(c.get('why', ''))[:80]}", flush=True)
+        if not good:
+            print("pick: no valid candidate – the planner chooses on its own", flush=True)
+    else:
+        print(f"pick: cached ({out.name})", flush=True)
     good = json.loads(out.read_text())
+    if good:
+        print(f"pick: chosen {good[0]['start_i']}-{good[0]['end_i']} score {good[0]['score']}", flush=True)
     return (good[0]["start_i"], good[0]["end_i"]) if good else None
 
 
@@ -990,7 +1084,7 @@ def plan(beats: list[dict], d: Path) -> dict:
         text = None
         try:
             text = _ask_planner(prompt)
-            data = _normalise_plan(_loads_lenient(text), len(beats))
+            data = _widen_clips(_normalise_plan(_loads_lenient(text), len(beats)), beats)
             if any(c["end_i"] - c["start_i"] + 1 > len(c["beats"]) for c in data["clips"]):
                 data = _fill_missing(data, beats)
             data = _check_plan(data, beats)
@@ -1032,21 +1126,22 @@ def gen_image(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None) -
     raise RuntimeError(f"all image providers failed: {last}")
 
 
-QA_PROMPT = ("You are checking a moody painterly cinematic frame for an Islamic short video. Answer ONLY JSON "
+QA_PROMPT = ("You are checking a dark 2D graphic-novel illustration for an Islamic short video. Answer ONLY JSON "
              '{"has_visible_face": true|false, "phone_hands": true|false, "raw_photo": true|false, '
              '"low_contrast": true|false, "flat_medium": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
              '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. '
-             "The wanted look: atmospheric semi-realistic painterly cinema concept art with textured brushwork, deep "
-             "slate-teal shadows and luminous golden-amber light. "
+             "The wanted look: dark moody 2D hand-drawn graphic novel / animated film illustration with clean visible "
+             "dark ink linework, layered watercolor and gouache shading, deep night slate-blue shadows and luminous "
+             "golden-amber light. "
              "phone_hands = true (REJECT) if a smartphone, a phone screen or hands holding a phone are visible, or the "
              "shot is a first-person POV of hands. "
-             "raw_photo = true (REJECT) if the picture looks like a raw camera photograph or stock photo (plain "
-             "photographic realism, no painterly brushwork). "
+             "raw_photo = true (REJECT) if the picture looks photorealistic: a camera photograph, stock photo, "
+             "photoreal film still or 3D CGI render - no visible hand-drawn ink lines. Answer true whenever in doubt. "
              "low_contrast = true (REJECT) unless the picture has BOTH deep dark shadows AND a bright glowing "
              "golden-amber light source (street lamps, lantern, sunlight, warm reflections): true for flat, grey, "
              "evenly lit, washed-out or uniformly dark pictures. "
-             "flat_medium = true (REJECT) for a pale washed-out watercolor, flat vector cartoon, anime cel, comic "
-             "line art or 3D CGI render look. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. has_visible_face = ZERO-FACE RULE: true (REJECT) if ANY human face, eye, nose, mouth, lips or facial profile is visible even slightly - on anyone, even small, blurred, in the background, in a reflection or on a screen; a front, three-quarter or side view of a head; a person looking at the camera. Only the back of a head, a figure seen from behind, or a silhouette whose face is completely hidden in shadow is allowed. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
+             "flat_medium = true (REJECT) for a pale washed-out picture, a white or blank background, or a flat "
+             "vector clip-art look without shading. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. has_visible_face = ZERO-FACE RULE: true (REJECT) if ANY human face, eye, nose, mouth, lips or facial profile is visible even slightly - on anyone, even small, blurred, in the background, in a reflection or on a screen; a front, three-quarter or side view of a head; a person looking at the camera. Only the back of a head, a figure seen from behind, or a silhouette whose face is completely hidden in shadow is allowed. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
              "INCLUDING garbled, made-up AI pseudo-words or squiggles on shop signs, road signs, billboards, "
              "screens, papers or walls (e.g. 'Flackontan'); look at every sign, even small or far away. "
              "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
@@ -1207,11 +1302,11 @@ def qa_hint(problems: list[str]) -> str:
          " only from behind (back to the camera), face fully hidden." if "has_visible_face" in problems else "")
     h += (" IMPORTANT: no smartphone, no screen, no hands in the foreground, no first-person POV - a lone figure"
           " seen from behind in an atmospheric street, or a place with no people." if "phone_hands" in problems else "")
-    h += (" IMPORTANT: not a photograph - atmospheric semi-realistic painterly cinema concept art with rich textured"
-          " brushwork and crisp architectural edges." if "raw_photo" in problems else "")
+    h += (" IMPORTANT: NOT photorealistic, not a photo, not 3D - a dark 2D hand-drawn graphic novel illustration"
+          " with clean visible ink linework and watercolor / gouache shading." if "raw_photo" in problems else "")
     h += (" IMPORTANT: strong contrast - deep slate-teal shadows against bright glowing golden-amber streetlights"
           " and their reflections on wet pavement." if "low_contrast" in problems else "")
-    h += (" IMPORTANT: rich painterly cinema art with deep colour, not pale watercolor, flat cartoon or 3D render."
+    h += (" IMPORTANT: deep rich night colours and full scene background, not pale, washed-out or white."
           if "flat_medium" in problems else "")
     h += (" IMPORTANT: absolutely no letters, symbols or writing anywhere; every sign, shop front and screen is"
           " blank." if "text" in problems else "")
@@ -1225,8 +1320,8 @@ def qa_hint(problems: list[str]) -> str:
           if "industrial" in problems else "")
     h += (" IMPORTANT: the main subject of the scene described above must be clearly visible in the centre."
           if "offtopic" in problems else "")
-    h += (" IMPORTANT: paint it exactly like the master style frame: the same painterly brushwork, slate-teal"
-          " shadows, golden-amber light and mist." if "style" in problems else "")
+    h += (" IMPORTANT: draw it exactly like the master style frame: the same ink linework, watercolor / gouache"
+          " shading, slate-blue shadows, golden-amber light and mist." if "style" in problems else "")
     return h
 
 
@@ -1351,7 +1446,7 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     for k, r in enumerate(_refs(ref), 1):
         contents.append(types.Part.from_bytes(data=r.read_bytes(), mime_type=_mime(r)))
         notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
-                         "exactly the same painterly cinematic look - brushwork, slate-teal shadows, golden-amber light and mist. "
+                         "exactly the same dark 2D graphic-novel look - ink linework, watercolor / gouache shading, slate-blue shadows, golden-amber light. "
                          "Take only its look, not its content (and never a face).")
     if notes:
         prompt = " ".join(notes) + " Create a NEW picture of this scene: " + prompt
