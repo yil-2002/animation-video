@@ -39,13 +39,14 @@ def _cfg(key: str, default: str) -> str:
         return default
 
 
-def http(url: str, headers: dict | None = None, body: dict | None = None, timeout: float = TIMEOUT) -> tuple[int, str]:
+def http(url: str, headers: dict | None = None, body: dict | None = None, timeout: float = TIMEOUT,
+         limit: int = 4000) -> tuple[int, str]:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers={"User-Agent": "siroat-keycheck/1.0", **(headers or {}),
                                                           **({"Content-Type": "application/json"} if data else {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, r.read(4000).decode(errors="ignore")
+            return r.status, r.read(limit).decode(errors="ignore")
     except urllib.error.HTTPError as e:
         return e.code, e.read(4000).decode(errors="ignore")
     except Exception as e:  # noqa: BLE001 - network / timeout
@@ -171,6 +172,26 @@ def checks() -> list[tuple[str, str, object]]:
     return out
 
 
+def available_models(key: str) -> list[str]:
+    """Names of the generateContent models this key can use (flash / pro / lite families), for picking fallbacks."""
+    names: list[str] = []
+    token = ""
+    for _ in range(5):
+        code, body = http("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"
+                          + (f"&pageToken={token}" if token else ""), {"x-goog-api-key": key}, timeout=KEY_TIMEOUT,
+                          limit=2_000_000)
+        if code != 200:
+            break
+        data = json.loads(body) if body.strip().startswith("{") else {}
+        for m in data.get("models", []):
+            if "generateContent" in m.get("supportedGenerationMethods", []):
+                names.append(m.get("name", "").replace("models/", ""))
+        token = data.get("nextPageToken", "")
+        if not token:
+            break
+    return [n for n in names if n.startswith("gemini-")]
+
+
 def run() -> list[tuple[str, str, str]]:
     """Gemini keys on their own pool (5 workers, each key <= 10 + 2 x 20 s), the other tokens in parallel to it."""
     items = checks()
@@ -197,6 +218,10 @@ def main() -> int:
     lines = [f"{n:<{w}}  {t:<9}  {s}" for n, t, s in res]
     print("\n".join(lines), flush=True)
     print(f"key check took {took:.1f}s", flush=True)
+    keys = collect_keys()
+    if keys:
+        models = available_models(keys[0])
+        print("gemini models for generateContent: " + (", ".join(models) or "-"), flush=True)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
