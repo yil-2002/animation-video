@@ -31,6 +31,8 @@ export const sceneSchema = z.object({
   groundY: z.number().optional(), // roots_growth: soil line (px)
   floorY: z.number().optional(), // pillars_drop: terrace line (px)
   window: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(), // room_time_lapse: panes x,y,w,h
+  videoSrc: z.string().optional(), // a Veo 3.1 Lite clip (muted) that replaces the still background of this scene
+  fx: z.enum(["rain"]).optional(), // weather FX over a still scene
 });
 
 export const hybridSchema = z.object({

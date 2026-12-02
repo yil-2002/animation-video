@@ -13,3 +13,19 @@ export const journeyPath = (p: number): { x: number; bgShift: number } => {
   const [startX, endX] = dir < 0 ? [800, 250] : [250, 800];
   return { x: startX + (endX - startX) * t, bgShift: -26 * dir * (2 * t - 1) };
 };
+
+export type VideoShot = { from: number; dur: number; trim: number; zoom: number; origin: string };
+export const SHOT_S = 2.7;
+export const VEO_CLIP_S = 8;
+export const videoShots = (frames: number, fps: number, seed: number): VideoShot[] => {
+  const len = Math.round(SHOT_S * fps);
+  const n = Math.max(1, Math.round(frames / len));
+  const maxStart = Math.max(0, Math.round((VEO_CLIP_S - SHOT_S) * fps));
+  return Array.from({ length: n }, (_, j) => {
+    const from = Math.round((j * frames) / n);
+    const dur = Math.round(((j + 1) * frames) / n) - from;
+    return { from, dur, trim: maxStart ? (j * 37 + seed * 53) % (maxStart + 1) : 0, zoom: j % 2 ? 1.16 : 1.0,
+             origin: ["50% 45%", "38% 55%", "62% 50%"][(j + seed) % 3] };
+  });
+};
+

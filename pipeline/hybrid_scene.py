@@ -97,7 +97,8 @@ def scenes_from_beats(out_beats: list[dict], plan_by_i: dict[int, dict], public:
         src = (lead_src or {}).get(key) or b["src"]
         if "placeholder" in src and scenes:  # its picture failed: hold the previous scene's picture
             src = scenes[-1]["bg"]
-        sc = {"_scene": key, "startMs": b["startMs"], "endMs": b["endMs"], "template": template, "bg": src,
+        sc = {"_scene": key, "scene_idx": key, "startMs": b["startMs"], "endMs": b["endMs"], "template": template,
+              "bg": src,
               "pose": f"bashar/character/{poses[pose]}" if pose in poses else None,
               "sfx": p.get("sfx", "none"), "peak": bool(p.get("peak")),
               "highlight": [h for h in p.get("highlight", []) if isinstance(h, str)][:3]}

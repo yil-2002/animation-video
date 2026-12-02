@@ -12,7 +12,7 @@ import { HookTitle } from "../overlays";
 import type { HybridProps, Scene } from "../schema";
 import { ArchLogo, ChannelName } from "./Brand";
 import { Subtitles } from "./Subtitles";
-import { Grain, PALETTE, TopSafeZone, Vignette } from "./common";
+import { Grain, PALETTE, Rain, TopSafeZone, Vignette } from "./common";
 import { TEMPLATE_VIEW } from "./templates";
 
 export const FADE_FRAMES = 18; // 0.6 s at 30 fps
@@ -24,6 +24,7 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: PALETTE.night }}>
       <View s={scene} />
+      {scene.fx === "rain" && !scene.videoSrc ? <Rain seed={scene.seed ?? 1} /> : null}
     </AbsoluteFill>
   );
 };

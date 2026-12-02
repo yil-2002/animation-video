@@ -288,3 +288,59 @@ if __name__ == "__main__":
 
     if sys.argv[1:] == ["alerts"]:
         print("mac alerts forwarded:", forward_alerts())
+
+
+# ------------------------------------------------------------------ Veo clips (mac/veo_worker.py)
+def order_video(clip_id: str, items: list[dict], model: str = "veo-lite", alive_min: float = 25) -> bool:
+    """Ask the Mac for Veo clips: items = [{"i", "image": local start frame, "prompt", "tag"}]. The frames travel in
+    the queue branch (vjobs/<clip_id>/). False = Mac offline (the reel keeps its still pictures)."""
+    import shutil
+
+    d = checkout()
+    if not d:
+        return False
+    age = mac_age_min()
+    if age is None or age > alive_min:
+        print(f"veo: Mac offline (heartbeat {'never' if age is None else f'{age:.0f} min ago'}) – stills only", flush=True)
+        return False
+    folder = d / "vjobs" / clip_id
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for it in items:
+        name = f"b{int(it['i']):04d}{Path(it['image']).suffix}"
+        shutil.copy(it["image"], folder / name)
+        rows.append({"i": int(it["i"]), "image": f"vjobs/{clip_id}/{name}", "prompt": it["prompt"],
+                     "tag": it.get("tag", "")})
+    (d / "vjobs" / f"{clip_id}.json").write_text(json.dumps(
+        {"id": clip_id, "created": time.time(), "model": model, "items": rows}, ensure_ascii=False, indent=1))
+    # a re-order of the same clip: the old report would make the Mac skip it
+    for f in (d / "vresults" / clip_id).glob("report.json") if (d / "vresults" / clip_id).exists() else []:
+        f.unlink()
+    _push(f"veo: {clip_id} ({len(rows)} clips) for a reel run")
+    print(f"veo: Mac online (heartbeat {age:.0f} min ago) – {clip_id} ordered, {len(rows)} clips", flush=True)
+    return True
+
+
+def video_report(clip_id: str) -> dict | None:
+    d = checkout()
+    rep = d / "vresults" / clip_id / "report.json" if d else None
+    return json.loads(rep.read_text()) if rep and rep.exists() else None
+
+
+def video_results(clip_id: str) -> dict[int, Path]:
+    d = checkout()
+    res = d / "vresults" / clip_id if d else None
+    if not res or not res.exists():
+        return {}
+    return {int(p.stem[1:]): p for p in res.glob("v*.mp4")}
+
+
+def wait_video(clip_id: str, minutes: float) -> dict | None:
+    """Wait until the Mac wrote the job's report (every item done or failed), at most `minutes`."""
+    end = time.time() + 60 * minutes
+    while time.time() < end:
+        if (rep := video_report(clip_id)) is not None:
+            return rep
+        time.sleep(30)
+    print(f"veo: Mac {minutes:.0f} min ichida klip bermadi – stills", flush=True)
+    return None

@@ -20,7 +20,7 @@ const ParallaxContemplation: React.FC<{ s: Scene }> = ({ s }) => {
   const glow = 0.35 + 0.15 * Math.sin(frame / 30);
   return (
     <AbsoluteFill>
-      <Background file={s.bg} origin={side(s) < 0 ? "60% 50%" : "40% 50%"} />
+      <Background file={s.bg} video={s.videoSrc} origin={side(s) < 0 ? "60% 50%" : "40% 50%"} />
       <Glow x={540} y={820} rx={520} ry={260} opacity={glow * (0.6 + 0.4 * p)} />
       {s.pose !== null ? (
         <Hero file={pose(s, "bashar/character/01_back_standing_fg.png")} x={540 + side(s) * 190} feetY={1835} height={720} extra={0.05} />
@@ -41,7 +41,7 @@ const PillarsDrop: React.FC<{ s: Scene }> = ({ s }) => {
   const xs = [270, 540, 810];
   return (
     <AbsoluteFill>
-      <Background file={s.bg} />
+      <Background file={s.bg} video={s.videoSrc} />
       {xs.map((x, i) => {
         const d = COLUMN_DELAYS[i];
         const drop = spring({ frame: frame - d, fps, config: { damping: 11, mass: 0.9, stiffness: 140 } });
@@ -119,7 +119,7 @@ const RootsGrowth: React.FC<{ s: Scene }> = ({ s }) => {
   const crack = interpolate(frame, [14, 34, 90], [0, 1, 0.35], clamp);
   return (
     <AbsoluteFill>
-      <Background file={s.bg} zoom={0.03} origin="50% 45%" />
+      <Background file={s.bg} video={s.videoSrc} zoom={0.03} origin="50% 45%" />
       <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
         <defs>
           <filter id={`rg${s.seed}`}><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
@@ -184,7 +184,7 @@ const RoomTimeLapse: React.FC<{ s: Scene }> = ({ s }) => {
           ))}
         </div>
       ) : null}
-      <Background file={s.bg} zoom={0.025} origin="50% 45%" />
+      <Background file={s.bg} video={s.videoSrc} zoom={0.025} origin="50% 45%" />
       {/* window light on the floor: its angle and colour follow the sun and then the moon */}
       <div style={{ position: "absolute", left: wx - 40, top: wy + wh, width: ww + 80, height: Math.max(300, H - (wy + wh) - 120),
         transformOrigin: "50% 0%", transform: `skewX(${beamSkew}deg)`, mixBlendMode: "screen", opacity: beamOp,
@@ -225,7 +225,7 @@ const JourneyWalk: React.FC<{ s: Scene }> = ({ s }) => {
   const bob = -Math.abs(Math.sin((frame * Math.PI) / STEP_FRAMES)) * 7;
   return (
     <AbsoluteFill>
-      <Background file={s.bg} zoom={0.06} shiftX={bgShift} />
+      <Background file={s.bg} video={s.videoSrc} zoom={0.06} shiftX={bgShift} />
       <Hero file={pose(s, "bashar/character/02_side_walking_fg.png")} x={x} feetY={1830} height={660} extra={0.03} bobY={bob} />
       <Bokeh seed={`jw${s.seed}`} count={9} />
     </AbsoluteFill>
@@ -240,7 +240,7 @@ const DuaLight: React.FC<{ s: Scene }> = ({ s }) => {
   return (
     <AbsoluteFill>
       {/* the whole picture sits ~7 % lower: its sun / moon / dome top leaves the logo's safe zone */}
-      <Background file={s.bg} zoom={0.03} origin="50% 35%" shiftY={140} />
+      <Background file={s.bg} video={s.videoSrc} zoom={0.03} origin="50% 35%" shiftY={140} />
       <AbsoluteFill style={{ mixBlendMode: "screen", pointerEvents: "none" }}>
         {[-1, 0, 1].map((k) => {
           const flick = 0.75 + 0.25 * noise2D(`dl${s.seed}`, k, frame / 45);

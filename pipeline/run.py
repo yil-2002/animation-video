@@ -787,6 +787,14 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    - "highlight_words": sahnadagi 1-3 ta eng muhim so'z (aynan iboralardagi so'z, to'g'ri o'zbek imlosida) –
      subtitrda oltin rangda yonadi.
    - "peak": true faqat parchaning eng kuchli metafora sahnasida (bittasi), qolganlarida false.
+   - "scene_tag": sahna joyining qisqa INGLIZCHA tegi, 2-4 so'z, chiziqcha bilan ("rainy-night-road",
+     "mosque-courtyard-night", "dawn-mountain-path") – bir xil joy keyingi videolarda qayta ishlatiladi.
+   - "motion_prompt": INGLIZ tilida 1 jumla – shu sahna jonlantirilsa qanday SOKIN harakat bo'ladi
+     ("gentle rain falling with puddle ripples, subtle camera push-in, calm 2D gouache animation, keep exact
+     flat-vector art style, no text"). Faqat tabiiy harakat (yomg'ir, tuman, nur, barg, suv), odam yo'q.
+   STORY ARC: barcha sahnalar bitta vizual safarni tashkil qilsin – qorong'u/og'ir holatdan (masalan yomg'irli
+   tungi yo'l) harakat orqali yorug'likka (tong, oltin nur). 1-sahna (hook) eng kuchli atmosfera, oxirgi sahna –
+   yorug' yechim.
 3) "title": qisqa sarlavha; "caption": Instagram izohi + 5 hashtag.
 
 ZAMON VA JOY: bugungi O'zbekiston / Markaziy Osiyo ruhidagi sokin joylar: hovli, ravoq, masjid hovlisi, dala,
@@ -797,7 +805,8 @@ zavod, neon YO'Q. Alkogol, musiqa asboblari tasvirlanmaydi.
 Faqat JSON qaytar:
 {{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"...",
   "scenes":[{{"start_i":0,"end_i":0,"template":"parallax_contemplation","character_pose":"back_standing",
-             "bg_prompt":"...","sfx":"none","highlight_words":["..."],"peak":false}}]}}]}}
+             "bg_prompt":"...","sfx":"none","highlight_words":["..."],"peak":false,
+             "scene_tag":"rainy-night-road","motion_prompt":"..."}}]}}]}}
 
 IBORALAR:
 {transcript}
@@ -1062,7 +1071,9 @@ def _scenes_to_beats(data, beats: list[dict]):
             scene = {"start_i": sc["start_i"], "end_i": sc["end_i"], "template": t, "character_pose": pose,
                      "bg_prompt": str(sc.get("bg_prompt") or sc.get("prompt") or _default_bg(t)).strip(),
                      "sfx": sc.get("sfx") if sc.get("sfx") in SFX_KINDS else "none",
-                     "highlight_words": hl, "peak": peak}
+                     "highlight_words": hl, "peak": peak,
+                     "scene_tag": str(sc.get("scene_tag") or t.replace("_", "-"))[:60],
+                     "motion_prompt": str(sc.get("motion_prompt") or "")[:300]}
             c["scenes"].append(scene)
             for i in range(scene["start_i"], scene["end_i"] + 1):
                 c["beats"].append({"i": i, "scene": k, "lead": i == scene["start_i"], "prompt": scene["bg_prompt"],
@@ -2799,6 +2810,14 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
 
     lead_src = {p["scene"]: assets[i] for i, p in plan_by_i.items() if p.get("lead") and assets.get(i)}
     scenes = hybrid_scene.scenes_from_beats(out_beats, plan_by_i, PUBLIC, POSES, lead_src)
+    videos = clip.get("_videos") or {}
+    for sc in scenes:  # a Veo clip replaces the still of its scene; rain FX where the place is rainy
+        k = sc.pop("scene_idx", None)
+        meta = clip["scenes"][k] if isinstance(k, int) and k < len(clip.get("scenes", [])) else {}
+        if k in videos:
+            sc["videoSrc"] = videos[k]
+        elif re.search(r"rain|yomg", f"{meta.get('scene_tag', '')} {meta.get('motion_prompt', '')}", re.I):
+            sc["fx"] = "rain"
     # key words: only the planner's highlight_words of each scene (1-2 per sentence on screen), never the
     # spelling pass' every-few-words keys
     words = []
@@ -3008,6 +3027,13 @@ def main() -> None:
                 # never publish a reel without pictures: fail loudly, a later schedule retries
                 sys.exit(f"::error::Rasmlar yetarli emas ({ok}/{n_pics}) – Kaggle navbati yoki "
                          "kunlik limitlar. Reel chiqarilmadi, keyingi rejali ishga tushishda qayta uriniladi.")
+        if assets and clip.get("scenes") and not a.plan_only:  # Veo 3.1 Lite for the hook / action / last scene
+            import veo
+
+            clip["_videos"] = veo.animate(clip, f"{v['id']}_{n}", assets, PUBLIC, WORK,
+                                          {**CFG, "enable_veo": CFG.get("enable_veo", veo.ENABLE_VEO),
+                                           "video_gen_model": CFG.get("video_gen_model", veo.VIDEO_GEN_MODEL),
+                                           "veo_clips_per_reel": CFG.get("veo_clips_per_reel", veo.VEO_CLIPS_PER_REEL)})
         build_props(v, audio, words, beats, clip, n, assets)
         if not a.test_seconds:
             try:

@@ -20,8 +20,11 @@ import queue
 import threading
 import time
 import urllib.parse
+import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 REPO = os.environ.get("FLOW_REPO", "https://github.com/yil-2002/animation-video.git")
 BASE = Path(os.environ.get("FLOW_WORKER_HOME", Path.home() / "siroat-flow"))
@@ -463,6 +466,22 @@ def main():
                 self_update()
                 heartbeat("paused" if paused else "drawing" if go.exists() else "idle: waiting for an order")
                 last_beat = time.time()
+            # Veo clips ordered by a reel run (vjobs/): made at once, no GO order needed (each costs Flow credits,
+            # so only a reel run that wants them writes such a job)
+            if not paused:
+                import veo_worker
+
+                vj = veo_worker.pending(CLONE)
+                if vj:
+                    heartbeat("veo")
+                    last_beat = time.time()
+                    profiles = veo_worker.profiles()
+                    with_lock = threading.Lock()
+
+                    def vpush(msg: str) -> None:
+                        with with_lock:
+                            push(msg)
+                    veo_worker.run_jobs(CLONE, profiles, vpush, log)
             if go.exists() and not paused:
                 # a reel run waiting right now orders only its own clip ("only"): the backlog is not drawn
                 only = set(json.loads(go.read_text() or "{}").get("only") or [])

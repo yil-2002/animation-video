@@ -2,8 +2,9 @@
 // 2.5D parallax and contact shadow, soft golden light pools, noise bokeh, film grain and vignette.
 // No WebGL anywhere: plain CSS transforms / gradients, safe and fast with --gl=swangle on CPU-only CI.
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { noise2D, noise3D } from "@remotion/noise";
+import { videoShots } from "./motion";
 
 export const W = 1080;
 export const H = 1920;
@@ -29,14 +30,16 @@ export const useProgress = (): number => {
 
 // the AI background: a slow push-in (the hero layer moves 1.02-1.05x more -> 2.5D depth)
 export const BG_ZOOM = 0.035;
-export const Background: React.FC<{ file: string; origin?: string; shiftX?: number; shiftY?: number; zoom?: number }> = ({
+export const Background: React.FC<{ file: string; video?: string; origin?: string; shiftX?: number; shiftY?: number; zoom?: number }> = ({
   file,
+  video,
   origin = "50% 55%",
   shiftX = 0,
   shiftY = 0,
   zoom = BG_ZOOM,
 }) => {
   const p = useProgress();
+  if (video) return <VideoBackground src={video} shiftY={shiftY} />;
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       <Img
@@ -176,3 +179,45 @@ export const TopSafeZone: React.FC = () => (
       background: "linear-gradient(to bottom, rgba(6,16,15,0.88) 0%, rgba(6,16,15,0.62) 45%, rgba(6,16,15,0) 100%)" }} />
   </AbsoluteFill>
 );
+
+// A Veo clip (8 s, muted) as the background: the scene is cut into 2-3 s shots that alternate a wide frame and a
+// gentle zoom-in crop, each from another moment of the clip - one clip reads as several shots, and a cached clip
+// re-used by another reel gets other cuts (the seed is the scene's start).
+const VideoBackground: React.FC<{ src: string; shiftY?: number }> = ({ src: file, shiftY = 0 }) => {
+  const { durationInFrames, fps } = useVideoConfig();
+  const shots = videoShots(durationInFrames, fps, file.length);
+  return (
+    <AbsoluteFill style={{ overflow: "hidden", backgroundColor: PALETTE.night }}>
+      {shots.map((sh, j) => (
+        <Sequence key={j} from={sh.from} durationInFrames={Math.max(1, sh.dur)} layout="none">
+          <AbsoluteFill style={{ transform: `translateY(${shiftY}px) scale(${sh.zoom})`, transformOrigin: sh.origin }}>
+            <OffthreadVideo src={src(file)} muted trimBefore={sh.trim} style={{ width: W, height: H, objectFit: "cover" }} />
+          </AbsoluteFill>
+        </Sequence>
+      ))}
+    </AbsoluteFill>
+  );
+};
+
+// light rain over a still scene (fx: "rain"): slanted streaks falling at three depths, deterministic per frame
+export const Rain: React.FC<{ seed?: number }> = ({ seed = 1 }) => {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", mixBlendMode: "screen", opacity: 0.55 }}>
+      <svg width={W} height={H}>
+        {Array.from({ length: 90 }, (_, i) => {
+          const depth = i % 3;
+          const speed = [26, 34, 44][depth];
+          const len = [26, 38, 54][depth];
+          const x0 = rnd(seed, i) * (W + 200) - 100;
+          const y = ((rnd(seed, i + 500) * H + frame * speed) % (H + 120)) - 60;
+          const x = x0 - (y / H) * 90;
+          return (
+            <line key={i} x1={x} y1={y} x2={x - len * 0.25} y2={y + len} stroke="#CFE3E8"
+              strokeOpacity={[0.25, 0.35, 0.5][depth]} strokeWidth={[1, 1.4, 2][depth]} strokeLinecap="round" />
+          );
+        })}
+      </svg>
+    </AbsoluteFill>
+  );
+};

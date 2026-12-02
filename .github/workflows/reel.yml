@@ -20,7 +20,7 @@ on:
         description: "Avtomatik ishga tushirish (Cloudflare cron): kuniga 1 ta reel qoidasi qo'llanadi"
         required: false
       smoke:
-        description: "Faqat tekshiruv: 'kaggle' = Kaggle GPU sinovi, 'telegram' = botga sinov xabari, 'prepare' = Mac uchun 5 ta reel rasmini navbatga qo'yish, 'keys' = barcha kalitlar holati (Telegram'ga)"
+        description: "Faqat tekshiruv: 'kaggle' = Kaggle GPU sinovi, 'telegram' = botga sinov xabari, 'prepare' = Mac uchun 5 ta reel rasmini navbatga qo'yish, 'keys' = barcha kalitlar holati (Telegram'ga), 'veo' = 1 ta Veo 3.1 Lite klip sinovi (Mac, Telegram'ga)"
         required: false
       test_seconds:
         description: "Sinov: faqat birinchi N soniya (masalan 15). Bo'sh = to'liq video"
@@ -177,6 +177,7 @@ jobs:
             exit $rc
           fi
           if [ "${{ inputs.smoke }}" = "keys" ]; then python scripts/check_keys.py --telegram; exit 0; fi
+          if [ "${{ inputs.smoke }}" = "veo" ]; then python pipeline/veo.py --smoke; exit 0; fi
           if [ "${{ inputs.smoke }}" = "telegram" ]; then exit 0; fi
           if [ "${{ inputs.smoke }}" = "prepare" ]; then python pipeline/run.py --prepare 5; exit $?; fi
           if [ -n "${{ inputs.flow }}" ]; then
