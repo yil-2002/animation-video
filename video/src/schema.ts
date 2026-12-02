@@ -37,12 +37,8 @@ export const hybridSchema = z.object({
   audioSrc: z.string(),
   durationMs: z.number(),
   brand: z.string(), // small handle at the bottom (@siroat_eshigi)
-  ambient: z.string().optional(), // quiet bed (-26 dBFS), looped
-  sfx: z.boolean().optional(), // false: no template SFX (a re-render over a voice track that already has them)
   scenes: z.array(sceneSchema),
   words: z.array(wordSchema),
-  // a 1.5-2 s caption-free breath: the voice pauses at atMs for durMs (all later times are already shifted)
-  breath: z.object({ atMs: z.number(), durMs: z.number() }).nullable().optional(),
   hook: z.object({ text: z.string(), ms: z.number().default(2800) }).optional(),
   endCta: z.string().optional(),
   cover: z.object({ title: z.string(), speaker: z.string().optional() }).optional(),

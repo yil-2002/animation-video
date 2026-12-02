@@ -759,7 +759,8 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 1) {n} ta mustaqil parcha tanla ({min_s}-{max_s} s). BIRINCHI IBORA – HOOK: savol, kutilmagan da'vo,
    ogohlantirish, "siz"ga murojaat yoki aniq hayotiy holat bilan boshlanadigan gap. Oldingi gapning davomi
    ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
-   tugasin. Parcha faqat TUGALLANGAN xulosa yoki ritorik savol bilan tugaydi; yangi misol/mavzu boshlaydigan gap
+   tugasin. Parcha kim aytgani noma'lum iqtibos/duo bilan ("Parvardigor, Senga...") BOSHLANMAYDI – uni
+   kirituvchi gap ham parchaga kiradi. Parcha faqat TUGALLANGAN xulosa yoki ritorik savol bilan tugaydi; yangi misol/mavzu boshlaydigan gap
    ("Mana hozir...", "Endi qarang...", "Masalan...") parcha oxiriga kirmaydi. Siyosiy, bahsli yoki kontekstsiz
    noto'g'ri tushuniladigan joylarni olma.
 2) Parchani 5-6 ta MANTIQIY METAFORA SAHNAGA bo'l: har sahna 6-9 soniya, ketma-ket iboralar, bo'shliqsiz va
@@ -1149,6 +1150,38 @@ def _widen(a: int, z: int, beats: list[dict], lo: float = WIDEN_S[0], hi: float 
     return a, z
 
 
+# a clip that opens with a recited / quoted prayer has no context ("Parvardigor, Senga..." - who says it?)
+_QUOTE_START = re.compile(r"^\W*(parvardigor|parvardigoro|allohim|allohumma|yo rabb|yo alloh|ey alloh|ey parvardigor|"
+                          r"rabbim|rabbana|rabbimiz)", re.I)
+
+
+def _complete_span(a: int, z: int, beats: list[dict], hi: float = WIDEN_S[1]) -> tuple[int, int]:
+    """Completeness gate: the clip starts on its own (no context-free quoted prayer as the first words - the
+    sentence that introduces it is pulled in) and ends on a finished conclusion: the last phrase closes a sentence,
+    and a sentence that opens a new example / topic in the second half is cut off together with everything after
+    it (the end goes back to the finished sentence before it)."""
+    ends = lambda k: bool(_SENT_END.search(beats[k]["text"].strip()))  # noqa: E731
+    span = lambda x, y: beats[y]["end"] - beats[x]["start"]  # noqa: E731
+    if _QUOTE_START.match(beats[a]["text"]) and a > 0:
+        k = a - 1
+        while k > 0 and not ends(k - 1) and span(k - 1, z) <= hi:
+            k -= 1
+        if (k == 0 or ends(k - 1)) and span(k, z) <= hi:
+            a = k
+    mid = beats[a]["start"] + span(a, z) * 0.4
+    for k in range(a + 1, z + 1):  # a new example starting in the later part of the clip: cut it off
+        if beats[k]["start"] >= mid and ends(k - 1) and _NEW_TOPIC.match(beats[k]["text"]):
+            z = k - 1
+            break
+    if not ends(z):  # the last phrase does not close its sentence: back to the last finished sentence
+        k = z
+        while k > a and not ends(k):
+            k -= 1
+        if ends(k) and span(a, k) >= 0.6 * span(a, z):
+            z = k
+    return a, z
+
+
 def _widen_clips(data: dict, beats: list[dict]) -> dict:
     """A clip shorter than WIDEN_S[0] (the Groq fallback likes 11-25 s) is widened instead of rejected."""
     for c in data["clips"]:
@@ -1160,6 +1193,13 @@ def _widen_clips(data: dict, beats: list[dict]) -> dict:
                       f"({beats[nz]['end'] - beats[na]['start']:.0f}s)", flush=True)
                 c["start_i"], c["end_i"] = na, nz
                 c["beats"] = [b for b in c["beats"] if na <= int(b.get("i", -1)) <= nz]
+        a, z = int(c["start_i"]), int(c["end_i"])
+        na, nz = _complete_span(a, z, beats)
+        if (na, nz) != (a, z):
+            print(f"plan: completeness gate {a}-{z} -> {na}-{nz} ({beats[nz]['end'] - beats[na]['start']:.0f}s)",
+                  flush=True)
+            c["start_i"], c["end_i"] = na, nz
+            c["beats"] = [b for b in c["beats"] if na <= int(b.get("i", -1)) <= nz]
     return data
 
 
@@ -1246,7 +1286,14 @@ Har birini 1-10 baholа:
   o'zgartiruvchi bir jumla; "sen/siz"ga murojaat; hamma o'zini topadigan holat). Uchinchi shaxsni (yoshlar, ayollar,
   boylar) tanqid qiluvchi, nasihat-ayblov ohangidagi parchalarga past ber.
 - "arabic_s": parchada tomoshabin o'qib tushunmaydigan arabcha tilovat/transliteratsiya necha soniya (taxminan)
-Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"pillar":0,"hook":0,"clear":0,"emotion":0,"send":0,"accuse":0,"arabic_s":0,"why":"..."}}]}}
+- COMPLETENESS GATE (qat'iy, 1 yoki 0):
+  "complete_start": 1 faqat parcha O'Z-O'ZIDAN tushunarli boshlansa. 0 – agar kim aytayotgani noma'lum
+    iqtibos/duo bilan ("Parvardigor, Senga hamdu sano..." – kim aytdi?), "u", "bu", "shuning uchun" kabi
+    oldingi gapga bog'liq so'z bilan yoki gapning o'rtasidan boshlansa.
+  "complete_end": 1 faqat parcha BITTA yaxlit fikrni ochib, aniq xulosa yoki ritorik savol bilan TUGASA.
+    0 – agar oxirida yangi misol/mavzu boshlansa ("Mana hozir...", "Endi qarang...", "Masalan...") yoki fikr
+    tugamay qolsa. 0 bo'lgan nomzod rad etiladi: start_i/end_i ni shunday tanlaki, ikkalasi ham 1 bo'lsin.
+Faqat JSON: {{"candidates":[{{"start_i":0,"end_i":0,"topic":0,"pillar":0,"hook":0,"clear":0,"emotion":0,"send":0,"accuse":0,"arabic_s":0,"complete_start":1,"complete_end":1,"why":"..."}}]}}
 
 IBORALAR:
 {transcript}
@@ -1280,11 +1327,20 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
             if not 0 <= a <= z < len(beats):
                 print(f"pick: candidate {a}-{z} skipped (outside 0-{len(beats) - 1})", flush=True)
                 continue
+            if str(c.get("complete_start", 1)) in ("0", "False", "false") \
+                    or str(c.get("complete_end", 1)) in ("0", "False", "false"):
+                print(f"pick: candidate {a}-{z} skipped (completeness gate: start "
+                      f"{c.get('complete_start', 1)}, end {c.get('complete_end', 1)})", flush=True)
+                continue
             if beats[z]["end"] - beats[a]["start"] < WIDEN_S[0]:  # Groq fallback: often 11-25 s
                 na, nz = _widen(a, z, beats)
                 print(f"pick: candidate {a}-{z} ({beats[z]['end'] - beats[a]['start']:.0f}s) widened to {na}-{nz} "
                       f"({beats[nz]['end'] - beats[na]['start']:.0f}s)", flush=True)
                 a, z = na, nz
+            ca, cz = _complete_span(a, z, beats)
+            if (ca, cz) != (a, z):
+                print(f"pick: candidate {a}-{z} -> {ca}-{cz} (completeness gate)", flush=True)
+                a, z = ca, cz
             sc = (1.5 * parts["hook"] + parts["clear"] + parts["emotion"] + 1.5 * parts["send"]
                   + 2 * (parts["topic"] if "topic" in c else 5))
             sc -= 0.4 * max(0.0, arabic_s - 6)  # unreadable recitation = viewers leave
@@ -2171,12 +2227,15 @@ def loudnorm_2pass(src: Path, dest: Path, target: float = -14.0) -> None:
         sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-ar", "44100", "-ac", "2", "-b:a", "160k", str(dest))
 
 
+ENABLE_BG_AUDIO = False  # 2026-12-02: no music bed, ambient or SFX anywhere - only the speaker's clean voice
+
+
 def finish_audio(voice: Path, dur: float, outro: float, dest: Path) -> None:
     """The cleaned voice (already padded with `outro` s of silence) + optional music bed (only a track the user
     put in video/public/music; levelled to music_lufs, ducked under the voice by a sidechain, fades in/out and
     carries the brand card), then exactly -14 LUFS (measured gain + limiter)."""
     total = dur + outro
-    bed = music_bed(total)
+    bed = music_bed(total) if ENABLE_BG_AUDIO else None
     src = voice
     if bed:
         lufs = CFG.get("music_lufs", -34)
@@ -2676,6 +2735,22 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
     return pth
 
 
+END_FADE_S = 0.12  # the voice fades to silence in 120 ms right after the last word
+
+
+def end_on_silence(mp3: Path, last_word_end: float, total: float) -> float:
+    """The voice ends exactly after the last shown word: a 120 ms fade to zero at last_word_end + 0.12 s, a hard
+    cut there and pure silence (apad) to the end of the reel - the next sentence of the lecture can never leak
+    into the final calm / fade to black. Returns the cut time (s)."""
+    cut = last_word_end + END_FADE_S
+    tmp = mp3.with_suffix(".end.mp3")
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-af",
+       f"atrim=0:{cut:.3f},afade=t=out:st={max(0.0, cut - END_FADE_S):.3f}:d={END_FADE_S},"
+       f"apad=whole_dur={total:.3f}", "-c:a", "libmp3lame", "-q:a", "2", str(tmp))
+    tmp.replace(mp3)
+    return cut
+
+
 def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan_by_i: dict, dur: float,
                   outro: float, t0: float, t1: float, hooked: bool, assets: dict) -> Path:
     """Props of the HybridBasharReel composition: scenes (template + background + hero pose + geometry), all
@@ -2695,8 +2770,11 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
     total = max(round((dur + outro) * 1000), (words[-1]["endMs"] if words else 0) + 1600)
     scenes[0]["startMs"] = 0
     scenes[-1]["endMs"] = total
+    if words:  # nothing of the lecture after the last shown word
+        cut = end_on_silence(PUBLIC / "clips" / clip_id / "voice.mp3", words[-1]["endMs"] / 1000, total / 1000)
+        print(f"audio: voice ends at {cut:.2f}s (last word + {END_FADE_S}s), silence to {total / 1000:.2f}s", flush=True)
     props = {"audioSrc": f"clips/{clip_id}/voice.mp3", "durationMs": total,
-             "brand": CFG.get("handle", "siroat_eshigi").lstrip("@"), "ambient": "bashar/sound/ambient.mp3",
+             "brand": CFG.get("handle", "siroat_eshigi").lstrip("@"),
              "scenes": scenes, "words": words,
              **({"hook": {"text": clip["hook_title"], "ms": CFG.get("hook_title_ms", 2800)}} if clip.get("hook_title") else {}),
              "cover": {"title": clip.get("cover_title") or clip.get("hook_title") or clip.get("title", ""),
@@ -2868,6 +2946,10 @@ def main() -> None:
     p = plan(beats, d)
     for n, clip in enumerate(p["clips"], 1):
         clip = add_hook(clip, beats, d)  # test cuts too: the 0-3 s headline is what we test
+        ca, cz = _complete_span(clip["start_i"], clip["end_i"], beats)  # the hook's cut passes the gate too
+        if (ca, cz) != (clip["start_i"], clip["end_i"]):
+            print(f"hook: completeness gate {clip['start_i']}-{clip['end_i']} -> {ca}-{cz}", flush=True)
+            clip = dict(clip, start_i=ca, end_i=cz, beats=[b for b in clip["beats"] if ca <= b["i"] <= cz])
         if clip.get("scenes"):  # the hook may tighten the clip: scenes (and their lead phrases) follow its edges
             clip = _scenes_to_beats({"clips": [clip]}, beats)["clips"][0]
         t_start = beats[clip["start_i"]]["start"]

@@ -106,6 +106,8 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
                  for b in c["beats"]]
     assets = {b["i"]: f"clips/x_1/b{b['i']:03d}.jpg" for b in c["beats"] if b["lead"]}
     monkeypatch.setattr(run, "OUT", tmp_path)
+    cuts = []
+    monkeypatch.setattr(run, "end_on_silence", lambda mp3, end, total: cuts.append((end, total)) or end + 0.12)
     pth = run._hybrid_props({"url": "u"}, c, "x_1", out_beats, plan_by_i, 39.0, 0.0, 0.0, 39.0, True, assets)
     props = json.loads(pth.read_text())
     sc = props["scenes"]
@@ -118,6 +120,7 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
     assert "endCta" not in props
     assert [w["text"] for w in props["words"] if w["highlight"]] == ["duo,"]  # planner words only
     assert props["durationMs"] >= props["words"][-1]["endMs"] + 1600 and "breath" not in props
+    assert "ambient" not in props and cuts == [(props["words"][-1]["endMs"] / 1000, props["durationMs"] / 1000)]
 
 
 def test_planner_answer_without_scenes_still_makes_a_reel(tmp_path: Path):
@@ -174,3 +177,63 @@ def test_life_scenes_use_universal_templates():
     assert {s["template"] for s in c["scenes"]} <= set(run.UNIVERSAL)
     assert "FAQAT gapda aynan shu ma'no" in run.PLAN_PROMPT and "kamida 4 xil" not in run.PLAN_PROMPT
     assert "TOP SAFE ZONE" in run.beat_prompt({}, {"prompt": "x", "template": "dua_light"})
+
+
+def test_completeness_gate_cuts_a_new_example_at_the_end_and_a_quote_start():
+    beats = [{"i": i, "start": i * 3.0, "end": i * 3.0 + 2.8, "text": "gap davomi."} for i in range(30)]
+    beats[10]["text"] = "Payg'ambarimiz shunday der edilar:"
+    beats[11]["text"] = "Parvardigor, Senga hamdu sano boʻlsin."
+    beats[20]["text"] = "Bilasizmi shuning neʼmatligini?"
+    beats[21]["text"] = "Mana hozir har yoqdan keldinglar-a?"
+    beats[22]["text"] = "Kim adirdan tushdi,"
+    a, z = run._complete_span(11, 22, beats)
+    assert z == 20, "the clip must end on the finished conclusion, not the new example"
+    assert a == 10, "a quoted prayer is not a start: the sentence that introduces it comes in"
+    # an unfinished last phrase goes back to the last finished sentence
+    beats[19]["text"] = "Uyingiz joyida turibdi."
+    beats[20]["text"] = "va yana"
+    assert run._complete_span(12, 20, beats)[1] == 19
+
+
+def test_pick_rejects_incomplete_candidates(tmp_path):
+    run._ask_planner = lambda p, **kw: json.dumps({"candidates": [
+        {"start_i": 3, "end_i": 17, "topic": 9, "hook": 9, "clear": 9, "emotion": 9, "send": 9,
+         "complete_start": 1, "complete_end": 0},
+        {"start_i": 30, "end_i": 44, "topic": 6, "hook": 6, "clear": 6, "emotion": 6, "send": 6,
+         "complete_start": 1, "complete_end": 1}]})
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        win = run.pick_window(BEATS, tmp_path)
+    assert win[0] >= 28 and "completeness gate" in buf.getvalue()
+    assert "complete_end" in run.PICK_PROMPT and "Parvardigor" in run.PICK_PROMPT
+
+
+def test_voice_is_pure_silence_after_the_last_word(tmp_path):
+    """A continuous tone stands in for the lecture that goes on after the clip: after last word + 0.12 s
+    nothing of it may be audible - the final fade to black runs over silence."""
+    import subprocess
+
+    mp3 = tmp_path / "voice.mp3"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=220:d=6", "-c:a",
+                    "libmp3lame", str(mp3)], check=True)
+    cut = run.end_on_silence(mp3, 3.0, 4.6)
+    assert abs(cut - 3.12) < 1e-6
+
+    def peak(a, d):
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-ss", str(a), "-t", str(d), "-i", str(mp3),
+                            "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+        import re
+        return float(re.search(r"max_volume:\s*(-?[\d.]+|-inf)", r.stderr).group(1).replace("-inf", "-200"))
+
+    assert peak(1.0, 1.5) > -25  # the voice is there before the last word
+    assert peak(3.2, 1.3) < -60  # and nothing after it
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                str(mp3)], capture_output=True, text=True).stdout)
+    assert abs(dur - 4.6) < 0.08
+
+
+def test_no_background_audio_anywhere():
+    assert run.ENABLE_BG_AUDIO is False
+    reel = (run.ROOT / "video" / "src" / "hybrid" / "HybridBasharReel.tsx").read_text()
+    assert reel.count("<Audio") == 1 and "ambient" not in reel.split("import")[-1].split("export const")[0]
+    assert not (run.ROOT / "video" / "public" / "bashar" / "sound").exists()

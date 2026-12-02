@@ -2,7 +2,6 @@
  "audioSrc": "sample.mp3",
  "durationMs": 30000,
  "brand": "siroat_eshigi",
- "ambient": "bashar/sound/ambient.mp3",
  "scenes": [
   {
    "startMs": 0,

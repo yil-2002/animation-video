@@ -6,6 +6,7 @@ import { evolvePath } from "@remotion/paths";
 import { noise2D } from "@remotion/noise";
 import type { Scene, Template } from "../schema";
 import { Background, Bokeh, clamp, ease, Glow, H, Hero, PALETTE, rnd, src, useProgress, W } from "./common";
+import { journeyPath } from "./motion";
 
 const COLUMN = "bashar/props/p_column_fg.png";
 const SAPLING = "bashar/props/p_sapling_fg.png";
@@ -30,7 +31,7 @@ const ParallaxContemplation: React.FC<{ s: Scene }> = ({ s }) => {
 };
 
 // 2) columns fall onto the terrace with spring physics, each landing spreads a soft golden light
-export const COLUMN_DELAYS = [18, 38, 58]; // frames into the scene (thud SFX on the landings, +6 frames)
+export const COLUMN_DELAYS = [18, 38, 58]; // frames into the scene
 const PillarsDrop: React.FC<{ s: Scene }> = ({ s }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -214,20 +215,18 @@ const RoomTimeLapse: React.FC<{ s: Scene }> = ({ s }) => {
   );
 };
 
-// 5) the road: the hero walks across at a calm pace, the place slides the other way (2.5D)
+// 5) the road: the hero walks to the right (the way his cut-out faces), the place slides the other way (2.5D)
 export const STEP_FRAMES = 14;
 const JourneyWalk: React.FC<{ s: Scene }> = ({ s }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const p = interpolate(frame, [0, durationInFrames], [0, 1], clamp);
-  const dir = side(s);
-  const x = interpolate(p, [0, 1], dir < 0 ? [250, 780] : [830, 300]);
+  const { x, bgShift } = journeyPath(p); // left -> right, never mirrored (see motion.ts)
   const bob = -Math.abs(Math.sin((frame * Math.PI) / STEP_FRAMES)) * 7;
   return (
     <AbsoluteFill>
-      <Background file={s.bg} zoom={0.06} shiftX={interpolate(p, [0, 1], dir < 0 ? [26, -26] : [-26, 26])} />
-      <Hero file={pose(s, "bashar/character/02_side_walking_fg.png")} x={x} feetY={1830} height={660} extra={0.03}
-        bobY={bob} flip={dir > 0} />
+      <Background file={s.bg} zoom={0.06} shiftX={bgShift} />
+      <Hero file={pose(s, "bashar/character/02_side_walking_fg.png")} x={x} feetY={1830} height={660} extra={0.03} bobY={bob} />
       <Bokeh seed={`jw${s.seed}`} count={9} />
     </AbsoluteFill>
   );
@@ -270,23 +269,4 @@ export const TEMPLATE_VIEW: Record<Template, React.FC<{ s: Scene }>> = {
   room_time_lapse: RoomTimeLapse,
   journey_walk: JourneyWalk,
   dua_light: DuaLight,
-};
-
-// the template's own sound cues (frames into the scene) - quiet, on the visual events
-export const templateSfx = (s: Scene, frames: number): { at: number; file: string; volume: number }[] => {
-  const cue = (at: number, name: string, volume: number) => ({ at, file: `bashar/sound/sfx_${name}.mp3`, volume });
-  switch (s.template) {
-    case "pillars_drop":
-      return COLUMN_DELAYS.map((d) => cue(d + 5, "thud", 0.3));
-    case "roots_growth":
-      return [cue(22, "shimmer", 0.2)];
-    case "room_time_lapse":
-      return Array.from({ length: Math.floor(frames / 30) }, (_, k) => cue(10 + k * 30, "tick", 0.09));
-    case "journey_walk":
-      return Array.from({ length: Math.floor(frames / (2 * STEP_FRAMES)) }, (_, k) => cue(k * 2 * STEP_FRAMES + STEP_FRAMES, "step", 0.07));
-    case "dua_light":
-      return [cue(4, "swell", 0.18)];
-    default:
-      return [cue(0, "whoosh", 0.08)];
-  }
 };
