@@ -34,10 +34,11 @@ class ModelBusy(NoHealthyKey):
     next Gemini model instead of burning every key on the stuck one."""
 
 
-# when the main model is overloaded the pipeline continues on these (before Groq)
-# (2026-12-02 smoke=keys: gemini-2.5-flash / -lite answer 404 for these keys - retired for new projects; the
-# auto-updated "flash-latest" alias and 3.5-flash-lite are the stable ones that exist)
-MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-3.5-flash-lite"]
+# when the main model is overloaded the pipeline continues on these (before Groq). Chosen from smoke=keys
+# (2026-12-02): gemini-2.5-flash / -lite answer 404 for these keys (retired for new projects); 3.5-flash-lite
+# and the flash-lite-latest alias answered 200 while 3.5-flash and flash-latest were 503 / timing out.
+MODEL_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"]
+PROBE_TIMEOUT_S = 10  # the main model's health probe: a stuck model is detected in 10 s, not after a 3 min hang
 
 
 def collect_keys(env: dict | None = None) -> list[str]:

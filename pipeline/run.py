@@ -44,7 +44,7 @@ PUBLIC = ROOT / "video" / "public"
 OUT = ROOT / "video" / "out"
 # Gemini keys (one per Google account): GEMINI_API_KEYS + GEMINI_API_KEY + GEMINI_API_KEY_1..4, deduplicated.
 # keypool rotates them: 429 -> next key (cooldown), 400/401/403 -> dead for this run, 503 -> short wait + next key.
-from keypool import MODEL_FALLBACKS, POOL as _KEYS, NoHealthyKey  # noqa: E402
+from keypool import MODEL_FALLBACKS, PROBE_TIMEOUT_S, POOL as _KEYS, NoHealthyKey  # noqa: E402
 
 
 def sh(*args: str) -> str:
@@ -840,10 +840,13 @@ def _ask_planner(prompt: str, strong: bool = False) -> str:
         from google.genai import types
 
         last = None
-        # an overloaded main model (503 / timeout on 2 keys in a row) hands over to the stable models at once
-        main = list(dict.fromkeys([CFG["gemini_text_model"], *MODEL_FALLBACKS[:1]]))
-        lite = [m for m in dict.fromkeys([*MODEL_FALLBACKS[1:], *CFG.get("gemini_planner_fallbacks", [])])
+        # the main model is used only while its 10 s health probe passes; a stuck / overloaded main model hands
+        # over at once to the stable fallbacks (keypool.MODEL_FALLBACKS), Groq only after all of them
+        main = [CFG["gemini_text_model"]]
+        lite = [m for m in dict.fromkeys([*MODEL_FALLBACKS, *CFG.get("gemini_planner_fallbacks", [])])
                 if m not in main]
+        if not _model_alive(main[0]):
+            main, lite = lite[:1], lite[1:]
         if strong and os.environ.get("GROQ_API_KEY"):
             try:
                 return _ask_gemini_models(main, prompt, types)
@@ -871,6 +874,38 @@ def _ask_planner(prompt: str, strong: bool = False) -> str:
         return st.get_final_message().content[0].text
 
 
+_ALIVE: dict[str, tuple[float, bool]] = {}
+
+
+def _model_alive(model: str, ttl: float = 600.0) -> bool:
+    """One 1-token request with a 10 s deadline (cached for 10 min): False when the model times out or answers
+    503 / 5xx - the run then skips it instead of waiting minutes per call. A 429 or a dead key is not the model's
+    fault (the pool rotates keys), so it counts as alive."""
+    now = time.monotonic()
+    if model in _ALIVE and now - _ALIVE[model][0] < ttl:
+        return _ALIVE[model][1]
+    if not _KEYS:
+        return False
+    from google import genai
+    from google.genai import types
+
+    def probe(key: str) -> bool:
+        c = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=PROBE_TIMEOUT_S * 1000))
+        c.models.generate_content(model=model, contents="OK",
+                                  config=types.GenerateContentConfig(max_output_tokens=8))
+        return True
+
+    try:
+        ok = _KEYS.call(probe, model=model, what=f"probe {model}", busy_limit=1)
+    except NoHealthyKey:  # ModelBusy (503 / timeout) or no usable key
+        ok = False
+    except Exception:  # noqa: BLE001 - an odd answer still means the model responds
+        ok = True
+    _ALIVE[model] = (now, ok)
+    print(f"planner: {model} {'alive' if ok else 'busy (503 / >10 s) - using the fallback models'}", flush=True)
+    return ok
+
+
 def _ask_gemini_models(models: list[str], prompt: str, types) -> str:
     """Each model in turn, every model with the key pool (429 / dead / busy keys rotate); NoHealthyKey when no model
     answered with any key - the caller then falls back to Groq."""
@@ -886,7 +921,7 @@ def _ask_gemini_models(models: list[str], prompt: str, types) -> str:
             return r.text
 
         try:
-            text = _KEYS.call(ask, model=model, what=f"planner {model}", busy_limit=2)
+            text = _KEYS.call(ask, model=model, what=f"planner {model}", busy_limit=1)  # 1st 503 -> next model
             if model != CFG["gemini_text_model"]:
                 print(f"planner: answered by fallback {model}", flush=True)
             return text

@@ -45,16 +45,16 @@ def _fake_http(answers):
 
 def test_gemini_two_step_with_fallback_model(monkeypatch):
     http, calls = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (0, "TimeoutError"),
-                              "gemini-flash-latest": (200, "{}")})
+                              "gemini-3.5-flash-lite": (200, "{}")})
     monkeypatch.setattr(ck, "http", http)
-    assert ck.gemini("k", "gemini-3.5-flash") == "OK (flash-latest; 3.5-flash TIMEOUT)"
+    assert ck.gemini("k", "gemini-3.5-flash") == "OK (3.5-flash-lite; 3.5-flash TIMEOUT)"
     assert calls[0] == ("list", 10) and calls[1] == ("gemini-3.5-flash", 20)
     http, _ = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (503, "UNAVAILABLE"),
-                          "gemini-flash-latest": (200, "{}")})
+                          "gemini-3.5-flash-lite": (200, "{}")})
     monkeypatch.setattr(ck, "http", http)
-    assert ck.gemini("k", "gemini-3.5-flash") == "OK (flash-latest; 3.5-flash BUSY)"
+    assert ck.gemini("k", "gemini-3.5-flash") == "OK (3.5-flash-lite; 3.5-flash BUSY)"
     http, _ = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (429, "RESOURCE_EXHAUSTED"),
-                          "gemini-flash-latest": (429, "")})
+                          "gemini-3.5-flash-lite": (429, ""), "gemini-flash-lite-latest": (429, ""), "gemini-flash-latest": (429, "")})
     monkeypatch.setattr(ck, "http", http)
     assert ck.gemini("k", "gemini-3.5-flash").startswith("QUOTA 429")
     http, _ = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (200, "{}")})

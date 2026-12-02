@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
-from keypool import collect_keys, mask  # noqa: E402
+from keypool import MODEL_FALLBACKS, collect_keys, mask  # noqa: E402
 
 TIMEOUT = 8
 KEY_TIMEOUT = 10  # step 1: is the key alive
@@ -87,15 +87,15 @@ def _short(model: str) -> str:
     return model.replace("gemini-", "")
 
 
-def gemini(key: str, model: str, fallback: str = "gemini-flash-latest") -> str:
+def gemini(key: str, model: str, fallbacks: tuple[str, ...] = tuple(MODEL_FALLBACKS)) -> str:
     """Step 1 - is the KEY alive: GET /v1beta/models?pageSize=1 (10 s, no quota). 400/401/403 -> DEAD.
     Step 2 - its QUOTA: a 1-token generateContent (20 s) on the main model; when that model is busy (503 /
-    timeout) the stable fallback model is probed, and the answer says which model worked."""
+    timeout) the pipeline's fallback models are probed in order and the answer says which one worked,
+    e.g. "OK (3.5-flash-lite; 3.5-flash TIMEOUT)"."""
     code, body = http("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
                       {"x-goog-api-key": key}, timeout=KEY_TIMEOUT)
     if code != 200:
-        v = verdict(code, body)
-        return "DEAD 400" if code == 400 else v
+        return "DEAD 400" if code == 400 else verdict(code, body)
     code, body = _probe(key, model)
     if code == 200:
         return f"OK ({_short(model)})"
@@ -105,12 +105,13 @@ def gemini(key: str, model: str, fallback: str = "gemini-flash-latest") -> str:
         main = "BUSY" if code else "TIMEOUT"
     else:
         return verdict(code, body)
-    code2, body2 = _probe(key, fallback)
-    if code2 == 200:
-        return f"OK ({_short(fallback)}; {_short(model)} {main})"
-    if code2 == 429:
-        return f"QUOTA 429 ({_short(model)} {main}, {_short(fallback)} 429)"
-    return f"{main} ({_short(model)}; {_short(fallback)} {'TIMEOUT' if code2 == 0 else code2})"
+    tried = []
+    for fb in fallbacks:
+        code2, _ = _probe(key, fb)
+        if code2 == 200:
+            return f"OK ({_short(fb)}; {_short(model)} {main})"
+        tried.append(f"{_short(fb)} {code2 or 'TIMEOUT'}")
+    return f"{main} ({_short(model)}; " + ", ".join(tried) + ")"
 
 
 def bearer(url: str, token: str, extra: dict | None = None) -> str:

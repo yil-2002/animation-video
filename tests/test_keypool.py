@@ -151,9 +151,49 @@ def test_planner_switches_to_the_stable_model_not_to_groq(monkeypatch):
 
     assert ORIG_ASK_PLANNER("prompt") == '{"from": "%s"}' % keypool.MODEL_FALLBACKS[0]
     on_main = [k for m, k in tried if m == "gemini-3.5-flash"]
-    assert len(on_main) == 2  # two busy keys, then the model is left - not all keys burnt
+    assert len(on_main) == 1  # the first 503 on the main model hands over at once - no key is burnt on it
     # a 403 key is dead for the rest of the run
     run._KEYS.cursor = 2
     ORIG_ASK_PLANNER("again")
     assert 2 in run._KEYS.dead and any("DEAD 403" in m for m in logs)
     assert not any(k in " ".join(logs) for k in (K1, K2, K3))
+
+
+def test_a_stuck_main_model_is_skipped_after_its_10s_probe(monkeypatch):
+    monkeypatch.setattr(run, "_KEYS", pool([]))
+    monkeypatch.setitem(run.CFG, "planner", "gemini")
+    monkeypatch.setitem(run.CFG, "gemini_text_model", "gemini-3.5-flash")
+    monkeypatch.setattr(run, "_model_alive", lambda model, ttl=600.0: model != "gemini-3.5-flash")
+    tried = []
+
+    class Models:
+        def generate_content(self, model, contents, config):
+            tried.append(model)
+            return types.SimpleNamespace(text='{"ok": 1}', candidates=[])
+
+    monkeypatch.setattr(run, "_client", lambda key: types.SimpleNamespace(models=Models()))
+    from conftest import ORIG_ASK_PLANNER
+
+    assert ORIG_ASK_PLANNER("p") == '{"ok": 1}'
+    assert tried == [keypool.MODEL_FALLBACKS[0]]  # the main model was never asked
+
+
+def test_model_probe_marks_a_timeout_as_busy(monkeypatch):
+    from conftest import ORIG_MODEL_ALIVE
+
+    monkeypatch.setattr(run, "_KEYS", pool([]))
+    run._ALIVE.clear()
+
+    class Boom:
+        def __init__(self, *a, **k):
+            self.models = self
+
+        def generate_content(self, **k):
+            raise TimeoutError()
+
+    import google.genai as genai
+
+    monkeypatch.setattr(genai, "Client", Boom)
+    assert ORIG_MODEL_ALIVE("gemini-3.5-flash") is False
+    assert run._ALIVE["gemini-3.5-flash"][1] is False
+    assert keypool.PROBE_TIMEOUT_S == 10 and "gemini-2.5-flash" not in keypool.MODEL_FALLBACKS
