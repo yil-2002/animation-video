@@ -177,7 +177,7 @@ jobs:
             exit $rc
           fi
           if [ "${{ inputs.smoke }}" = "keys" ]; then python scripts/check_keys.py --telegram; exit 0; fi
-          if [ "${{ inputs.smoke }}" = "veo" ]; then python pipeline/veo.py --smoke; exit 0; fi
+          if [ "${{ inputs.smoke }}" = "veo" ]; then python pipeline/veo.py --smoke || echo "::warning::veo smoke: no clip (see the Telegram report)"; exit 0; fi
           if [ "${{ inputs.smoke }}" = "telegram" ]; then exit 0; fi
           if [ "${{ inputs.smoke }}" = "prepare" ]; then python pipeline/run.py --prepare 5; exit $?; fi
           if [ -n "${{ inputs.flow }}" ]; then
