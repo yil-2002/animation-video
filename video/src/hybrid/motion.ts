@@ -1,12 +1,15 @@
 // Pure motion maths of the templates (no React): unit-tested in video/tests/ with `node --test`.
 
-// 02_side_walking_fg.png faces RIGHT: he may only move to the right, or he walks backwards ("moonwalk").
-export const WALKER_FACING = "right" as const;
+// 02_side_walking_fg.png faces LEFT (face, beard and the leading foot point left, his back is to the right).
+// It is used as it is - never mirrored (no scaleX(-1)) - so he may only move to the LEFT; moving him to the right
+// makes him walk backwards ("moonwalk", pilot v3, 2026-12-02).
+export const WALKER_FACING = "left" as const;
 
-// journey_walk: the hero walks from the left part of the frame to the right part (deltaX > 0, never flipped);
-// the place slides slowly the other way (right -> left), so the forward walk reads naturally.
+// journey_walk: the hero walks from the right part of the frame to the left part (startX > endX, deltaX < 0);
+// the place slides slowly the other way (left -> right, bgDeltaX > 0), so the forward walk reads naturally.
 export const journeyPath = (p: number): { x: number; bgShift: number } => {
   const t = Math.min(1, Math.max(0, p));
-  const [startX, endX] = WALKER_FACING === "right" ? [250, 800] : [800, 250];
-  return { x: startX + (endX - startX) * t, bgShift: 26 - 52 * t };
+  const dir = WALKER_FACING === "left" ? -1 : 1;
+  const [startX, endX] = dir < 0 ? [800, 250] : [250, 800];
+  return { x: startX + (endX - startX) * t, bgShift: -26 * dir * (2 * t - 1) };
 };

@@ -215,13 +215,13 @@ const RoomTimeLapse: React.FC<{ s: Scene }> = ({ s }) => {
   );
 };
 
-// 5) the road: the hero walks to the right (the way his cut-out faces), the place slides the other way (2.5D)
+// 5) the road: the hero walks to the left (the way his cut-out faces), the place slides the other way (2.5D)
 export const STEP_FRAMES = 14;
 const JourneyWalk: React.FC<{ s: Scene }> = ({ s }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const p = interpolate(frame, [0, durationInFrames], [0, 1], clamp);
-  const { x, bgShift } = journeyPath(p); // left -> right, never mirrored (see motion.ts)
+  const { x, bgShift } = journeyPath(p); // right -> left (he faces left), never mirrored (see motion.ts)
   const bob = -Math.abs(Math.sin((frame * Math.PI) / STEP_FRAMES)) * 7;
   return (
     <AbsoluteFill>
