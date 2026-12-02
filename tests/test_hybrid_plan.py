@@ -184,7 +184,8 @@ def test_life_scenes_use_universal_templates():
     c = run._scenes_to_beats(data, BEATS)["clips"][0]
     assert {s["template"] for s in c["scenes"]} <= set(run.UNIVERSAL)
     assert "STORY ARC" in run.PLAN_PROMPT and "kamida 4 xil" not in run.PLAN_PROMPT
-    assert "TOP SAFE ZONE" in run.beat_prompt({}, {"prompt": "x", "template": "dua_light"})
+    p = run.beat_prompt({}, {"prompt": "x", "template": "dua_light"})
+    assert "upper part of the picture stays calm" in p and "no band" in p
 
 
 def test_completeness_gate_cuts_a_new_example_at_the_end_and_a_quote_start():

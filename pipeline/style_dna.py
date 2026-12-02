@@ -33,9 +33,9 @@ NEGATIVE = (
 # every production background: an empty stage, the hero is added later as his own layer
 EMPTY_SCENE = ("EMPTY SCENE: no person, no character, no figure, no silhouette, no crowd, no animals in the "
                "foreground - only the place itself, with calm open floor or ground in the lower third where a "
-               "figure will be placed later. TOP SAFE ZONE: the top 16% of the picture is plain calm dark sky or "
-               "ceiling - no sun, moon, lamp, dome top or bright object there (a logo sits on it); keep the sun, "
-               "moon and domes in the middle of the picture.")
+               "figure will be placed later. The upper part of the picture stays calm and uncluttered - the scene's "
+               "own dark sky, ceiling or shade continuing naturally to the top edge (no band, stripe or border); keep "
+               "the sun, moon, lamps and domes in the middle of the picture.")
 
 CUTOUT_BACKDROP = "#7FD4E6"  # flat light cyan, far from every palette colour: rembg cuts without a halo
 
@@ -124,8 +124,9 @@ SHOT_DNA = {
     "low_angle_footsteps": "low-angle shot close to the ground: the traveler's feet and lower legs walking, wet ground",
     "side_profile_rim": "side view of the traveler walking, his silhouette outlined by a thin golden rim light, "
                         "face a smooth featureless silhouette turned away from the camera",
-    "macro_detail": "macro close-up of one calm detail of the place (no person): a dripping lantern, dew on grass, "
-                    "a puddle, a leaf, a cloud edge",
+    "macro_detail": "macro close-up of ONE single calm detail of the place (no person), filling the frame with "
+                    "a soft blurred background of the same place: e.g. a dripping lantern, dew on a grass blade, a "
+                    "puddle with ripples, clouds parting - only that one subject",
     "over_shoulder_horizon": "over-the-shoulder view from behind the traveler towards a distant glowing horizon",
 }
 SHOT_DNA.update({"empty_scene": EMPTY_SCENE})
@@ -151,8 +152,9 @@ def build_shot_prompt(frame: str, shot_type: str, act: int, with_traveler: bool 
         f"SHOT: {SHOT_DNA.get(shot_type, SHOT_DNA['wide_establishing'])}.",
         f"SCENE: {frame.strip().rstrip('.')}.",
         TRAVELER_DNA if hero else "No people in this picture: only the detail and its place.",
-        "TOP SAFE ZONE: the top 16% is plain calm dark sky or shade (a logo sits on it); the lower-middle third "
-        "stays calm for captions.",
+        "One single continuous full-bleed scene from edge to edge (no band, stripe, border, frame or inset "
+        "panel; never a collage of several things). The upper part stays calm: the scene's own dark sky or shade "
+        "continuing naturally to the top edge, no bright object near the top; the lower-middle third stays calm.",
         NEGATIVE.replace("NO human facial features or eyes, ", "NO facial features, eyes, nose or mouth, "),
     ])
 
