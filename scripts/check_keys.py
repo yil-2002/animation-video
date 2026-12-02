@@ -3,7 +3,7 @@
 
     python scripts/check_keys.py [--telegram]
 
-Status per key: OK | QUOTA 429 | DEAD 400/401/403 | BUSY 5xx | MODEL 404 | ERR <reason> | MISSING | SET (present,
+Status per key: OK | OK (quota probe: BUSY timeout) | QUOTA 429 | DEAD 400/401/403 | BUSY 5xx | MODEL 404 | ERR <reason> | MISSING | SET (present,
 not verifiable cheaply). Every Gemini key (GEMINI_API_KEYS + GEMINI_API_KEY + GEMINI_API_KEY_1..4) is checked on
 its own with a 1-token generateContent on the text model. Output: a table on stdout, the GitHub step summary and
 (--telegram) a short report to the bot. A key or token value is NEVER printed: only its name and ****last4;
@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 from keypool import collect_keys, mask  # noqa: E402
 
 TIMEOUT = 8
+GEN_TIMEOUT = 20  # generateContent on a busy model can take a while
 
 
 def _cfg(key: str, default: str) -> str:
@@ -36,12 +37,12 @@ def _cfg(key: str, default: str) -> str:
         return default
 
 
-def http(url: str, headers: dict | None = None, body: dict | None = None) -> tuple[int, str]:
+def http(url: str, headers: dict | None = None, body: dict | None = None, timeout: float = TIMEOUT) -> tuple[int, str]:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers={"User-Agent": "siroat-keycheck/1.0", **(headers or {}),
                                                           **({"Content-Type": "application/json"} if data else {})})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.read(4000).decode(errors="ignore")
     except urllib.error.HTTPError as e:
         return e.code, e.read(4000).decode(errors="ignore")
@@ -68,9 +69,20 @@ def verdict(code: int, body: str, dead_words: str = "API_KEY_INVALID|API key not
 
 
 def gemini(key: str, model: str) -> str:
-    code, body = http(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                      {"x-goog-api-key": key},
-                      {"contents": [{"parts": [{"text": "Reply OK"}]}], "generationConfig": {"maxOutputTokens": 4}})
+    """1) models.get (free, fast): is the key alive at all; 2) a 1-token generateContent without thinking on the
+    pipeline's text model: is its quota left. A slow / overloaded model is BUSY, never blamed on the key."""
+    base = "https://generativelanguage.googleapis.com/v1beta/models/"
+    code, body = http(base + model, {"x-goog-api-key": key})
+    if code != 200:
+        return verdict(code, body)
+    req = {"contents": [{"parts": [{"text": "Reply OK"}]}],
+           "generationConfig": {"maxOutputTokens": 8, "thinkingConfig": {"thinkingBudget": 0}}}
+    code, body = http(base + model + ":generateContent", {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
+    if code == 400 and "thinking" in body.lower():  # a model that cannot switch thinking off
+        req["generationConfig"].pop("thinkingConfig")
+        code, body = http(base + model + ":generateContent", {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
+    if code == 0:
+        return "OK (quota probe: BUSY timeout)"
     return verdict(code, body)
 
 
@@ -137,7 +149,7 @@ def run() -> list[tuple[str, str, str]]:
         res = []
         for i, (name, tail, c) in enumerate(items):
             try:
-                st = futs[i].result(timeout=TIMEOUT + 2) if i in futs else str(c)
+                st = futs[i].result(timeout=TIMEOUT + 2 * GEN_TIMEOUT + 4) if i in futs else str(c)
             except Exception as e:  # noqa: BLE001
                 st = f"ERR {type(e).__name__}"
             res.append((name, tail, st))
@@ -155,7 +167,7 @@ def main() -> int:
             f.write("### Key check\n\n| key | tail | status |\n|---|---|---|\n")
             f.writelines(f"| {n} | `{t}` | {s} |\n" for n, t, s in res)
     if "--telegram" in sys.argv and os.environ.get("TELEGRAM_BOT_TOKEN"):
-        icon = lambda s: "✅" if s in ("OK", "SET") else ("⏳" if s.startswith(("QUOTA", "BUSY")) else "❌")  # noqa: E731
+        icon = lambda s: "✅" if s.startswith("OK") or s == "SET" else ("⏳" if s.startswith(("QUOTA", "BUSY")) else "❌")  # noqa: E731
         text = "🔑 Kalitlar holati (smoke=keys)\n" + "\n".join(f"{icon(s)} {n} {t}: {s}" for n, t, s in res)
         subprocess.run([sys.executable, str(ROOT / "pipeline" / "tg_send.py"), "--text", text], check=False)
     bad = [n for n, _, s in res if s.startswith(("DEAD", "ERR"))]
