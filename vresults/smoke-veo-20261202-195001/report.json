@@ -1,0 +1,33 @@
+{
+ "id": "smoke-veo-20261202-195001",
+ "model": "veo-lite",
+ "items": {
+  "1": {
+   "ok": false,
+   "model": "veo-lite",
+   "tries": [
+    {
+     "profile": "acc1",
+     "exit": 23,
+     "seconds": 54,
+     "why": "UI changed"
+    },
+    {
+     "profile": "acc2",
+     "exit": 23,
+     "seconds": 55,
+     "why": "UI changed"
+    },
+    {
+     "profile": "acc3",
+     "exit": 31,
+     "seconds": 94,
+     "why": "Flow app error"
+    }
+   ],
+   "error": "acc1: UI changed; acc2: UI changed; acc3: Flow app error"
+  }
+ },
+ "started": 1796241040.444405,
+ "finished": 1796241243.8704588
+}
