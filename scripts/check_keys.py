@@ -153,13 +153,26 @@ def checks() -> list[tuple[str, str, object]]:
     hf = env.get("HF_TOKEN")
     out.append(("HF_TOKEN", mask(hf) if hf else "-",
                 (lambda: bearer("https://huggingface.co/api/whoami-v2", hf)) if hf else "MISSING"))
-    ku, kk = env.get("KAGGLE_USERNAME"), env.get("KAGGLE_KEY")
-    if ku and kk:
-        auth = base64.b64encode(f"{ku}:{kk}".encode()).decode()
-        out.append(("KAGGLE_USERNAME/KEY", mask(kk), lambda: verdict(*http(
-            "https://www.kaggle.com/api/v1/kernels/list?page=1&pageSize=1", {"Authorization": f"Basic {auth}"}))))
+    ku, kk, kt = env.get("KAGGLE_USERNAME"), env.get("KAGGLE_KEY"), env.get("KAGGLE_API_TOKEN")
+    if (ku and kk) or kt:
+        def kaggle() -> str:
+            url = "https://www.kaggle.com/api/v1/kernels/list?page=1&pageSize=1"
+            tries = []
+            if ku and kk:  # legacy username + key (Basic)
+                tries.append(("basic", {"Authorization": "Basic " + base64.b64encode(f"{ku}:{kk}".encode()).decode()}))
+            for name, tok in (("token", kt), ("key-as-token", kk)):  # new-style API tokens (Bearer)
+                if tok:
+                    tries.append((name, {"Authorization": f"Bearer {tok}"}))
+            last = ""
+            for name, h in tries:
+                v = verdict(*http(url, h))
+                if v == "OK":
+                    return f"OK ({name})"
+                last = v
+            return last
+        out.append(("KAGGLE (key / token)", mask(kt or kk or ""), kaggle))
     else:
-        out.append(("KAGGLE_USERNAME/KEY", "-", "MISSING"))
+        out.append(("KAGGLE (key / token)", "-", "MISSING"))
     an = env.get("ANTHROPIC_API_KEY")  # optional: only the "claude" planner uses it
     out.append(("ANTHROPIC_API_KEY", mask(an) if an else "-",
                 (lambda: verdict(*http("https://api.anthropic.com/v1/models",
