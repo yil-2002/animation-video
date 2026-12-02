@@ -399,6 +399,16 @@ async def finish(client, pid: str, picked: dict[int, dict], out: Path) -> dict[i
     return quality
 
 
+def _headed() -> dict:
+    """A visible (off-screen headed) Chrome: gflow-cli >= 0.105 takes visibility=HEADED, older ones headless=False."""
+    try:
+        from gflow_cli.api.submit_policy import BrowserVisibility
+
+        return {"visibility": BrowserVisibility.HEADED}
+    except ImportError:
+        return {"headless": False}
+
+
 # ---------------------------------------------------------------- main
 async def run(job_file: Path, out: Path, profile: str) -> int:
     load_remembered(profile)
@@ -425,7 +435,7 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
     report = {"job": job["id"], "profile": profile, "beats": len(beats), "todo": len(todo)}
     t0 = time.time()
     pdir = GFLOW_HOME / f"profile_{profile}"
-    async with FlowApiClient(profile_dir=pdir, headless=False) as client:
+    async with FlowApiClient(profile_dir=pdir, **_headed()) as client:
         page = client._pages[0]
         pid = (await client.create_project(title=f"reel {job['id']}")).project_id
         report["project"] = pid
