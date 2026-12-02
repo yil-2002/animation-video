@@ -2637,14 +2637,21 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
 
     lead_src = {p["scene"]: assets[i] for i, p in plan_by_i.items() if p.get("lead") and assets.get(i)}
     scenes = hybrid_scene.scenes_from_beats(out_beats, plan_by_i, PUBLIC, POSES, lead_src)
+    # key words: only the planner's highlight_words of each scene (1-2 per sentence on screen), never the
+    # spelling pass' every-few-words keys
+    words = []
+    for b in out_beats:
+        hl = [h.lower().strip(",.!?«»\"") for h in plan_by_i.get(b["_i"], {}).get("highlight", [])]
+        words += [dict(w, highlight=bool(hl) and not is_arabic(w["text"]) and _is_highlight(w["text"], hl))
+                  for w in b["words"]]
+    # the end: ~0.8 s of calm after the last word, then 0.8 s to black (no CTA card)
+    total = max(round((dur + outro) * 1000), (words[-1]["endMs"] if words else 0) + 1600)
     scenes[0]["startMs"] = 0
-    scenes[-1]["endMs"] = round((dur + outro) * 1000)
-    words = [w for b in out_beats for w in b["words"]]
-    props = {"audioSrc": f"clips/{clip_id}/voice.mp3", "durationMs": round((dur + outro) * 1000),
-             "brand": CFG.get("handle", "@siroat_eshigi"), "ambient": "bashar/sound/ambient.mp3",
+    scenes[-1]["endMs"] = total
+    props = {"audioSrc": f"clips/{clip_id}/voice.mp3", "durationMs": total,
+             "brand": CFG.get("handle", "siroat_eshigi").lstrip("@"), "ambient": "bashar/sound/ambient.mp3",
              "scenes": scenes, "words": words,
              **({"hook": {"text": clip["hook_title"], "ms": CFG.get("hook_title_ms", 2800)}} if clip.get("hook_title") else {}),
-             "endCta": CFG.get("end_cta", "Kerakli insonga yuboring\nsaqlab qo'ying"),
              "cover": {"title": clip.get("cover_title") or clip.get("hook_title") or clip.get("title", ""),
                        "speaker": CFG["speaker"]}}
     if (br := hybrid_scene.breath(words, scenes)):

@@ -91,7 +91,8 @@ def test_flow_agent_notes_are_v8():
 def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypatch):
     clip = run._scenes_to_beats({"clips": [{"start_i": 10, "end_i": 24, "title": "t", "scenes": [
         {"start_i": 10, "end_i": 12, "template": "pillars_drop", "bg_prompt": "a"},
-        {"start_i": 13, "end_i": 17, "template": "dua_light", "bg_prompt": "b", "peak": True},
+        {"start_i": 13, "end_i": 17, "template": "dua_light", "bg_prompt": "b", "peak": True,
+         "highlight_words": ["Duo"]},
         {"start_i": 18, "end_i": 24, "template": "room_time_lapse", "bg_prompt": "c"}]}]}, BEATS)["clips"][0]
     tight = dict(clip, start_i=12, end_i=24, beats=[b for b in clip["beats"] if b["i"] >= 12])
     c = run._scenes_to_beats({"clips": [tight]}, BEATS)["clips"][0]
@@ -100,8 +101,8 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
     # props: scenes tile the timeline, poses map to the cut-outs, the room keeps its template
     plan_by_i = {b["i"]: b for b in c["beats"]}
     out_beats = [{"_i": b["i"], "startMs": (b["i"] - 12) * 3000, "endMs": (b["i"] - 11) * 3000,
-                  "src": "placeholder.jpg", "words": [{"text": "so'z", "startMs": (b["i"] - 12) * 3000 + 100,
-                                                       "endMs": (b["i"] - 12) * 3000 + 600, "highlight": False}]}
+                  "src": "placeholder.jpg", "words": [{"text": "duo," if b["i"] == 14 else "so'z", "startMs": (b["i"] - 12) * 3000 + 100,
+                                                       "endMs": (b["i"] - 12) * 3000 + 600, "highlight": True}]}
                  for b in c["beats"]]
     assets = {b["i"]: f"clips/x_1/b{b['i']:03d}.jpg" for b in c["beats"] if b["lead"]}
     monkeypatch.setattr(run, "OUT", tmp_path)
@@ -113,7 +114,10 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
     assert {s["template"] for s in sc} >= {"dua_light", "room_time_lapse"}
     room = next(s for s in sc if s["template"] == "room_time_lapse")
     assert room["pose"] == "bashar/character/03_desk_writing_fg.png" and room["bg"].endswith(".jpg")
-    assert props["_meta"]["style_v"] == 8 and props["brand"] == "@siroat_eshigi" and props["words"]
+    assert props["_meta"]["style_v"] == 8 and props["brand"] == "siroat_eshigi" and props["words"]
+    assert "endCta" not in props
+    assert [w["text"] for w in props["words"] if w["highlight"]] == ["duo,"]  # planner words only
+    assert props["durationMs"] >= props["words"][-1]["endMs"] + 1600
 
 
 def test_planner_answer_without_scenes_still_makes_a_reel(tmp_path: Path):

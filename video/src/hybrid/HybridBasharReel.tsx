@@ -1,16 +1,17 @@
 // HybridBasharReel (STYLE_V 8): the production reel. 5-6 metaphor scenes (templates.tsx) joined by 0.6 s fades,
-// compact white captions with gold keywords and Amiri RTL Arabic (Captions.tsx), the hook title and the
-// send/save nudge (overlays.tsx), @siroat_eshigi at the bottom, the voice with an optional 1.5-2 s visual breath,
-// a -26 dBFS ambient bed and soft template SFX.
+// bashar.uz captions (Subtitles.tsx: one sentence at a time, words blur-to-sharp as they are spoken, peach-gold
+// key words, Amiri RTL Arabic), the line arch logo at the top and "siroat_eshigi" under the captions (Brand.tsx),
+// the hook title, the voice with an optional 1.5-2 s visual breath, a -26 dBFS ambient bed, soft template SFX and
+// a calm 0.8 s fade to black at the end (no CTA card).
 import React from "react";
 import { Audio } from "@remotion/media";
-import { AbsoluteFill, Sequence, staticFile, useVideoConfig } from "remotion";
+import { AbsoluteFill, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
-import { Captions } from "../Captions";
-import { EndCta, HookTitle } from "../overlays";
-import { sans } from "../theme";
-import type { HybridProps, Scene, Word } from "../schema";
+import { HookTitle } from "../overlays";
+import type { HybridProps, Scene } from "../schema";
+import { ArchLogo, ChannelName } from "./Brand";
+import { Subtitles } from "./Subtitles";
 import { Grain, PALETTE, Vignette } from "./common";
 import { TEMPLATE_VIEW, templateSfx } from "./templates";
 
@@ -27,31 +28,21 @@ export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
   );
 };
 
-// caption blocks: one per scene, cut at the breath (the pause stays free of text)
-const captionBlocks = (scenes: Scene[], words: Word[], breath?: { atMs: number; durMs: number } | null) => {
-  const edges = new Set<number>(scenes.map((s) => s.startMs));
-  edges.add(scenes[scenes.length - 1].endMs);
-  if (breath) {
-    edges.add(breath.atMs);
-    edges.add(breath.atMs + breath.durMs);
-  }
-  const e = [...edges].sort((a, b) => a - b);
-  const blocks: { from: number; to: number; words: Word[] }[] = [];
-  for (let k = 0; k + 1 < e.length; k++) {
-    const [a, b] = [e[k], e[k + 1]];
-    if (breath && a >= breath.atMs && b <= breath.atMs + breath.durMs) continue;
-    const ws = words.filter((w) => w.startMs >= a && w.startMs < b);
-    if (ws.length) blocks.push({ from: a, to: b, words: ws });
-  }
-  return blocks;
+export const END_FADE_FRAMES = 24; // 0.8 s to black after the 0.8 s calm that follows the last word
+
+// the reel ends calmly: every layer (scene, logo, captions, name) fades to black in the last 0.8 s
+const EndFade: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const o = interpolate(frame, [durationInFrames - END_FADE_FRAMES, durationInFrames - 1], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return <AbsoluteFill style={{ backgroundColor: "#000", opacity: o, pointerEvents: "none" }} />;
 };
 
-export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scenes, words, breath, hook, endCta, ambient }) => {
+export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scenes, words, breath, hook, ambient }) => {
   const { fps, durationInFrames } = useVideoConfig();
   const starts = scenes.map((s) => toF(s.startMs, fps));
   starts.push(durationInFrames);
   const lens = scenes.map((_, i) => Math.max(FADE_FRAMES + 2, starts[i + 1] - starts[i]));
-  const blocks = captionBlocks(scenes, words, breath);
   const atF = breath ? toF(breath.atMs, fps) : 0;
   const pauseF = breath ? toF(breath.durMs, fps) : 0;
   return (
@@ -71,36 +62,19 @@ export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scene
       </TransitionSeries>
       <Vignette />
       <Grain />
-      {/* soft scrim behind the caption zone */}
+      {/* soft dark gradient over the lower 38 %: the captions read without any box */}
       <AbsoluteFill style={{ pointerEvents: "none" }}>
-        <div style={{ position: "absolute", top: 1080, left: 0, right: 0, height: 440,
-          background: "linear-gradient(180deg, rgba(6,16,15,0) 0%, rgba(6,16,15,0.5) 50%, rgba(6,16,15,0) 100%)" }} />
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: Math.round(0.38 * 1920),
+          background: "linear-gradient(to top, rgba(6,16,15,0.78) 0%, rgba(6,16,15,0.35) 55%, transparent 100%)" }} />
       </AbsoluteFill>
-      {blocks.map((b, i) => {
-        const from = toF(b.from, fps);
-        const rel = b.words.map((w) => ({ ...w, startMs: w.startMs - b.from, endMs: w.endMs - b.from }));
-        return (
-          <Sequence key={`cap${i}`} name={`caption ${i + 1}`} from={from} durationInFrames={Math.max(1, toF(b.to, fps) - from)}>
-            <Captions words={rel} />
-          </Sequence>
-        );
-      })}
+      <Subtitles words={words} breathAt={breath ? breath.atMs : null} endMs={(durationInFrames / fps) * 1000} />
       {hook && hook.text ? (
         <Sequence name="hook title" durationInFrames={Math.max(1, Math.min(toF(hook.ms, fps), starts[1] ?? durationInFrames))}>
           <HookTitle text={hook.text} />
         </Sequence>
       ) : null}
-      {endCta ? (
-        <Sequence name="end cta" durationInFrames={Math.max(1, durationInFrames)}>
-          <EndCta text={endCta} />
-        </Sequence>
-      ) : null}
-      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 70, pointerEvents: "none" }}>
-        <div style={{ fontFamily: sans, fontWeight: 600, fontSize: 28, letterSpacing: 1.5, color: "rgba(255,255,255,0.75)",
-          textShadow: "0 1px 6px rgba(0,0,0,0.65)" }}>
-          {brand}
-        </div>
-      </AbsoluteFill>
+      <ArchLogo />
+      <ChannelName name={brand} />
       {/* voice: with a breath it plays in two parts and pauses in between (the picture keeps moving) */}
       {breath ? (
         <>
@@ -114,7 +88,10 @@ export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scene
       ) : (
         <Audio src={file(audioSrc)} />
       )}
-      {ambient ? <Audio src={file(ambient)} loop volume={1} /> : null}
+      {ambient ? (
+        <Audio src={file(ambient)} loop
+          volume={(f) => interpolate(f, [0, 12, durationInFrames - END_FADE_FRAMES, durationInFrames - 1], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+      ) : null}
       {scenes.map((s, i) => {
         const cues = templateSfx(s, lens[i]);
         if (s.sfx && s.sfx !== "none" && !cues.some((c) => c.file.endsWith(`sfx_${s.sfx}.mp3`))) {
@@ -126,6 +103,7 @@ export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scene
           </Sequence>
         ));
       })}
+      <EndFade />
     </AbsoluteFill>
   );
 };

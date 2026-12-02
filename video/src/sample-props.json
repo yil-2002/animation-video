@@ -1,7 +1,7 @@
 {
  "audioSrc": "sample.mp3",
  "durationMs": 30000,
- "brand": "@siroat_eshigi",
+ "brand": "siroat_eshigi",
  "ambient": "bashar/sound/ambient.mp3",
  "scenes": [
   {
@@ -82,218 +82,218 @@
  "words": [
   {
    "text": "Iymon",
-   "startMs": 300,
-   "endMs": 680,
+   "startMs": 400,
+   "endMs": 730,
    "highlight": false
   },
   {
    "text": "ildiz",
    "startMs": 820,
-   "endMs": 1200,
+   "endMs": 1150,
    "highlight": true
   },
   {
    "text": "kabi",
-   "startMs": 1340,
-   "endMs": 1720,
+   "startMs": 1240,
+   "endMs": 1570,
    "highlight": false
   },
   {
    "text": "qalbga",
-   "startMs": 1860,
-   "endMs": 2240,
+   "startMs": 1660,
+   "endMs": 1990,
    "highlight": false
   },
   {
    "text": "chuqur",
-   "startMs": 2380,
-   "endMs": 2760,
+   "startMs": 2080,
+   "endMs": 2410,
    "highlight": false
   },
   {
    "text": "kirsa,",
-   "startMs": 2900,
-   "endMs": 3280,
+   "startMs": 2500,
+   "endMs": 2830,
    "highlight": false
   },
   {
    "text": "nihol",
-   "startMs": 3420,
-   "endMs": 3800,
+   "startMs": 2920,
+   "endMs": 3250,
    "highlight": true
   },
   {
    "text": "boʻronda",
-   "startMs": 3940,
-   "endMs": 4320,
+   "startMs": 3340,
+   "endMs": 3670,
    "highlight": false
   },
   {
    "text": "ham",
-   "startMs": 4460,
-   "endMs": 4840,
+   "startMs": 3760,
+   "endMs": 4090,
    "highlight": false
   },
   {
    "text": "sinmaydi.",
-   "startMs": 5360,
-   "endMs": 5740,
+   "startMs": 4180,
+   "endMs": 4510,
    "highlight": false
   },
   {
    "text": "Uchta",
-   "startMs": 5880,
-   "endMs": 6260,
+   "startMs": 4600,
+   "endMs": 4930,
    "highlight": false
   },
   {
    "text": "ustun",
-   "startMs": 6400,
-   "endMs": 6780,
+   "startMs": 5020,
+   "endMs": 5350,
    "highlight": true
   },
   {
    "text": "bor:",
-   "startMs": 6920,
-   "endMs": 7300,
+   "startMs": 5440,
+   "endMs": 5770,
    "highlight": false
   },
   {
    "text": "iymon,",
-   "startMs": 7440,
-   "endMs": 7820,
+   "startMs": 5860,
+   "endMs": 6190,
    "highlight": false
   },
   {
    "text": "sabr,",
-   "startMs": 7960,
-   "endMs": 8340,
+   "startMs": 6280,
+   "endMs": 6610,
    "highlight": false
   },
   {
    "text": "shukr.",
-   "startMs": 8480,
-   "endMs": 8860,
+   "startMs": 8100,
+   "endMs": 8430,
    "highlight": false
   },
   {
    "text": "Vaqt",
-   "startMs": 9000,
-   "endMs": 9380,
+   "startMs": 8520,
+   "endMs": 8850,
    "highlight": true
   },
   {
    "text": "oʻtadi,",
-   "startMs": 9520,
-   "endMs": 9900,
+   "startMs": 8940,
+   "endMs": 9270,
    "highlight": false
   },
   {
    "text": "ilm",
-   "startMs": 10420,
-   "endMs": 10800,
+   "startMs": 9360,
+   "endMs": 9690,
    "highlight": false
   },
   {
    "text": "qoladi.",
-   "startMs": 10940,
-   "endMs": 11320,
+   "startMs": 9780,
+   "endMs": 10110,
    "highlight": false
   },
   {
    "text": "Hayot",
-   "startMs": 11460,
-   "endMs": 11840,
+   "startMs": 10200,
+   "endMs": 10530,
    "highlight": false
   },
   {
    "text": "bir",
-   "startMs": 11980,
-   "endMs": 12360,
+   "startMs": 10620,
+   "endMs": 10950,
    "highlight": false
   },
   {
    "text": "yoʻl,",
-   "startMs": 12500,
-   "endMs": 12880,
+   "startMs": 11040,
+   "endMs": 11370,
    "highlight": true
   },
   {
    "text": "har",
-   "startMs": 13020,
-   "endMs": 13400,
+   "startMs": 11460,
+   "endMs": 11790,
    "highlight": false
   },
   {
    "text": "qadam",
-   "startMs": 13540,
-   "endMs": 13920,
+   "startMs": 11880,
+   "endMs": 12210,
    "highlight": false
   },
   {
    "text": "hisobda.",
-   "startMs": 14060,
-   "endMs": 14440,
+   "startMs": 12300,
+   "endMs": 12630,
    "highlight": false
   },
   {
    "text": "Paygʻambarimiz",
-   "startMs": 14580,
-   "endMs": 14960,
+   "startMs": 12720,
+   "endMs": 13050,
    "highlight": false
   },
   {
    "text": "aytdilar:",
-   "startMs": 15480,
-   "endMs": 15860,
+   "startMs": 13140,
+   "endMs": 13470,
    "highlight": false
   },
   {
    "text": "أَفَلَا",
-   "startMs": 16000,
-   "endMs": 16380,
+   "startMs": 13560,
+   "endMs": 13890,
    "highlight": false
   },
   {
    "text": "أَكُونُ",
-   "startMs": 16520,
-   "endMs": 16900,
+   "startMs": 13980,
+   "endMs": 14310,
    "highlight": false
   },
   {
    "text": "عَبْدًا",
-   "startMs": 17040,
-   "endMs": 17420,
+   "startMs": 14400,
+   "endMs": 14730,
    "highlight": false
   },
   {
    "text": "شَكُورًا",
-   "startMs": 17560,
-   "endMs": 17940,
+   "startMs": 14820,
+   "endMs": 15150,
    "highlight": false
   },
   {
    "text": "Shukr",
-   "startMs": 18080,
-   "endMs": 18460,
+   "startMs": 15240,
+   "endMs": 15570,
    "highlight": false
   },
   {
    "text": "qiluvchi",
-   "startMs": 18600,
-   "endMs": 18980,
+   "startMs": 15660,
+   "endMs": 15990,
    "highlight": false
   },
   {
    "text": "banda",
-   "startMs": 19120,
-   "endMs": 19500,
+   "startMs": 16080,
+   "endMs": 16410,
    "highlight": true
   },
   {
    "text": "boʻling.",
-   "startMs": 19640,
-   "endMs": 20020,
+   "startMs": 16500,
+   "endMs": 16830,
    "highlight": false
   }
  ],
@@ -301,7 +301,6 @@
   "text": "Til bilan aytilgan shukr yetarlimi?",
   "ms": 2800
  },
- "endCta": "Kerakli insonga yuboring\nsaqlab qo'ying",
  "cover": {
   "title": "Til bilan aytilgan shukr yetarlimi?",
   "speaker": "Abdulloh domla"
