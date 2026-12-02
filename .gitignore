@@ -18,3 +18,7 @@ video/public/test/
 .env
 .env.*
 !.env.example
+
+# Obsidian: ochiq tablar / workspace holati
+.obsidian/workspace*.json
+memory/.obsidian/workspace*.json
