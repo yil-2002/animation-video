@@ -111,3 +111,49 @@ def test_planner_falls_back_to_groq_only_when_every_key_is_gone(monkeypatch):
     models = {m for m, _ in tried}
     assert len(models) >= 1 and {k for _, k in tried} == {K1, K2, K3}
     assert not any(k in " ".join(logs) for k in (K1, K2, K3))
+
+
+def test_busy_model_raises_model_busy_after_two_keys():
+    logs, tried = [], []
+    p = pool(logs)
+
+    def fn(key):
+        tried.append(key)
+        raise TimeoutError()  # an httpx / socket timeout: empty message
+
+    with pytest.raises(keypool.ModelBusy):
+        p.call(fn, model="gemini-3.5-flash", busy_limit=2)
+    assert tried == [K1, K2] and not p.dead  # the third key is not burnt on the stuck model
+
+
+def test_planner_switches_to_the_stable_model_not_to_groq(monkeypatch):
+    logs = []
+    monkeypatch.setattr(run, "_KEYS", pool(logs))
+    monkeypatch.setitem(run.CFG, "planner", "gemini")
+    monkeypatch.setitem(run.CFG, "gemini_text_model", "gemini-3.5-flash")
+    tried = []
+
+    class Models:
+        def __init__(self, key):
+            self.key = key
+
+        def generate_content(self, model, contents, config):
+            tried.append((model, self.key))
+            if self.key == K3:
+                raise RuntimeError("403 PERMISSION_DENIED")
+            if model == "gemini-3.5-flash":
+                raise RuntimeError("503 UNAVAILABLE. The model is overloaded.")
+            return types.SimpleNamespace(text='{"from": "gemini-2.5-flash"}', candidates=[])
+
+    monkeypatch.setattr(run, "_client", lambda key: types.SimpleNamespace(models=Models(key)))
+    monkeypatch.setattr(run, "_ask_groq_text", lambda p, temperature=0.6: '{"from": "groq"}')
+    from conftest import ORIG_ASK_PLANNER
+
+    assert ORIG_ASK_PLANNER("prompt") == '{"from": "gemini-2.5-flash"}'
+    on_main = [k for m, k in tried if m == "gemini-3.5-flash"]
+    assert len(on_main) == 2  # two busy keys, then the model is left - not all keys burnt
+    # a 403 key is dead for the rest of the run
+    run._KEYS.cursor = 2
+    ORIG_ASK_PLANNER("again")
+    assert 2 in run._KEYS.dead and any("DEAD 403" in m for m in logs)
+    assert not any(k in " ".join(logs) for k in (K1, K2, K3))

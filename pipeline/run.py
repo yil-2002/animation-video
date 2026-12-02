@@ -44,7 +44,7 @@ PUBLIC = ROOT / "video" / "public"
 OUT = ROOT / "video" / "out"
 # Gemini keys (one per Google account): GEMINI_API_KEYS + GEMINI_API_KEY + GEMINI_API_KEY_1..4, deduplicated.
 # keypool rotates them: 429 -> next key (cooldown), 400/401/403 -> dead for this run, 503 -> short wait + next key.
-from keypool import POOL as _KEYS, NoHealthyKey  # noqa: E402
+from keypool import MODEL_FALLBACKS, POOL as _KEYS, NoHealthyKey  # noqa: E402
 
 
 def sh(*args: str) -> str:
@@ -840,8 +840,10 @@ def _ask_planner(prompt: str, strong: bool = False) -> str:
         from google.genai import types
 
         last = None
-        main = [CFG["gemini_text_model"]]
-        lite = [m for m in CFG.get("gemini_planner_fallbacks", []) if m not in main]
+        # an overloaded main model (503 / timeout on 2 keys in a row) hands over to the stable models at once
+        main = list(dict.fromkeys([CFG["gemini_text_model"], *MODEL_FALLBACKS[:1]]))
+        lite = [m for m in dict.fromkeys([*MODEL_FALLBACKS[1:], *CFG.get("gemini_planner_fallbacks", [])])
+                if m not in main]
         if strong and os.environ.get("GROQ_API_KEY"):
             try:
                 return _ask_gemini_models(main, prompt, types)
@@ -884,7 +886,7 @@ def _ask_gemini_models(models: list[str], prompt: str, types) -> str:
             return r.text
 
         try:
-            text = _KEYS.call(ask, model=model, what=f"planner {model}")
+            text = _KEYS.call(ask, model=model, what=f"planner {model}", busy_limit=2)
             if model != CFG["gemini_text_model"]:
                 print(f"planner: answered by fallback {model}", flush=True)
             return text
@@ -1569,7 +1571,8 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
         images = ([master] if master else []) + [path, strip]
         prompt = QA_PROMPT + qa_images_note(bool(master))[0] + _qa_scene(scene)
         v = None
-        models = [m for m in [CFG.get("gemini_qa_model")] + CFG.get("gemini_qa_fallbacks", []) + [CFG["gemini_text_model"]] if m]
+        models = [m for m in [CFG.get("gemini_qa_model")] + CFG.get("gemini_qa_fallbacks", []) + [CFG["gemini_text_model"]]
+                  + MODEL_FALLBACKS if m]
         parts = [*(types.Part.from_bytes(data=p.read_bytes(), mime_type=_mime(p)) for p in images), prompt]
         last = None
         for model in dict.fromkeys(models):  # lite models have a much larger free daily quota
@@ -1580,7 +1583,7 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
                 return _loads_lenient(r.text)
 
             try:
-                v = _KEYS.call(look, model=model, what=f"qa {model}")
+                v = _KEYS.call(look, model=model, what=f"qa {model}", busy_limit=2)
                 break
             except Exception as e:  # noqa: BLE001 - the next model
                 last = e

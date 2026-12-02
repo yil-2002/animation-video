@@ -3,8 +3,8 @@
 
     python scripts/check_keys.py [--telegram]
 
-Status per key: OK | OK (quota probe: BUSY timeout) | QUOTA 429 | DEAD 400/401/403 | BUSY 5xx | MODEL 404 | ERR <reason> | MISSING | SET (present,
-not verifiable cheaply). Every Gemini key (GEMINI_API_KEYS + GEMINI_API_KEY + GEMINI_API_KEY_1..4) is checked on
+Status per key: OK (model) | OK (2.5-flash; 3.5-flash BUSY) | QUOTA 429 | TIMEOUT | DEAD 400/401/403 | BUSY 5xx | MODEL 404 | ERR <reason> | MISSING | SET (present,
+not verifiable cheaply) | OPTIONAL (not set) for keys the pipeline can live without (Anthropic, fal.ai). Every Gemini key (GEMINI_API_KEYS + GEMINI_API_KEY + GEMINI_API_KEY_1..4) is checked on
 its own with a 1-token generateContent on the text model. Output: a table on stdout, the GitHub step summary and
 (--telegram) a short report to the bot. A key or token value is NEVER printed: only its name and ****last4;
 response bodies are only searched for a reason word, never shown.
@@ -27,7 +27,9 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 from keypool import collect_keys, mask  # noqa: E402
 
 TIMEOUT = 8
-GEN_TIMEOUT = 20  # generateContent on a busy model can take a while
+KEY_TIMEOUT = 10  # step 1: is the key alive
+GEN_TIMEOUT = 20  # step 2: quota probe (a busy model can take a while)
+GEMINI_WORKERS = 5
 
 
 def _cfg(key: str, default: str) -> str:
@@ -68,27 +70,54 @@ def verdict(code: int, body: str, dead_words: str = "API_KEY_INVALID|API key not
     return f"ERR {code}"
 
 
-def gemini(key: str, model: str) -> str:
-    """1) models.get (free, fast): is the key alive at all; 2) a 1-token generateContent without thinking on the
-    pipeline's text model: is its quota left. A slow / overloaded model is BUSY, never blamed on the key."""
-    base = "https://generativelanguage.googleapis.com/v1beta/models/"
-    code, body = http(base + model, {"x-goog-api-key": key})
-    if code != 200:
-        return verdict(code, body)
-    req = {"contents": [{"parts": [{"text": "Reply OK"}]}],
-           "generationConfig": {"maxOutputTokens": 8, "thinkingConfig": {"thinkingBudget": 0}}}
-    code, body = http(base + model + ":generateContent", {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
-    if code == 400 and "thinking" in body.lower():  # a model that cannot switch thinking off
+def _probe(key: str, model: str) -> tuple[int, str]:
+    """1-token generateContent without thinking (a model that cannot switch thinking off: retried without it)."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    req = {"contents": [{"parts": [{"text": "OK"}]}],
+           "generationConfig": {"maxOutputTokens": 1, "thinkingConfig": {"thinkingBudget": 0}}}
+    code, body = http(url, {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
+    if code == 400 and "thinking" in body.lower():
         req["generationConfig"].pop("thinkingConfig")
-        code, body = http(base + model + ":generateContent", {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
-    if code == 0:
-        return "OK (quota probe: BUSY timeout)"
-    return verdict(code, body)
+        code, body = http(url, {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
+    return code, body
+
+
+def _short(model: str) -> str:
+    return model.replace("gemini-", "")
+
+
+def gemini(key: str, model: str, fallback: str = "gemini-2.5-flash") -> str:
+    """Step 1 - is the KEY alive: GET /v1beta/models?pageSize=1 (10 s, no quota). 400/401/403 -> DEAD.
+    Step 2 - its QUOTA: a 1-token generateContent (20 s) on the main model; when that model is busy (503 /
+    timeout) the stable fallback model is probed, and the answer says which model worked."""
+    code, body = http("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+                      {"x-goog-api-key": key}, timeout=KEY_TIMEOUT)
+    if code != 200:
+        v = verdict(code, body)
+        return "DEAD 400" if code == 400 else v
+    code, body = _probe(key, model)
+    if code == 200:
+        return f"OK ({_short(model)})"
+    if code == 429:
+        main = "QUOTA 429"
+    elif code in (0, 500, 502, 503, 504):
+        main = "BUSY" if code else "TIMEOUT"
+    else:
+        return verdict(code, body)
+    code2, body2 = _probe(key, fallback)
+    if code2 == 200:
+        return f"OK ({_short(fallback)}; {_short(model)} {main})"
+    if code2 == 429:
+        return f"QUOTA 429 ({_short(model)} {main}, {_short(fallback)} 429)"
+    return f"{main} ({_short(model)}; {_short(fallback)} {'TIMEOUT' if code2 == 0 else code2})"
 
 
 def bearer(url: str, token: str, extra: dict | None = None) -> str:
     code, body = http(url, {"Authorization": f"Bearer {token}", **(extra or {})})
     return verdict(code, body)
+
+
+OPTIONAL = "OPTIONAL (not set)"
 
 
 def checks() -> list[tuple[str, str, object]]:
@@ -129,12 +158,12 @@ def checks() -> list[tuple[str, str, object]]:
             "https://www.kaggle.com/api/v1/kernels/list?page=1&pageSize=1", {"Authorization": f"Basic {auth}"}))))
     else:
         out.append(("KAGGLE_USERNAME/KEY", "-", "MISSING"))
-    an = env.get("ANTHROPIC_API_KEY")
+    an = env.get("ANTHROPIC_API_KEY")  # optional: only the "claude" planner uses it
     out.append(("ANTHROPIC_API_KEY", mask(an) if an else "-",
                 (lambda: verdict(*http("https://api.anthropic.com/v1/models",
-                                       {"x-api-key": an, "anthropic-version": "2023-06-01"}))) if an else "MISSING"))
-    fal = env.get("FAL_KEY")
-    out.append(("FAL_KEY", mask(fal) if fal else "-", "SET" if fal else "MISSING"))
+                                       {"x-api-key": an, "anthropic-version": "2023-06-01"}))) if an else OPTIONAL))
+    fal = env.get("FAL_KEY")  # optional: fal.ai image-to-video only
+    out.append(("FAL_KEY", mask(fal) if fal else "-", "SET" if fal else OPTIONAL))
     vk = bool(env.get("VAULT_KEY")) or env.get("VAULT_KEY_SET") == "true"
     out.append(("VAULT_KEY", "set" if vk else "-", "SET" if vk else "MISSING"))
     out.append(("YT_COOKIES", "set" if env.get("HAS_COOKIES") == "true" else "-",
@@ -143,13 +172,15 @@ def checks() -> list[tuple[str, str, object]]:
 
 
 def run() -> list[tuple[str, str, str]]:
+    """Gemini keys on their own pool (5 workers, each key <= 10 + 2 x 20 s), the other tokens in parallel to it."""
     items = checks()
-    with cf.ThreadPoolExecutor(12) as ex:
-        futs = {i: ex.submit(c) for i, (_, _, c) in enumerate(items) if callable(c)}
+    is_g = lambda n: n.startswith("gemini[")  # noqa: E731
+    with cf.ThreadPoolExecutor(GEMINI_WORKERS) as gx, cf.ThreadPoolExecutor(8) as ox:
+        futs = {i: (gx if is_g(n) else ox).submit(c) for i, (n, _, c) in enumerate(items) if callable(c)}
         res = []
         for i, (name, tail, c) in enumerate(items):
             try:
-                st = futs[i].result(timeout=TIMEOUT + 2 * GEN_TIMEOUT + 4) if i in futs else str(c)
+                st = futs[i].result(timeout=KEY_TIMEOUT + 2 * GEN_TIMEOUT + 60) if i in futs else str(c)
             except Exception as e:  # noqa: BLE001
                 st = f"ERR {type(e).__name__}"
             res.append((name, tail, st))
@@ -157,18 +188,25 @@ def run() -> list[tuple[str, str, str]]:
 
 
 def main() -> int:
+    import time
+
+    t0 = time.monotonic()
     res = run()
+    took = time.monotonic() - t0
     w = max(len(n) for n, _, _ in res)
     lines = [f"{n:<{w}}  {t:<9}  {s}" for n, t, s in res]
     print("\n".join(lines), flush=True)
+    print(f"key check took {took:.1f}s", flush=True)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
             f.write("### Key check\n\n| key | tail | status |\n|---|---|---|\n")
             f.writelines(f"| {n} | `{t}` | {s} |\n" for n, t, s in res)
     if "--telegram" in sys.argv and os.environ.get("TELEGRAM_BOT_TOKEN"):
-        icon = lambda s: "✅" if s.startswith("OK") or s == "SET" else ("⏳" if s.startswith(("QUOTA", "BUSY")) else "❌")  # noqa: E731
-        text = "🔑 Kalitlar holati (smoke=keys)\n" + "\n".join(f"{icon(s)} {n} {t}: {s}" for n, t, s in res)
+        icon = lambda s: ("✅" if s.startswith("OK") or s == "SET" else "⚪" if s.startswith("OPTIONAL")  # noqa: E731
+                          else "⏳" if s.startswith(("QUOTA", "BUSY", "TIMEOUT")) else "❌")
+        text = (f"🔑 Kalitlar holati (smoke=keys, {took:.0f} s)\n"
+                + "\n".join(f"{icon(s)} {n} {t}: {s}" for n, t, s in res))
         subprocess.run([sys.executable, str(ROOT / "pipeline" / "tg_send.py"), "--text", text], check=False)
     bad = [n for n, _, s in res if s.startswith(("DEAD", "ERR"))]
     return 1 if bad and "--strict" in sys.argv else 0

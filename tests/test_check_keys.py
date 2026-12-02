@@ -31,3 +31,46 @@ def test_output_never_contains_a_secret(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "****WXYZ" in out and "QUOTA 429" in out and "DEAD 401" in out and "MISSING" in out
     assert secret not in out and "gsk_another_secret_token_5678" not in out
+
+
+def _fake_http(answers):
+    calls = []
+
+    def http(url, headers=None, body=None, timeout=8):
+        model = "list" if "models?pageSize=1" in url else url.split("/models/")[1].split(":")[0]
+        calls.append((model, timeout))
+        return answers[model]
+    return http, calls
+
+
+def test_gemini_two_step_with_fallback_model(monkeypatch):
+    http, calls = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (0, "TimeoutError"),
+                              "gemini-2.5-flash": (200, "{}")})
+    monkeypatch.setattr(ck, "http", http)
+    assert ck.gemini("k", "gemini-3.5-flash") == "OK (2.5-flash; 3.5-flash TIMEOUT)"
+    assert calls[0] == ("list", 10) and calls[1] == ("gemini-3.5-flash", 20)
+    http, _ = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (503, "UNAVAILABLE"),
+                          "gemini-2.5-flash": (200, "{}")})
+    monkeypatch.setattr(ck, "http", http)
+    assert ck.gemini("k", "gemini-3.5-flash") == "OK (2.5-flash; 3.5-flash BUSY)"
+    http, _ = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (429, "RESOURCE_EXHAUSTED"),
+                          "gemini-2.5-flash": (429, "")})
+    monkeypatch.setattr(ck, "http", http)
+    assert ck.gemini("k", "gemini-3.5-flash").startswith("QUOTA 429")
+    http, _ = _fake_http({"list": (200, "{}"), "gemini-3.5-flash": (200, "{}")})
+    monkeypatch.setattr(ck, "http", http)
+    assert ck.gemini("k", "gemini-3.5-flash") == "OK (3.5-flash)"
+
+
+def test_gemini_dead_keys(monkeypatch):
+    for code in (400, 403):
+        http, calls = _fake_http({"list": (code, "API_KEY_INVALID")})
+        monkeypatch.setattr(ck, "http", http)
+        assert ck.gemini("k", "gemini-3.5-flash") == f"DEAD {code}" and len(calls) == 1  # no quota probe
+
+
+def test_optional_keys_are_not_errors(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("FAL_KEY", raising=False)
+    st = {n: s for n, _, s in ck.checks()}
+    assert st["ANTHROPIC_API_KEY"] == st["FAL_KEY"] == "OPTIONAL (not set)"

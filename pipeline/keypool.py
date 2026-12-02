@@ -29,6 +29,15 @@ class NoHealthyKey(RuntimeError):
     """Every Gemini key is dead, cooling down after a 429, or busy."""
 
 
+class ModelBusy(NoHealthyKey):
+    """The MODEL (not the keys) is overloaded: 503 / timeout on `busy_limit` keys in a row. The caller moves to the
+    next Gemini model instead of burning every key on the stuck one."""
+
+
+# when the main model is overloaded the pipeline continues on these (before Groq)
+MODEL_FALLBACKS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+
+
 def collect_keys(env: dict | None = None) -> list[str]:
     env = os.environ if env is None else env
     out: list[str] = []
@@ -45,14 +54,15 @@ def mask(key: str) -> str:
 
 
 def classify(err: BaseException | str) -> str:
-    """quota | dead | busy | other - from the status code / reason in the error text."""
-    t = str(err)
+    """quota | dead | busy | other - from the status code / reason in the error text (and the exception type:
+    an httpx / socket timeout often has an empty message)."""
+    t = str(err) if isinstance(err, str) else f"{type(err).__name__} {err}"
     if re.search(r"\b429\b|RESOURCE_EXHAUSTED|quota|rate limit", t, re.I):
         return "quota"
     if re.search(r"API_KEY_INVALID|API key not valid|API key expired|leaked|\b401\b|\b403\b|PERMISSION_DENIED|"
                  r"UNAUTHENTICATED|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED", t, re.I):
         return "dead"
-    if re.search(r"\b503\b|\b500\b|\b502\b|\b504\b|UNAVAILABLE|overloaded|INTERNAL|DEADLINE_EXCEEDED|timed out", t, re.I):
+    if re.search(r"\b503\b|\b500\b|\b502\b|\b504\b|UNAVAILABLE|overloaded|INTERNAL|DEADLINE_EXCEEDED|timed out|Timeout", t, re.I):
         return "busy"
     if re.search(r"\b400\b", t) and re.search(r"key", t, re.I):
         return "dead"
@@ -103,8 +113,11 @@ class GeminiKeyPool:
                 ("COOLDOWN" if any(v > now for (j, _), v in self.cool.items() if j == i) else "OK")
                 for i in range(len(self.keys))}
 
-    def call(self, fn: Callable[[str], T], model: str = "", what: str = "gemini", rounds: int = 2) -> T:
-        """fn(key) with the next healthy key; rotates on 429 / dead / busy (see module doc)."""
+    def call(self, fn: Callable[[str], T], model: str = "", what: str = "gemini", rounds: int = 2,
+             busy_limit: int | None = None) -> T:
+        """fn(key) with the next healthy key; rotates on 429 / dead / busy (see module doc). busy_limit=N: after N
+        busy answers (503 / timeout) in a row on this model, ModelBusy is raised - the model is stuck, not the keys."""
+        busy_run = 0
         if not self.keys:
             raise NoHealthyKey("no Gemini key configured")
         last: BaseException | None = None
@@ -122,6 +135,8 @@ class GeminiKeyPool:
                     last = e
                     kind = classify(e)
                     code = _code(e)
+                    if kind != "busy":
+                        busy_run = 0
                     if kind == "quota":
                         self.cool[(i, model)] = time.monotonic() + self.cooldown_s
                         self.log(f"{self.label(i)}: QUOTA {code} on {model or what} - next key")
@@ -130,6 +145,12 @@ class GeminiKeyPool:
                         self.log(f"{self.label(i)}: DEAD {code} - skipping for the rest of the run")
                     elif kind == "busy":
                         busy_seen = True
+                        busy_run += 1
+                        self.cursor = (i + 1) % len(self.keys)  # the next model starts on a fresh key
+                        if busy_limit and busy_run >= busy_limit:
+                            self.log(f"{self.label(i)}: BUSY {code} - {model or what} busy on {busy_run} keys in a "
+                                     "row, switching model")
+                            raise ModelBusy(self.sanitize(f"{what}: {model} overloaded")) from None
                         self.log(f"{self.label(i)}: BUSY {code} on {model or what} - short wait, next key")
                         self._sleep(self.busy_wait_s)
                     else:
