@@ -35,7 +35,9 @@ class ModelBusy(NoHealthyKey):
 
 
 # when the main model is overloaded the pipeline continues on these (before Groq)
-MODEL_FALLBACKS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+# (2026-12-02 smoke=keys: gemini-2.5-flash / -lite answer 404 for these keys - retired for new projects; the
+# auto-updated "flash-latest" alias and 3.5-flash-lite are the stable ones that exist)
+MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-3.5-flash-lite"]
 
 
 def collect_keys(env: dict | None = None) -> list[str]:

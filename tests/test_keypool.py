@@ -143,13 +143,13 @@ def test_planner_switches_to_the_stable_model_not_to_groq(monkeypatch):
                 raise RuntimeError("403 PERMISSION_DENIED")
             if model == "gemini-3.5-flash":
                 raise RuntimeError("503 UNAVAILABLE. The model is overloaded.")
-            return types.SimpleNamespace(text='{"from": "gemini-2.5-flash"}', candidates=[])
+            return types.SimpleNamespace(text='{"from": "%s"}' % model, candidates=[])
 
     monkeypatch.setattr(run, "_client", lambda key: types.SimpleNamespace(models=Models(key)))
     monkeypatch.setattr(run, "_ask_groq_text", lambda p, temperature=0.6: '{"from": "groq"}')
     from conftest import ORIG_ASK_PLANNER
 
-    assert ORIG_ASK_PLANNER("prompt") == '{"from": "gemini-2.5-flash"}'
+    assert ORIG_ASK_PLANNER("prompt") == '{"from": "%s"}' % keypool.MODEL_FALLBACKS[0]
     on_main = [k for m, k in tried if m == "gemini-3.5-flash"]
     assert len(on_main) == 2  # two busy keys, then the model is left - not all keys burnt
     # a 403 key is dead for the rest of the run

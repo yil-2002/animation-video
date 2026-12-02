@@ -77,8 +77,8 @@ def _probe(key: str, model: str) -> tuple[int, str]:
     req = {"contents": [{"parts": [{"text": "OK"}]}],
            "generationConfig": {"maxOutputTokens": 1, "thinkingConfig": {"thinkingBudget": 0}}}
     code, body = http(url, {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
-    if code == 400 and "thinking" in body.lower():
-        req["generationConfig"].pop("thinkingConfig")
+    if code == 400:  # a model that cannot switch thinking off / wants more output tokens: a plain request
+        req["generationConfig"] = {"maxOutputTokens": 16}
         code, body = http(url, {"x-goog-api-key": key}, req, timeout=GEN_TIMEOUT)
     return code, body
 
@@ -87,7 +87,7 @@ def _short(model: str) -> str:
     return model.replace("gemini-", "")
 
 
-def gemini(key: str, model: str, fallback: str = "gemini-2.5-flash") -> str:
+def gemini(key: str, model: str, fallback: str = "gemini-flash-latest") -> str:
     """Step 1 - is the KEY alive: GET /v1beta/models?pageSize=1 (10 s, no quota). 400/401/403 -> DEAD.
     Step 2 - its QUOTA: a 1-token generateContent (20 s) on the main model; when that model is busy (503 /
     timeout) the stable fallback model is probed, and the answer says which model worked."""
@@ -224,11 +224,15 @@ def main() -> int:
         print("gemini models for generateContent: " + (", ".join(models) or "-"), flush=True)
         # which fallback candidates answer right now (one key, in parallel)
         cands = [m for m in ("gemini-flash-latest", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash",
-                             "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite",
-                             "gemini-2.5-flash", "gemini-2.5-flash-lite") if m in models or m.endswith("latest")]
+                             "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite")
+                 if m in models or m.endswith("latest")]
         with cf.ThreadPoolExecutor(GEMINI_WORKERS) as ex:
-            probes = dict(zip(cands, ex.map(lambda m: _probe(keys[0], m)[0], cands)))
-        print("fallback probe: " + ", ".join(f"{m}={c or 'TIMEOUT'}" for m, c in probes.items()), flush=True)
+            probes = dict(zip(cands, ex.map(lambda m: _probe(keys[0], m), cands)))
+
+        def why(code: int, body: str) -> str:  # the API's own reason text (it never contains the key)
+            m = re.search(r'"message":\s*"([^"]{0,70})', body)
+            return f"{code or 'TIMEOUT'}" + (f" ({m.group(1)})" if code == 400 and m else "")
+        print("fallback probe: " + ", ".join(f"{m}={why(*r)}" for m, r in probes.items()), flush=True)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
