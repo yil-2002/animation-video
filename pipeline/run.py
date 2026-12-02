@@ -42,9 +42,9 @@ STATE = ROOT / "state" / "processed.json"
 WORK = ROOT / "work"
 PUBLIC = ROOT / "video" / "public"
 OUT = ROOT / "video" / "out"
-# One key per Google account, comma separated; the next one is used when a key runs out of quota.
-_KEYS = [k.strip() for k in (os.environ.get("GEMINI_API_KEYS") or os.environ.get("GEMINI_API_KEY") or "").split(",")
-         if k.strip()]
+# Gemini keys (one per Google account): GEMINI_API_KEYS + GEMINI_API_KEY + GEMINI_API_KEY_1..4, deduplicated.
+# keypool rotates them: 429 -> next key (cooldown), 400/401/403 -> dead for this run, 503 -> short wait + next key.
+from keypool import POOL as _KEYS, NoHealthyKey  # noqa: E402
 
 
 def sh(*args: str) -> str:
@@ -870,27 +870,27 @@ def _ask_planner(prompt: str, strong: bool = False) -> str:
 
 
 def _ask_gemini_models(models: list[str], prompt: str, types) -> str:
-    last: Exception = RuntimeError("no gemini model")
+    """Each model in turn, every model with the key pool (429 / dead / busy keys rotate); NoHealthyKey when no model
+    answered with any key - the caller then falls back to Groq."""
+    last: Exception = NoHealthyKey("no gemini model")
     for model in dict.fromkeys(models):
-        for key in _KEYS:  # quotas are per key and per model; yesterday's busy day must not stop today's reel
-            for wait in (0, 30, 90):  # 503 "model overloaded" is temporary – wait instead of downgrading
-                time.sleep(wait)
-                try:
-                    r = _client(key).models.generate_content(
-                        model=model, contents=prompt,
-                        config=types.GenerateContentConfig(response_mime_type="application/json",
-                                                           max_output_tokens=60000))
-                    if not r.text:  # empty answer (cut by token limit / filtered) – try again, not crash
-                        why = getattr((r.candidates or [None])[0], "finish_reason", "?")
-                        raise RuntimeError(f"empty response ({why}) 503")
-                    if model != CFG["gemini_text_model"]:
-                        print(f"planner: answered by fallback {model}", flush=True)
-                    return r.text
-                except Exception as e:  # noqa: BLE001
-                    last = e
-                    print(f"planner: {model} failed: {str(e)[:90]}", flush=True)
-                    if "503" not in str(e) and "UNAVAILABLE" not in str(e):
-                        break
+        def ask(key: str, model: str = model) -> str:
+            r = _client(key).models.generate_content(
+                model=model, contents=prompt,
+                config=types.GenerateContentConfig(response_mime_type="application/json", max_output_tokens=60000))
+            if not r.text:  # empty answer (cut by token limit / filtered): another key / model, not a crash
+                why = getattr((r.candidates or [None])[0], "finish_reason", "?")
+                raise RuntimeError(f"empty response ({why}) 503")
+            return r.text
+
+        try:
+            text = _KEYS.call(ask, model=model, what=f"planner {model}")
+            if model != CFG["gemini_text_model"]:
+                print(f"planner: answered by fallback {model}", flush=True)
+            return text
+        except Exception as e:  # noqa: BLE001 - next model (a model's quota is separate)
+            last = e
+            print(f"planner: {model} failed: {_KEYS.sanitize(str(e))[:120]}", flush=True)
     raise last
 
 
@@ -1570,20 +1570,20 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
         prompt = QA_PROMPT + qa_images_note(bool(master))[0] + _qa_scene(scene)
         v = None
         models = [m for m in [CFG.get("gemini_qa_model")] + CFG.get("gemini_qa_fallbacks", []) + [CFG["gemini_text_model"]] if m]
+        parts = [*(types.Part.from_bytes(data=p.read_bytes(), mime_type=_mime(p)) for p in images), prompt]
+        last = None
         for model in dict.fromkeys(models):  # lite models have a much larger free daily quota
-            for key in _KEYS:  # every free key has its own daily quota
-                try:
-                    r = _client(key).models.generate_content(
-                        model=model,
-                        contents=[*(types.Part.from_bytes(data=p.read_bytes(), mime_type=_mime(p))
-                                    for p in images), prompt],
-                        config=types.GenerateContentConfig(response_mime_type="application/json"))
-                    v = _loads_lenient(r.text)
-                    break
-                except Exception as e:  # noqa: BLE001
-                    last = e
-            if v is not None:
+            def look(key: str, model: str = model):
+                r = _client(key).models.generate_content(
+                    model=model, contents=parts,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"))
+                return _loads_lenient(r.text)
+
+            try:
+                v = _KEYS.call(look, model=model, what=f"qa {model}")
                 break
+            except Exception as e:  # noqa: BLE001 - the next model
+                last = e
         if v is None:
             v = qa_groq(images, prompt)  # free Groq vision as the second opinion
         if v is None:
@@ -1758,26 +1758,28 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     if notes:
         prompt = " ".join(notes) + " Create a NEW picture of this scene: " + prompt
     contents.append(prompt)
+    def draw(key: str) -> bytes:
+        r = _client(key).models.generate_content(
+            model=CFG["gemini_image_model"], contents=contents,
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"], image_config=types.ImageConfig(aspect_ratio="9:16", image_size="2K")))
+        for part in r.candidates[0].content.parts:
+            if part.inline_data is not None:
+                return part.inline_data.data
+        raise RuntimeError("no image in response (safety block?)")
+
     last = None
     for attempt in range(3):
-        for key in _KEYS:
-            try:
-                client = _client(key)
-                r = client.models.generate_content(
-                    model=CFG["gemini_image_model"], contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_modalities=["IMAGE"],
-                        image_config=types.ImageConfig(aspect_ratio="9:16", image_size="2K")))
-                for part in r.candidates[0].content.parts:
-                    if part.inline_data is not None:
-                        dest.write_bytes(part.inline_data.data)
-                        return
-                last = RuntimeError("no image in response (safety block?)")
-            except Exception as e:  # noqa: BLE001 – quota / transient: try the next key
-                last = e
-                print("gemini key failed:", str(e)[:160])
+        try:
+            dest.write_bytes(_KEYS.call(draw, model=CFG["gemini_image_model"], what="gemini image"))
+            return
+        except NoHealthyKey as e:  # every key dead or out of quota: no point in waiting
+            raise RuntimeError(f"gemini image failed: {e}") from None
+        except Exception as e:  # noqa: BLE001 - safety block / odd answer: try again
+            last = e
+            print("gemini image:", _KEYS.sanitize(str(e))[:160], flush=True)
         time.sleep(10 * (attempt + 1))
-    raise RuntimeError(f"gemini image failed: {last}")
+    raise RuntimeError(f"gemini image failed: {_KEYS.sanitize(str(last))[:200]}")
 
 
 def gen_video(image: str | Path, motion_prompt: str, dest: Path) -> None:

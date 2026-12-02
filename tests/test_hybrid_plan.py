@@ -46,7 +46,7 @@ def test_scenes_to_beats_repairs_weak_plans():
 
 def test_plan_end_to_end_with_widening(tmp_path: Path):
     run.CFG.update(min_clip_s=40, max_clip_s=65, clips_per_lecture=1, planner="gemini", max_animated_beats=0)
-    run._KEYS[:] = ["k"]
+    run._KEYS.keys[:] = ["k"]; run._KEYS.dead.clear(); run._KEYS.cool.clear()
     scenes = [{"start_i": 21 + k, "end_i": 21 + k, "template": t, "bg_prompt": f"place {k}", "highlight_words": ["so'z"]}
               for k, t in enumerate(["parallax_contemplation", "pillars_drop", "roots_growth", "room_time_lapse",
                                      "journey_walk"])]
@@ -126,7 +126,7 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
 def test_planner_answer_without_scenes_still_makes_a_reel(tmp_path: Path):
     """Groq fallback sometimes answers in the old phrase-by-phrase shape: scenes are made from the phrases."""
     run.CFG.update(min_clip_s=40, max_clip_s=65, clips_per_lecture=1, planner="gemini", max_animated_beats=0)
-    run._KEYS[:] = ["k"]
+    run._KEYS.keys[:] = ["k"]; run._KEYS.dead.clear(); run._KEYS.cool.clear()
     answers = iter([
         '{"candidates":[{"start_i":21,"end_i":25,"topic":9,"pillar":1,"hook":8,"clear":8,"emotion":8,"send":8,"accuse":0}]}',
         '{"clips":[{"start_i":21,"end_i":25,"title":"t","caption":"c","beats":[{"i":21,"prompt":"a calm field"}]}]}',

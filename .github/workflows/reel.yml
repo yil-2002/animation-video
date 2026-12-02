@@ -20,7 +20,7 @@ on:
         description: "Avtomatik ishga tushirish (Cloudflare cron): kuniga 1 ta reel qoidasi qo'llanadi"
         required: false
       smoke:
-        description: "Faqat tekshiruv: 'kaggle' = Kaggle GPU sinovi, 'telegram' = botga sinov xabari, 'prepare' = Mac uchun 5 ta reel rasmini navbatga qo'yish"
+        description: "Faqat tekshiruv: 'kaggle' = Kaggle GPU sinovi, 'telegram' = botga sinov xabari, 'prepare' = Mac uchun 5 ta reel rasmini navbatga qo'yish, 'keys' = barcha kalitlar holati (Telegram'ga)"
         required: false
       test_seconds:
         description: "Sinov: faqat birinchi N soniya (masalan 15). Bo'sh = to'liq video"
@@ -73,10 +73,14 @@ jobs:
       - name: Mask derived secrets in logs
         env:
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           # whole secrets are masked by GitHub; the single keys of a list (and parts of a JSON token) are not
-          for k in $(printf '%s' "$GEMINI_API_KEYS" | tr ',;' '  '); do echo "::add-mask::$k"; done
+          for k in $(printf '%s %s %s %s %s' "$GEMINI_API_KEYS" "$GEMINI_API_KEY_1" "$GEMINI_API_KEY_2" "$GEMINI_API_KEY_3" "$GEMINI_API_KEY_4" | tr ',;\n' '   '); do [ -n "$k" ] && echo "::add-mask::$k"; done; true
           for k in $(printf '%s' "$KAGGLE_API_TOKEN" | tr -c 'A-Za-z0-9_-' ' '); do [ ${#k} -ge 16 ] && echo "::add-mask::$k"; done; true
 
       - uses: actions/checkout@v4
@@ -145,6 +149,10 @@ jobs:
           FAL_KEY: ${{ secrets.FAL_KEY }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
@@ -156,6 +164,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
           GITHUB_TOKEN: ${{ github.token }}
+          VAULT_KEY_SET: ${{ secrets.VAULT_KEY != '' }}
           TEST_SECONDS: ${{ inputs.test_seconds }}
           YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
           LECTURE_URL: ${{ inputs.url }}
@@ -167,6 +176,7 @@ jobs:
             TELEGRAM_BOT_TOKEN="$TGT" TELEGRAM_CHAT_ID="$TGC" python pipeline/tg_send.py --album video/public/clips/smoke "Kaggle sinovi: $(python -c "import json;c=json.load(open('pipeline/config.json'));print(c['kaggle_image_model'], c['kaggle_video']['model'].split('/')[-1])")" || true
             exit $rc
           fi
+          if [ "${{ inputs.smoke }}" = "keys" ]; then python scripts/check_keys.py --telegram; exit 0; fi
           if [ "${{ inputs.smoke }}" = "telegram" ]; then exit 0; fi
           if [ "${{ inputs.smoke }}" = "prepare" ]; then python pipeline/run.py --prepare 5; exit $?; fi
           if [ -n "${{ inputs.flow }}" ]; then
@@ -266,6 +276,10 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           GITHUB_TOKEN: ${{ github.token }}
           YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
