@@ -37,7 +37,7 @@ def test_green_window_keyed(tmp_path: Path):
     assert hs.geometry("room_time_lapse", plain, tmp_path) == {}
 
 
-def test_scenes_grouping_and_breath_tiles_the_timeline(tmp_path: Path):
+def test_scenes_grouping(tmp_path: Path):
     plan = {i: {"scene": i // 3, "template": ["roots_growth", "dua_light", "journey_walk"][i // 3],
                 "pose": ["none", "dua_hands", "side_walking"][i // 3], "lead": i % 3 == 0, "peak": i // 3 == 1,
                 "highlight": ["x"]} for i in range(9)}
@@ -47,13 +47,3 @@ def test_scenes_grouping_and_breath_tiles_the_timeline(tmp_path: Path):
                                   {0: "a.jpg", 1: "b.jpg", 2: "c.jpg"})
     assert [s["template"] for s in scenes] == ["roots_growth", "dua_light", "journey_walk"]
     assert [s["bg"] for s in scenes] == ["a.jpg", "b.jpg", "c.jpg"] and scenes[0]["pose"] is None
-    words = [{"text": "so'z", "startMs": 500, "endMs": 900}, {"text": "شَكُورًا", "startMs": 4000, "endMs": 4600},
-             {"text": "keyin", "startMs": 5000, "endMs": 5400}]
-    br = hs.breath(words, scenes)
-    assert br == {"atMs": 4720, "durMs": hs.BREATH_MS}
-    props = hs.apply_breath({"words": words, "scenes": scenes, "durationMs": 27000}, br)
-    assert props["durationMs"] == 27000 + hs.BREATH_MS and words[2]["startMs"] == 5000 + hs.BREATH_MS
-    sc = props["scenes"]
-    assert sc[0]["startMs"] == 0 and all(a["endMs"] == b["startMs"] for a, b in zip(sc, sc[1:]))
-    # no Arabic: the breath follows the peak scene; never in the last 3 s
-    assert hs.breath([{"text": "a", "startMs": 0, "endMs": 1}], scenes)["atMs"] == scenes[1]["endMs"]

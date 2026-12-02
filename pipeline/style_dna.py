@@ -33,7 +33,9 @@ NEGATIVE = (
 # every production background: an empty stage, the hero is added later as his own layer
 EMPTY_SCENE = ("EMPTY SCENE: no person, no character, no figure, no silhouette, no crowd, no animals in the "
                "foreground - only the place itself, with calm open floor or ground in the lower third where a "
-               "figure will be placed later.")
+               "figure will be placed later. TOP SAFE ZONE: the top 16% of the picture is plain calm dark sky or "
+               "ceiling - no sun, moon, lamp, dome top or bright object there (a logo sits on it); keep the sun, "
+               "moon and domes in the middle of the picture.")
 
 CUTOUT_BACKDROP = "#7FD4E6"  # flat light cyan, far from every palette colour: rembg cuts without a halo
 

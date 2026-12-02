@@ -12,7 +12,7 @@ import { HookTitle } from "../overlays";
 import type { HybridProps, Scene } from "../schema";
 import { ArchLogo, ChannelName } from "./Brand";
 import { Subtitles } from "./Subtitles";
-import { Grain, PALETTE, Vignette } from "./common";
+import { Grain, PALETTE, TopSafeZone, Vignette } from "./common";
 import { TEMPLATE_VIEW, templateSfx } from "./templates";
 
 export const FADE_FRAMES = 18; // 0.6 s at 30 fps
@@ -38,7 +38,7 @@ const EndFade: React.FC = () => {
   return <AbsoluteFill style={{ backgroundColor: "#000", opacity: o, pointerEvents: "none" }} />;
 };
 
-export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scenes, words, breath, hook, ambient }) => {
+export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scenes, words, breath, hook, ambient, sfx = true }) => {
   const { fps, durationInFrames } = useVideoConfig();
   const starts = scenes.map((s) => toF(s.startMs, fps));
   starts.push(durationInFrames);
@@ -61,6 +61,7 @@ export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scene
         ))}
       </TransitionSeries>
       <Vignette />
+      <TopSafeZone />
       <Grain />
       {/* soft dark gradient over the lower 38 %: the captions read without any box */}
       <AbsoluteFill style={{ pointerEvents: "none" }}>
@@ -92,7 +93,7 @@ export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scene
         <Audio src={file(ambient)} loop
           volume={(f) => interpolate(f, [0, 12, durationInFrames - END_FADE_FRAMES, durationInFrames - 1], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
       ) : null}
-      {scenes.map((s, i) => {
+      {sfx && scenes.map((s, i) => {
         const cues = templateSfx(s, lens[i]);
         if (s.sfx && s.sfx !== "none" && !cues.some((c) => c.file.endsWith(`sfx_${s.sfx}.mp3`))) {
           cues.push({ at: 8, file: `bashar/sound/sfx_${s.sfx}.mp3`, volume: 0.14 });

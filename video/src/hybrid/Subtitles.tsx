@@ -29,6 +29,23 @@ const GLOW = "0 0 18px rgba(230,165,126,0.35), 0 4px 16px rgba(0,0,0,0.55)";
 const ARAB = { fontFamily: arabic, fontWeight: 700, fontSize: 56 } as const;
 const LATN = { fontFamily: sans, fontWeight: 800, fontSize: SUB.fontSize } as const;
 const SENT_END = /[.!?…]["»)]?$/;
+// determiners never end a line or a card alone ("...koʻrsa, bir" / "kunlik ovqati"): they stay with the next word
+const DETERMINER = /^(bir|bu|har|oʻsha|o'sha|o‘sha|shu|u|ana|mana|hech|barcha|butun|qaysi|qanday|birorta)$/i;
+const isDet = (w: Word) => DETERMINER.test(w.text.replace(/[«"(]/g, ""));
+
+// layout units: a determiner and the word after it are laid out (and wrapped) together
+const units = (ws: Word[]): Word[][] => {
+  const out: Word[][] = [];
+  for (let i = 0; i < ws.length; i++) {
+    if (isDet(ws[i]) && i + 1 < ws.length && !isArabic(ws[i + 1].text)) {
+      out.push([ws[i], ws[i + 1]]);
+      i += 1;
+    } else {
+      out.push([ws[i]]);
+    }
+  }
+  return out;
+};
 
 const width = (w: Word): number => {
   const f = isArabic(w.text) ? ARAB : LATN;
@@ -38,8 +55,8 @@ const width = (w: Word): number => {
 const lines = (ws: Word[]): number => {
   let n = 1;
   let x = 0;
-  for (const w of ws) {
-    const ww = width(w);
+  for (const u of units(ws)) {
+    const ww = u.reduce((acc, w, k) => acc + width(w) + (k ? SUB.gap : 0), 0);
     if (x > 0 && x + SUB.gap + ww > SUB.width) {
       n += 1;
       x = ww;
@@ -53,7 +70,9 @@ const lines = (ws: Word[]): number => {
 export type Block = { words: Word[]; showMs: number; hideMs: number; rtl: boolean };
 
 // sentences of at most 2 lines: cut at a sentence end, a 1.2 s+ silence, a script change (Arabic gets its own
-// RTL block), the breath, or when a third line would be needed
+// RTL block), or when a third line would be needed (a determiner at the cut moves on with the next word).
+// Timing rule: a word is NEVER hidden while it is spoken - a card shows from just before its first word until
+// its last word has ended; the screen is empty only in silences of 1.2 s+ and after the last sentence.
 export const toBlocks = (words: Word[], breathAt: number | null, endMs: number): Block[] => {
   const groups: Word[][] = [];
   let cur: Word[] = [];
@@ -67,8 +86,10 @@ export const toBlocks = (words: Word[], breathAt: number | null, endMs: number):
         (breathAt !== null && prev.startMs < breathAt && w.startMs >= breathAt) ||
         lines([...cur, w]) > SUB.maxLines);
     if (cut) {
+      const carry: Word[] = [];
+      if (cur.length > 1 && isDet(cur[cur.length - 1]) && !SENT_END.test(prev.text)) carry.push(cur.pop() as Word);
       groups.push(cur);
-      cur = [];
+      cur = carry;
     }
     cur.push(w);
   });
@@ -85,10 +106,10 @@ export const toBlocks = (words: Word[], breathAt: number | null, endMs: number):
   blocks.forEach((b, i) => {
     const last = b.words[b.words.length - 1].endMs;
     const next = blocks[i + 1];
+    if (next) next.showMs = Math.max(next.showMs, last + 60); // the card before keeps its last word to the end
     let hide = next ? next.showMs : Math.min(endMs, last + SUB.tailMs);
-    if (next && next.words[0].startMs - last >= SUB.silenceMs) hide = last + SUB.tailMs; // silence: empty screen
-    if (breathAt !== null && b.showMs < breathAt) hide = Math.min(hide, breathAt);
-    b.hideMs = Math.max(b.showMs + 200, hide);
+    if (next && next.words[0].startMs - last >= SUB.silenceMs) hide = last + SUB.tailMs; // real silence: empty
+    b.hideMs = Math.max(b.showMs + 200, last + 60, hide);
   });
   return blocks;
 };
@@ -125,13 +146,21 @@ const SentenceView: React.FC<{ b: Block }> = ({ b }) => {
       }}
       lang={b.rtl ? "ar" : "uz"}
     >
-      {b.words.map((w, i) => {
+      {units(b.words).map((u, ui) => (
+        <span key={ui} style={{ whiteSpace: "nowrap", display: "inline-flex", columnGap: SUB.gap }}>
+          {u.map((w, i) => <WordView key={i} w={w} b={b} frame={frame} fps={fps} />)}
+        </span>
+      ))}
+    </div>
+  );
+};
+
+const WordView: React.FC<{ w: Word; b: Block; frame: number; fps: number }> = ({ w, b, frame, fps }) => {
         const at = ((w.startMs - b.showMs) / 1000) * fps;
         const p = interpolate(frame, [at, at + SUB.fade], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         const blur = SUB.blur * (1 - p);
         return (
           <span
-            key={i}
             style={{
               whiteSpace: "nowrap",
               opacity: SUB.dim + (1 - SUB.dim) * p,
@@ -143,9 +172,6 @@ const SentenceView: React.FC<{ b: Block }> = ({ b }) => {
             {w.text}
           </span>
         );
-      })}
-    </div>
-  );
 };
 
 export const Subtitles: React.FC<{ words: Word[]; breathAt: number | null; endMs: number }> = ({ words, breathAt, endMs }) => {

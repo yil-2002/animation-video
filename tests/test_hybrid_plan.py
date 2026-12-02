@@ -117,7 +117,7 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
     assert props["_meta"]["style_v"] == 8 and props["brand"] == "siroat_eshigi" and props["words"]
     assert "endCta" not in props
     assert [w["text"] for w in props["words"] if w["highlight"]] == ["duo,"]  # planner words only
-    assert props["durationMs"] >= props["words"][-1]["endMs"] + 1600
+    assert props["durationMs"] >= props["words"][-1]["endMs"] + 1600 and "breath" not in props
 
 
 def test_planner_answer_without_scenes_still_makes_a_reel(tmp_path: Path):
@@ -137,3 +137,40 @@ def test_planner_answer_without_scenes_still_makes_a_reel(tmp_path: Path):
     assert "scenes made from the phrases" in buf.getvalue()
     assert 4 <= len(c["scenes"]) <= 6 and c["scenes"][0]["bg_prompt"] == "a calm field"
     assert all(BEATS[s["end_i"]]["end"] - BEATS[s["start_i"]]["start"] <= 11 for s in c["scenes"])
+
+
+def test_clip_never_ends_on_a_new_example():
+    beats = [{"i": i, "start": i * 3.0, "end": i * 3.0 + 2.8, "text": "gap davomi."} for i in range(30)]
+    beats[11]["text"] = "Bilasizmi shuning neʼmatligini?"
+    beats[12]["text"] = "Mana hozir har yoqdan keldinglar-a?"
+    beats[13]["text"] = "Kim adirdan tushdi, kim boshqa joydan keldi?"
+    a, z = run._widen(6, 11, beats)
+    assert z == 11 and a < 6  # grows backwards, never into "Mana hozir..."
+    assert run._NEW_TOPIC.match("Endi qarang, bir odam") and run._NEW_TOPIC.match("Masalan, uyga")
+    assert not run._NEW_TOPIC.match("Shukr qiling.")
+
+
+def test_pilot_mishearings_fixed():
+    def W(*ts):
+        return [{"text": t, "start": k * 0.4, "end": k * 0.4 + 0.35} for k, t in enumerate(ts)]
+
+    ws = W("kuyovingiz", "yuz", "foiz", "xotirjam,", "ahli", "ayolini", "adirdan", "koʻchdi,", "bolachaqangiz")
+    g = run._guard([w["text"] for w in ws], ws)
+    assert g[0] == "Koʻnglingiz" and g[5] == "oilasini" and g[7] == "tushdi," and g[8] == "bola-chaqangiz", g
+    assert run.SPELL_V == 7
+    assert "sinonim" in run.FIX_PROMPT and "koʻnglingiz" in run.FIX_PROMPT
+
+
+def test_key_words_match_the_corrected_captions():
+    assert run._is_highlight("ofiyatda", ["afiyatta"]) and run._is_highlight("gʻanimat?", ["qaniymat"])
+    assert not run._is_highlight("uyga", ["afiyatta"])
+
+
+def test_life_scenes_use_universal_templates():
+    data = {"clips": [{"start_i": 0, "end_i": 14, "scenes": [
+        {"start_i": 0, "end_i": 4, "template": "nonsense"}, {"start_i": 5, "end_i": 9, "template": "nonsense"},
+        {"start_i": 10, "end_i": 14}]}]}
+    c = run._scenes_to_beats(data, BEATS)["clips"][0]
+    assert {s["template"] for s in c["scenes"]} <= set(run.UNIVERSAL)
+    assert "FAQAT gapda aynan shu ma'no" in run.PLAN_PROMPT and "kamida 4 xil" not in run.PLAN_PROMPT
+    assert "TOP SAFE ZONE" in run.beat_prompt({}, {"prompt": "x", "template": "dua_light"})

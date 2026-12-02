@@ -29,10 +29,11 @@ export const useProgress = (): number => {
 
 // the AI background: a slow push-in (the hero layer moves 1.02-1.05x more -> 2.5D depth)
 export const BG_ZOOM = 0.035;
-export const Background: React.FC<{ file: string; origin?: string; shiftX?: number; zoom?: number }> = ({
+export const Background: React.FC<{ file: string; origin?: string; shiftX?: number; shiftY?: number; zoom?: number }> = ({
   file,
   origin = "50% 55%",
   shiftX = 0,
+  shiftY = 0,
   zoom = BG_ZOOM,
 }) => {
   const p = useProgress();
@@ -42,7 +43,7 @@ export const Background: React.FC<{ file: string; origin?: string; shiftX?: numb
         src={src(file)}
         style={{
           width: W, height: H, objectFit: "cover", transformOrigin: origin,
-          transform: `translateX(${shiftX}px) scale(${1 + zoom * p})`,
+          transform: `translate(${shiftX}px, ${shiftY}px) scale(${1 + zoom * p})`,
         }}
       />
     </AbsoluteFill>
@@ -167,3 +168,11 @@ export const rnd = (seed: number, k: number): number => {
   const x = Math.sin(seed * 9301 + k * 49297) * 233280;
   return x - Math.floor(x);
 };
+
+// the top 0-16 % stays a calm dark sky: the arch logo (y 8.5 %) never sits on a sun, moon or bright dome
+export const TopSafeZone: React.FC = () => (
+  <AbsoluteFill style={{ pointerEvents: "none" }}>
+    <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: Math.round(0.2 * H),
+      background: "linear-gradient(to bottom, rgba(6,16,15,0.88) 0%, rgba(6,16,15,0.62) 45%, rgba(6,16,15,0) 100%)" }} />
+  </AbsoluteFill>
+);

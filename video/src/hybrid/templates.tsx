@@ -240,7 +240,8 @@ const DuaLight: React.FC<{ s: Scene }> = ({ s }) => {
   const heroH = 700;
   return (
     <AbsoluteFill>
-      <Background file={s.bg} zoom={0.03} origin="50% 35%" />
+      {/* the whole picture sits ~7 % lower: its sun / moon / dome top leaves the logo's safe zone */}
+      <Background file={s.bg} zoom={0.03} origin="50% 35%" shiftY={140} />
       <AbsoluteFill style={{ mixBlendMode: "screen", pointerEvents: "none" }}>
         {[-1, 0, 1].map((k) => {
           const flick = 0.75 + 0.25 * noise2D(`dl${s.seed}`, k, frame / 45);

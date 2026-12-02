@@ -252,7 +252,8 @@ jobs:
             python pipeline/tg_send.py --text "SIROAT ESHIGI bot ulandi ✅ Har kungi reel shu yerga keladi."
             git fetch -q --depth 1 origin previews && mkdir -p /tmp/pv && git --work-tree=/tmp/pv checkout -q FETCH_HEAD -- .
             last=$(ls -d /tmp/pv/run-* | sort -t- -k2 -n | tail -1)
-            python pipeline/tg_send.py --video "$(ls $last/*.mp4 | head -1)"
+            cap="$(cat "$last/caption.txt" 2>/dev/null || echo "Sinov: oxirgi reel")"
+            python pipeline/tg_send.py --video "$(ls $last/*.mp4 | head -1)" "$cap"
             exit 0
           fi
           if [ -n "${{ inputs.flow }}" ]; then exit 0; fi

@@ -259,6 +259,12 @@ FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so
    + "qiynaysiz?" ("Namuncha oʻzingizni qiynaysiz?"). Gap qismini tashlab ketgan qisqa bo'lak ("sis.", "da")
    ko'rsang, aytilgan to'liq so'zni yoz. So'roq yuklamasi -mi so'zga qo'shib yoziladi: "boʻlmay" + "mi?" ->
    "boʻlmaymi?" + "-".
+   QAT'IY: ma'ruzachining so'zini HECH QACHON sinonim yoki qayta ifoda bilan almashtirma ("sogʻlom" ni "xasta
+   boʻlmay" ga aylantirma, "tushdi" ni "koʻchdi" ga aylantirma). Lekin Whisper fonetik yaqin, ammo gap ma'nosiga
+   zid so'z yozgan bo'lsa, kontekstdan asl so'zni albatta tikla va "restored" ga yoz: "kuyovingiz yuz foiz
+   xotirjam" -> "koʻnglingiz yuz foiz xotirjam", "ahli ayolini" -> "ahli oilasini", "adirdan koʻchdi" (kelish
+   haqida) -> "adirdan tushdi", "uyida turibdi" (eshitilgani "uyingiz joyida") -> "uyingiz joyida turibdi".
+   Juft so'zlar chiziqcha bilan: "bolachaqangiz" -> "bola-chaqangiz", "ota ona" -> "ota-ona".
 2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: tokenlarni birlashtirma, tashlab ketma
    (qo'shilib ketgan so'zni bitta token ichida bo'sh joy bilan ajratish mumkin).
    Tinish belgilarini so'zga yopishtirib qoldir.
@@ -334,9 +340,13 @@ _MISHEARD = {"kusli": "qushni", "kushni": "qushni", "kaldi": "holda", "kayaqa": 
              "xolat": "holat", "xolda": "holda", "xamma": "hamma", "xech": "hech", "rizkini": "rizqini",
              "ikintisi": "ikkinchisi", "ikinchisi": "ikkinchisi", "ikkintisi": "ikkinchisi", "ikinchi": "ikkinchi",
              "insanini": "insonni", "insanni": "insonni", "nankor": "nonkoʻr", "nonkor": "nonkoʻr",
-             "nankorlik": "nonkoʻrlik"}
+             "nankorlik": "nonkoʻrlik", "bolachaqangiz": "bola-chaqangiz", "bolachaqa": "bola-chaqa",
+             "bolachaqasi": "bola-chaqasi"}
 # two Whisper tokens that are one mis-heard word: ("to", "tort") -> ("toʻrtta", "-")
-_BIGRAMS = {("to", "tort"): ("toʻrtta", "-"), ("to", "tortta"): ("toʻrtta", "-")}
+_BIGRAMS = {("to", "tort"): ("toʻrtta", "-"), ("to", "tortta"): ("toʻrtta", "-"),
+            # phonetic neighbours that contradict the sentence (2026-12-02 pilot)
+            ("kuyovingiz", "yuz"): ("koʻnglingiz", "yuz"), ("ahli", "ayolini"): ("ahli", "oilasini"),
+            ("adirdan", "kochdi"): ("adirdan", "tushdi")}
 # a question / emphasis particle Whisper writes as its own token: glued to its word ("boʻlmay" + "mi?" ->
 # "boʻlmaymi?"), so a caption page never starts with a lone "mi?"
 _CLITIC = re.compile(r"^-?(mi|mikan|chi)([?.!,…:;]*)$", re.I)
@@ -494,7 +504,7 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
     return out[::-1]
 
 
-SPELL_V = 6  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_V = 7  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
 
 
 def _restored_ok(new: str, old: str) -> bool:
@@ -526,14 +536,22 @@ def _reorder_ok(k: int, raw: list[str], ws: list[dict], restored: set[int]) -> b
 
 
 def _bigrams(texts: list[str], ws: list[dict]) -> list[str]:
+    """Two Whisper tokens that are a known mishearing: merged into one word ("to" + "tort" -> "toʻrtta" + "-") or
+    both replaced ("ahli ayolini" -> "ahli oilasini"); each token keeps its own punctuation."""
     out = list(texts)
+    key = lambda t: t.lower().translate(_APOS)  # noqa: E731
     for k in range(len(ws) - 1):
-        pair = (ws[k]["text"].lower().strip(".,!?"), ws[k + 1]["text"].lower().strip(".,!?"))
+        pair = (key(ws[k]["text"]), key(ws[k + 1]["text"]))
         if pair in _BIGRAMS and not is_arabic(out[k]):
             a, b = _BIGRAMS[pair]
-            post = re.search(r"[.,!?…:;]*$", ws[k + 1]["text"]).group(0)
-            out[k] = ((a[:1].upper() + a[1:]) if ws[k]["text"][:1].isupper() else a) + post
-            out[k + 1] = b
+            cap = lambda x, src: (x[:1].upper() + x[1:]) if src[:1].isupper() else x  # noqa: E731
+            post = lambda t: re.search(r"[.,!?…:;]*$", t).group(0)  # noqa: E731
+            if b == "-":
+                out[k] = cap(a, ws[k]["text"]) + post(ws[k + 1]["text"])
+                out[k + 1] = b
+            else:
+                out[k] = cap(a, ws[k]["text"]) + post(ws[k]["text"])
+                out[k + 1] = b + post(ws[k + 1]["text"])
     return out
 
 
@@ -741,19 +759,23 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 1) {n} ta mustaqil parcha tanla ({min_s}-{max_s} s). BIRINCHI IBORA – HOOK: savol, kutilmagan da'vo,
    ogohlantirish, "siz"ga murojaat yoki aniq hayotiy holat bilan boshlanadigan gap. Oldingi gapning davomi
    ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
-   tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
+   tugasin. Parcha faqat TUGALLANGAN xulosa yoki ritorik savol bilan tugaydi; yangi misol/mavzu boshlaydigan gap
+   ("Mana hozir...", "Endi qarang...", "Masalan...") parcha oxiriga kirmaydi. Siyosiy, bahsli yoki kontekstsiz
+   noto'g'ri tushuniladigan joylarni olma.
 2) Parchani 5-6 ta MANTIQIY METAFORA SAHNAGA bo'l: har sahna 6-9 soniya, ketma-ket iboralar, bo'shliqsiz va
    ustma-ust tushmasdan (1-sahna start_i = parcha start_i, oxirgi sahna end_i = parcha end_i). Sahna = bitta fikr
    va uning bitta ko'rinadigan metaforasi. Har sahna uchun:
    - "start_i", "end_i": sahnadagi iboralar oralig'i.
-   - "template" – faqat shulardan biri, gap ma'nosiga mos:
-       parallax_contemplation – o'ylanish, ichki holat, yo'lning boshi: keng sokin manzara oldida qahramon;
-       pillars_drop – asoslar, uchta/ikkita narsa sanalganda, poydevor, mustahkamlik: ustunlar yuqoridan tushadi;
-       roots_growth – iymon/amal ildizi, sabrning mevasi, o'sish, kelajak: yer ostida oltin ildizlar, nihol o'sadi;
-       room_time_lapse – vaqt, umr, sabr, kunlar o'tishi, ilm: xonada yozayotgan qahramon, deraza ortida kun -> tun;
-       journey_walk – hayot yo'li, harakat, qaytish, safar: yo'l bo'ylab sokin yurayotgan qahramon;
-       dua_light – duo, tavba, shukr, Allohga yuzlanish, hidoyat: tungi masjid hovlisi, tepadan oltin nur.
-     Ketma-ket ikki sahnada bir xil template bo'lmasin; parchada kamida 4 xil template ishlatilsin.
+   - "template" – gap ma'nosiga mos. ODATIY (universal) shablonlar – hayotiy sahnalar (uy, oila, shukr,
+     xotirjamlik, muomala, ne'mat) uchun doim shulardan:
+       parallax_contemplation – o'ylanish, ichki holat, ne'mat haqida mulohaza: keng sokin manzara oldida qahramon;
+       room_time_lapse – uy, oila, vaqt, umr, kunlar o'tishi, ilm: xonada qahramon, deraza ortida kun -> tun;
+       journey_walk – hayot yo'li, harakat, qaytish, uyga borish, safar: yo'l bo'ylab sokin yurayotgan qahramon;
+       dua_light – duo, hamd, shukr, tavba, Allohga yuzlanish: tungi masjid hovlisi, tepadan oltin nur.
+     MAXSUS metafora shablonlari – FAQAT gapda aynan shu ma'no bo'lsa (har videoga majburan qo'yilmaydi):
+       pillars_drop – faqat poydevor / ustun / tayanch / "uchta narsa" sanab o'tilganda: ustunlar yuqoridan tushadi;
+       roots_growth – faqat ildiz / urug' / sabr bilan o'sish / meva haqida gapirilganda: oltin ildizlar, nihol.
+     Ketma-ket ikki sahnada bir xil template bo'lmasin.
    - "character_pose": back_standing | side_walking | desk_writing | field_contemplating | dua_hands | none.
      Moslik: room_time_lapse -> desk_writing, journey_walk -> side_walking, dua_light -> dua_hands,
      roots_growth -> none, parallax_contemplation / pillars_drop -> back_standing yoki field_contemplating.
@@ -922,6 +944,8 @@ POSE_OK = {  # which hero cut-out fits which template (the first one is the defa
     "dua_light": ["dua_hands"],
 }
 SCENE_MIN_S, SCENE_MAX_S, SCENE_MAX_N = 4.5, 10.5, 7
+# life scenes (home, family, gratitude, calm) use these; pillars_drop / roots_growth only when the planner chose them
+UNIVERSAL = ["parallax_contemplation", "room_time_lapse", "journey_walk", "dua_light"]
 
 
 def _scenes_to_beats(data, beats: list[dict]):
@@ -969,7 +993,7 @@ def _scenes_to_beats(data, beats: list[dict]):
                 out[lo:hi + 1] = [dict(keep, start_i=out[lo]["start_i"], end_i=out[hi]["end_i"],
                                        peak=bool(out[lo].get("peak") or out[hi].get("peak")))]
                 merged = True
-        tmpl_cycle = list(TEMPLATES)
+        tmpl_cycle = list(UNIVERSAL)
         # a too-long scene (a weak plan, or _widen grew the clip): split at the sentence end nearest its middle;
         # the new half gets the template the reel uses least (and its own calm default place)
         while len(out) < SCENE_MAX_N - 1:
@@ -990,7 +1014,7 @@ def _scenes_to_beats(data, beats: list[dict]):
         for k, sc in enumerate(out):
             t = sc.get("template") if sc.get("template") in TEMPLATES else tmpl_cycle[k % len(tmpl_cycle)]
             if k and t == c["scenes"][-1]["template"]:  # never the same template twice in a row
-                t = next(x for x in tmpl_cycle[k % 6:] + tmpl_cycle if x != t)
+                t = next(x for x in tmpl_cycle[k % 4:] + tmpl_cycle if x != t)
             pose = sc.get("character_pose", sc.get("pose"))
             pose = pose if pose in POSE_OK[t] else POSE_OK[t][0]
             peak = bool(sc.get("peak") is True and not peak_seen)
@@ -1010,8 +1034,7 @@ def _scenes_to_beats(data, beats: list[dict]):
     return data
 
 
-AUTO_ORDER = ["parallax_contemplation", "roots_growth", "journey_walk", "room_time_lapse", "pillars_drop",
-              "dua_light"]
+AUTO_ORDER = ["parallax_contemplation", "journey_walk", "room_time_lapse", "dua_light"]
 
 
 def _auto_scenes(c: dict, a: int, z: int, beats: list[dict]) -> list[dict]:
@@ -1079,26 +1102,35 @@ def _fill_missing(data: dict, beats: list[dict]) -> dict:
 
 
 WIDEN_S = (35.0, 50.0)  # a too-short clip (Groq fallback: 11-25 s) is widened to this, on sentence edges
+# a sentence that opens a new example or topic never joins the END of a clip (it would be cut off unfinished)
+_NEW_TOPIC = re.compile(r"^\W*(mana|endi|masalan|misol|aytaylik|qarang|qarangki|bir kuni|hozir|keyin|keyingi|"
+                        r"ikkinchi|uchinchi|yana bir|boshqa bir|kim\b)", re.I)
 
 
 def _widen(a: int, z: int, beats: list[dict], lo: float = WIDEN_S[0], hi: float = WIDEN_S[1]) -> tuple[int, int]:
     """Grow beats[a..z] to lo-hi seconds without cutting a sentence: start on a sentence start, end on a sentence
     end, add whole sentences after it (then before it); only when the transcript has no punctuation to go by,
-    phrase by phrase."""
+    phrase by phrase. A sentence that opens a new example / topic ("Mana hozir...", "Endi qarang...",
+    "Masalan...") is never added after the clip: the clip stays on its finished thought and grows backwards."""
     n = len(beats)
     span = lambda x, y: beats[y]["end"] - beats[x]["start"]  # noqa: E731
     ends = lambda k: bool(_SENT_END.search(beats[k]["text"].strip()))  # noqa: E731
+    starts_new = lambda k: bool(_NEW_TOPIC.match(beats[k]["text"]))  # noqa: E731
     k = a
     while k > 0 and not ends(k - 1) and span(k - 1, z) <= hi and a - k < 8:
         k -= 1
     if k == 0 or ends(k - 1):
         a = k
     k = z
-    while k + 1 < n and not ends(k) and span(a, k + 1) <= hi and k - z < 8:
+    while k + 1 < n and not ends(k) and span(a, k + 1) <= hi and k - z < 8 and not starts_new(k + 1):
         k += 1
     if ends(k):
         z = k
-    while span(a, z) < lo and z + 1 < n:  # whole sentences after the clip
+    blocked = False
+    while span(a, z) < lo and z + 1 < n:  # whole sentences after the clip (never a new example)
+        if starts_new(z + 1):
+            blocked = True
+            break
         k = z + 1
         while k + 1 < n and not ends(k) and span(a, k + 1) <= hi:
             k += 1
@@ -1112,8 +1144,8 @@ def _widen(a: int, z: int, beats: list[dict], lo: float = WIDEN_S[0], hi: float 
         if span(k, z) > hi or (k > 0 and not ends(k - 1)):
             break
         a = k
-    while span(a, z) < lo and z + 1 < n and span(a, z + 1) <= hi:  # no punctuation left: phrase by phrase
-        z += 1
+    while not blocked and span(a, z) < lo and z + 1 < n and span(a, z + 1) <= hi and not starts_new(z + 1):
+        z += 1  # no punctuation left: phrase by phrase
     return a, z
 
 
@@ -1181,7 +1213,10 @@ def hook_beat(clip: dict) -> dict | None:
 
 PICK_PROMPT = """Sen Instagram Reels muharririsan. Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 Reels uchun {min_s}-{max_s} soniyalik 5 ta ENG YAXSHI nomzod parchani top (bir-biriga kirmasin). Har biri gap
-boshidan boshlansin, nuqta bilan tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
+boshidan boshlansin, nuqta bilan tugasin. YAKUN QOIDASI: parcha faqat TUGALLANGAN xulosa yoki ritorik savol bilan
+tugasin ("Bilasizmi shuning ne'matligini?"); yangi misol yoki yangi mavzu boshlaydigan gap ("Mana hozir...",
+"Endi qarang...", "Masalan...", "Kim ... keldi?") parcha OXIRIGA hech qachon kirmasin – parcha undan oldin tugaydi.
+Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
 Tomoshabin: 18-44 yoshli (asosan 25-34) o'zbek yoshlari – ish, qarz, oila, sinov va charchoq bilan yashayotgan
 shahar odami. Eng yaxshi ishlagan reel: "Sen yomon deb o'ylagan narsang orqasida yaxshilik bor" – tasalli beruvchi,
 "sen"ga to'g'ridan gapiruvchi, hamma o'zini topadigan fikr; odamlar uni og'ir damdagi yaqiniga yuborgan va saqlagan.
@@ -2011,10 +2046,22 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
 
 # ------------------------------------------------------------------ 7
 def _is_highlight(word: str, hl: list[str]) -> bool:
+    """A caption word is one of the planner's key words: same word, close spelling, or the same sound skeleton
+    (the planner writes them as Whisper heard them: "afiyatta" -> caption "ofiyatda")."""
     import difflib
 
     w = word.lower().strip(",.!?«»\"")
-    return any(w == h or (len(w) > 3 and difflib.SequenceMatcher(None, w, h).ratio() > 0.75) for h in hl)
+    if not w:
+        return False
+    # sound skeleton, looser than the spelling guard's: also g/q/k and a glide y fall together (gʻanimat ~ qaniymat)
+    skel = lambda t: _sound(t)[1].replace("g", "k").replace("y", "")  # noqa: E731
+    sw = skel(w)
+    for h in hl:
+        if w == h or (len(w) > 3 and difflib.SequenceMatcher(None, w, h).ratio() > 0.75):
+            return True
+        if len(w) >= 5 and difflib.SequenceMatcher(None, sw, skel(h)).ratio() >= 0.85:
+            return True
+    return False
 
 
 def voice_envelope(audio: Path, t0: float, dur: float):
@@ -2654,9 +2701,8 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
              **({"hook": {"text": clip["hook_title"], "ms": CFG.get("hook_title_ms", 2800)}} if clip.get("hook_title") else {}),
              "cover": {"title": clip.get("cover_title") or clip.get("hook_title") or clip.get("title", ""),
                        "speaker": CFG["speaker"]}}
-    if (br := hybrid_scene.breath(words, scenes)):
-        props = hybrid_scene.apply_breath(props, br)
-        print(f"hybrid: visual breath {br['durMs']} ms at {br['atMs'] / 1000:.1f}s", flush=True)
+    # no artificial pause in the voice (2026-12-02: it cut a word mid-sentence): the captions rest only in the
+    # speaker's own silences of 1.2 s+ and after the last sentence (Subtitles.tsx)
     props["_meta"] = {"source": v["url"], "t0": t0, "t1": t1, "title": clip.get("hook_title") or clip.get("title", ""),
                       "caption": clip.get("caption", ""), "cold_open": clip.get("cold_open", []),
                       "hook_frame": hooked, "shot_mix": shot_mix(clip), "cover_style": "scene0",

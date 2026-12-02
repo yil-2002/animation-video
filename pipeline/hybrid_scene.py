@@ -6,7 +6,7 @@
     room_time_lapse -> the green window panes keyed out (a transparent PNG + the window box; the live sky goes
     behind it), every template -> a calm default when nothing is found.
 - scenes_from_beats(...): the per-phrase output beats of build_props grouped into the reel's 5-6 scenes.
-- breath(...): a 1.5-2 s caption-free pause after a recited Arabic quote (or the strongest metaphor).
+(No artificial pause in the voice: the captions rest only in the speaker's own 1.2 s+ silences - Subtitles.tsx.)
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from PIL import Image
 W, H = 1080, 1920
 DEFAULT_GROUND = 0.48  # roots_growth: ground line share of the height
 DEFAULT_FLOOR = 0.60  # pillars_drop: terrace line
-BREATH_MS = 1700
 
 
 def _rows(img: Image.Image) -> np.ndarray:
@@ -110,42 +109,3 @@ def scenes_from_beats(out_beats: list[dict], plan_by_i: dict[int, dict], public:
         sc["seed"] = k
         sc.pop("_scene")
     return scenes
-
-
-def breath(words: list[dict], scenes: list[dict], dur_ms: int = BREATH_MS) -> dict | None:
-    """Where the reel takes its 1.5-2 s visual breath: right after the first recited Arabic run, else at the end
-    of the strongest (peak) scene; never in the last 3 s. None = no breath."""
-    import re
-
-    arab = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
-    at = None
-    for k, w in enumerate(words):
-        if arab.search(w["text"]) and (k + 1 == len(words) or not arab.search(words[k + 1]["text"])):
-            at = w["endMs"] + 120
-            break
-    if at is None:
-        peak = next((s for s in scenes if s.get("peak")), None)
-        if peak is not None and peak is not scenes[-1]:
-            at = peak["endMs"]
-    total = scenes[-1]["endMs"] if scenes else 0
-    if at is None or at > total - 3000:
-        return None
-    return {"atMs": int(at), "durMs": dur_ms}
-
-
-def apply_breath(props: dict, br: dict) -> dict:
-    """Shift everything after the breath point by its length (the voice pauses, the picture keeps moving)."""
-    at, d = br["atMs"], br["durMs"]
-    for w in props["words"]:
-        if w["startMs"] >= at:
-            w["startMs"] += d
-            w["endMs"] += d
-    for s in props["scenes"]:  # scenes keep tiling the timeline: the one running at the breath holds through it
-        if s["startMs"] >= at:
-            s["startMs"] += d
-            s["endMs"] += d
-        elif s["endMs"] >= at:
-            s["endMs"] += d
-    props["durationMs"] += d
-    props["breath"] = br
-    return props
