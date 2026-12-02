@@ -242,13 +242,22 @@ FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so
    (to'liq: عَنْ عُمُرِهِ فِيمَا أَفْنَاهُ، وَعَنْ شَبَابِهِ فِيمَا أَبْلَاهُ، وَعَنْ مَالِهِ مِنْ أَيْنَ اكْتَسَبَهُ وَفِيمَا أَنْفَقَهُ،
    وَعَنْ عِلْمِهِ مَاذَا عَمِلَ فِيهِ). Bitta tokenga bir nechta arabcha so'z yozish mumkin (bo'sh joy bilan); arabcha
    so'zlar tokenlardan kam bo'lsa ortiqcha tokenga "-" yoz. Faqat arab harflari – lotincha transliteratsiya,
-   "~" yoki boshqa belgi YOZMA. Matnni aniq bilmasang ham eng yaqin mashhur asl matnni yoz. Bu tokenlarning
+   "~" yoki boshqa belgi YOZMA. Matnni aniq bilmasang ham eng yaqin mashhur asl matnni yoz. Mustaqil arabcha
+   jumla (hadis/oyat/duo iqtibosi) HECH QACHON lotincha qolmasin: "afala akuna abdan shakura" ->
+   "أَفَلَا أَكُونُ عَبْدًا شَكُورًا". Faqat o'zbek nutqiga singib ketgan duo-iboralar ("sallallohu alayhi vasallam",
+   "roziyallohu anha", "inshaalloh") lotincha qoladi. Bu tokenlarning
    raqamlarini "arabic" ga yoz. Undan oldingi o'zbekcha gap ikki nuqta bilan tugasin ("Asarlarda keltiriladi:").
    "Alloh", "Rasululloh", "inshaalloh" kabi o'zbek nutqidagi so'zlar arabcha parcha emas.
    SO'Z TARTIBI: Whisper so'zlarni almashtirib yoki takrorlab yozgan bo'lsa ("Qimor insonni qiyomatda insanini
    ahvolga qiyin" -> "Qimor insonni qiyomatda qiyin ahvolga solib qoʻyadi"), gapni to'g'ri tartibda o'sha
    tokenlar ustiga qayta yoz (tushib qolgan so'zni qo'shni token ichiga bo'sh joy bilan qo'sh) va raqamlarini
    "restored" ga yoz. Sanoq: "to tort" -> "toʻrtta" + "-", "Ikintisi" -> "Ikkinchisi".
+   Whisper qattiq buzgan joylarni gap maʼnosidan albatta tikla va "restored" ga yoz (bular sinonim emas, aytilgan
+   so'zning o'zi): "million-martabali da" -> "million marta" + "tilida", "nankor" -> "nonkoʻr",
+   "boʻladi qanchaga sarflayapti" -> "boʻladigan joyga sarflayapti", "oʻz oʻzingizni sis." -> "oʻzingizni"
+   + "qiynaysiz?" ("Namuncha oʻzingizni qiynaysiz?"). Gap qismini tashlab ketgan qisqa bo'lak ("sis.", "da")
+   ko'rsang, aytilgan to'liq so'zni yoz. So'roq yuklamasi -mi so'zga qo'shib yoziladi: "boʻlmay" + "mi?" ->
+   "boʻlmaymi?" + "-".
 2) "words" ro'yxati AYNAN {n} ta element bo'lsin, tartib o'sha: tokenlarni birlashtirma, tashlab ketma
    (qo'shilib ketgan so'zni bitta token ichida bo'sh joy bilan ajratish mumkin).
    Tinish belgilarini so'zga yopishtirib qoldir.
@@ -276,7 +285,7 @@ def _sound(w: str) -> tuple[str, str]:
     fall together: q/k/x/h, sh/s, ch/c, ng/n, oʻ/u, gʻ/g, any vowel, doubled letters."""
     w = w.lower()
     for a, b in (("oʻ", "u"), ("o'", "u"), ("o‘", "u"), ("o`", "u"), ("gʻ", "g"), ("g'", "g"), ("g‘", "g"),
-                 ("g`", "g"), ("sh", "s"), ("ch", "c"), ("ng", "n")):
+                 ("g`", "g"), ("sh", "s"), ("ch", "c"), ("ng", "n"), ("z", "s")):
         w = w.replace(a, b)
     w = re.sub(r"[^a-z]", "", w.replace("q", "k").replace("x", "k").replace("h", "k"))
     w = re.sub(r"(.)\1+", r"\1", w)
@@ -293,6 +302,11 @@ def _faithful(new: str, old: str) -> str:
         return new
     a, b = new.lower().translate(_APOS), old.lower().translate(_APOS)
     if len(b) < 3 or a.replace(" ", "") == b:
+        return new
+    # Whisper kept only the tail of the spoken word ("sis." for "qiynaysiz."): same word, the fix restores it
+    (ca, fa), (cb, fb) = _sound(new.split()[-1]), _sound(old)
+    if len(b) <= 4 and cb and len(ca) > len(cb) and ca.endswith(cb) and b not in _VOCAB \
+            and len(new.split()[-1].translate(_APOS)) >= 2 * len(b):
         return new
     # Whisper already wrote a real key word (or its suffixed form, farzand+ingiz): never swap it (shukr->sabr)
     if b in _VOCAB or any(len(v) >= 4 and b.startswith(v) for v in _VOCAB):
@@ -318,9 +332,24 @@ def _faithful(new: str, old: str) -> str:
 _MISHEARD = {"kusli": "qushni", "kushni": "qushni", "kaldi": "holda", "kayaqa": "qayoqqa", "kayoqqa": "qayoqqa",
              "xolat": "holat", "xolda": "holda", "xamma": "hamma", "xech": "hech", "rizkini": "rizqini",
              "ikintisi": "ikkinchisi", "ikinchisi": "ikkinchisi", "ikkintisi": "ikkinchisi", "ikinchi": "ikkinchi",
-             "insanini": "insonni", "insanni": "insonni"}
+             "insanini": "insonni", "insanni": "insonni", "nankor": "nonkoʻr", "nonkor": "nonkoʻr",
+             "nankorlik": "nonkoʻrlik"}
 # two Whisper tokens that are one mis-heard word: ("to", "tort") -> ("toʻrtta", "-")
 _BIGRAMS = {("to", "tort"): ("toʻrtta", "-"), ("to", "tortta"): ("toʻrtta", "-")}
+# a question / emphasis particle Whisper writes as its own token: glued to its word ("boʻlmay" + "mi?" ->
+# "boʻlmaymi?"), so a caption page never starts with a lone "mi?"
+_CLITIC = re.compile(r"^-?(mi|mikan|chi)([?.!,…:;]*)$", re.I)
+# famous recited Arabic quotes Whisper writes in Latin letters: restored even when the LLM pass missed them
+_KNOWN_ARABIC = [
+    (("afala akuna abdan shakura", "afala akunu abdan shakuran"), "أَفَلَا أَكُونُ عَبْدًا شَكُورًا"),
+    (("lain shakartum la azidannakum", "lain shakartum laazidannakum"), "لَئِنْ شَكَرْتُمْ لَأَزِيدَنَّكُمْ"),
+    (("innamal amalu binniyat", "innamal amolu binniyyat"), "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ"),
+    (("fa inna maal usri yusra", "inna maal usri yusra"), "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا"),
+    (("innallaha maas sobirin", "innallaha maas sabirin"), "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ"),
+    (("ala bizikrillahi tatmainnul qulub", "ala bi zikrillahi tatmainnul qulub"),
+     "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"),
+    (("hasbunallohu va nimal vakil", "hasbunallahu wa nimal wakil"), "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ"),
+]
 # Arabic script (a recited hadith / ayah restored by the spelling pass): shown right-to-left on its own line
 _ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 
@@ -397,6 +426,10 @@ def _join_split(ws: list[dict]) -> list[dict]:
             continue
         if t in ("-", "–"):
             continue
+        if out and (m := _CLITIC.match(t)) and re.search(r"\w$", out[-1]["text"]) and not is_arabic(out[-1]["text"]):
+            out[-1]["text"] += m.group(1).lower() + m.group(2)  # "boʻlmay" + "mi?" -> "boʻlmaymi?"
+            out[-1]["end"] = w["end"]
+            continue
         out.append(dict(w, text=t.lstrip("-") if len(t) > 1 else t))
     # the spelling pass split a merged word ("Agarsizlar" -> "Agar sizlar"): one caption word each, the token's
     # time shared by length
@@ -460,7 +493,7 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
     return out[::-1]
 
 
-SPELL_V = 5  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_V = 6  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
 
 
 def _restored_ok(new: str, old: str) -> bool:
@@ -503,6 +536,59 @@ def _bigrams(texts: list[str], ws: list[dict]) -> list[str]:
     return out
 
 
+def _clitics(texts: list[str]) -> list[str]:
+    """ "boʻlmay" + "mi?" -> "boʻlmaymi?" + "-" (the marker disappears in _join_split)."""
+    out = list(texts)
+    for k in range(1, len(out)):
+        m = _CLITIC.match(out[k].strip())
+        j = k - 1
+        while j >= 0 and out[j] == "-":
+            j -= 1
+        if m and j >= 0 and not is_arabic(out[j]) and re.search(r"\w$", out[j]):
+            out[j], out[k] = out[j] + m.group(1).lower() + m.group(2), "-"
+    return out
+
+
+def _put_arabic(out: list[str], k: int, m: int, arab: str) -> None:
+    """Arabic words over tokens k..k+m-1 (several per token if needed, "-" for spare tokens); the Uzbek words
+    before it end with a colon ("yo Oisha:")."""
+    aw = arab.split()
+    for i in range(m):
+        part = aw[i * len(aw) // m: (i + 1) * len(aw) // m]
+        out[k + i] = " ".join(part) if part else "-"
+    j = k - 1
+    while j >= 0 and out[j] == "-":
+        j -= 1
+    if j >= 0 and not is_arabic(out[j]):
+        out[j] = re.sub(r"[,;]?$", ":", out[j], count=1) if not re.search(r"[.!?:…]$", out[j]) else out[j]
+
+
+def _known_arabic(texts: list[str], ws: list[dict], quiet: bool = False) -> list[str]:
+    import difflib
+
+    out = list(texts)
+    skel = lambda t: _sound(t)[1]  # noqa: E731
+    for variants, arab in _KNOWN_ARABIC:
+        while True:  # best-matching window of tokens (a quote can occur more than once)
+            best = None
+            for latin in variants:
+                n, target = len(latin.split()), skel(latin)
+                for k in range(len(ws)):
+                    for m in (n, n - 1, n + 1):
+                        if m < 2 or k + m > len(ws) or any(is_arabic(out[j]) for j in range(k, k + m)):
+                            continue
+                        r = difflib.SequenceMatcher(None, skel("".join(w["text"] for w in ws[k:k + m])), target).ratio()
+                        if r >= 0.8 and (best is None or r > best[0] + 1e-9):
+                            best = (r, k, m)
+            if not best:
+                break
+            _, k, m = best
+            _put_arabic(out, k, m, arab)
+            if not quiet:
+                print(f"spelling: known Arabic quote restored at {k}-{k + m - 1}", flush=True)
+    return out
+
+
 def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset(),
            arabic: set[int] = frozenset()) -> list[str]:
     """Stay faithful to the voice: a "fix" that is a different word (not the same spoken word) is undone, unless
@@ -515,7 +601,7 @@ def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset(),
     for a, b in zip(raw, fixed):
         if a != b:
             print(f"spelling: kept '{b}' (not '{a}')", flush=True)
-    fixed = _bigrams(fixed, ws)
+    fixed = _known_arabic(_clitics(_bigrams(fixed, ws)), ws)
     return _sentence_case([t if t == "-" else _fix_token(t) for t in fixed])
 
 
@@ -541,6 +627,42 @@ def reference_text(vid: str) -> str:
     return text[:1500]
 
 
+ARABIC_PROMPT = """O'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so'zma-so'z raqamlangan. Ma'ruzachi arabcha
+oyat, hadis yoki duo IQTIBOS qilgan joyda Whisper uni lotin harflarida buzib yozadi (masalan "afala akuna abdan
+shakura", "An umrihi fima afnahu"). Shunday mustaqil arabcha jumlalarni top va har biri uchun mashhur asl
+matnni harakatlari bilan arab yozuvida yoz (masalan "أَفَلَا أَكُونُ عَبْدًا شَكُورًا"). O'zbek nutqiga singib
+ketgan iboralar ("sallallohu alayhi vasallam", "roziyallohu anha", "Alloh taolo", "inshaalloh", "alhamdulillah")
+arabcha iqtibos EMAS – ularni olma. O'zbekcha so'zlarni olma. Iqtibos bo'lmasa bo'sh ro'yxat qaytar.
+Faqat JSON: {{"spans": [{{"start": 12, "end": 15, "arabic": "..."}}]}}  (start/end – token raqamlari, ikkalasi ham kiradi)
+
+{tokens}"""
+_UZ_FORM = re.compile(r"[ʻ‘'`]|(lar|ning|dagi|ganda|yapti|moqda|dilar|ingiz)\W*$", re.I)
+
+
+def _arabic_pass(raw: list[str], ws: list[dict]) -> tuple[list[str], set[int]]:
+    """Second, focused LLM look when the spelling pass left a recited quote in Latin letters."""
+    out, got = list(raw), set()
+    try:
+        r = _loads_lenient(_ask_planner(ARABIC_PROMPT.format(
+            tokens="\n".join(f"{k}: {t}" for k, t in enumerate(raw))), strong=True))
+    except Exception as e:  # noqa: BLE001
+        print("spelling: arabic pass failed:", str(e)[:120], flush=True)
+        return out, got
+    for sp in r.get("spans", []) if isinstance(r, dict) else []:
+        try:
+            a, z, arab = int(sp["start"]), int(sp["end"]), str(sp["arabic"]).strip()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (0 <= a <= z < len(out)) or z - a > 20 or not is_arabic(arab) or re.search(r"[A-Za-z~]", arab):
+            continue
+        if any(is_arabic(out[j]) or _UZ_FORM.search(ws[j]["text"]) for j in range(a, z + 1)):
+            continue  # an Uzbek word inside: not a pure quote
+        _put_arabic(out, a, z - a + 1, arab)
+        got |= set(range(a, z + 1))
+        print(f"spelling: arabic pass restored {a}-{z}", flush=True)
+    return out, got
+
+
 def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str], set[int]] | None:
     """Gemini spelling pass over the clip's words, one corrected token per Whisper token – the timestamps
     stay exactly where Whisper put them. Returns (texts, key indices) or None (then the planner's fix is used)."""
@@ -555,7 +677,8 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
         r = _loads_lenient(_ask_planner(FIX_PROMPT.format(
             n=len(ws), tokens="\n".join(f"{k}: {w['text']}" for k, w in enumerate(ws)),
             paragraph=" ".join(w["text"] for w in ws),
-            reference=(f"\nManba matni (Telegram post / video tavsifi, tayanch sifatida): {ref}\n" if ref else ""))))
+            reference=(f"\nManba matni (Telegram post / video tavsifi, tayanch sifatida): {ref}\n" if ref else "")),
+            strong=True))
         fixed = [str(t).strip() for t in r.get("words", [])]
         if fixed and len(fixed) != len(ws) and all(fixed):
             aligned = _align(fixed, ws)  # one token too many / too few: map it back instead of dropping it all
@@ -571,8 +694,11 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
     except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
         print("spelling pass failed:", str(e)[:160], flush=True)
         return None
+    if not any(is_arabic(t) for t in fixed) and not any(is_arabic(t) for t in _known_arabic(fixed, ws, quiet=True)):
+        fixed, more = _arabic_pass(fixed, ws)
+        arabic |= more
     raw, fixed = fixed, _guard(fixed, ws, restored, arabic)
-    undone = sum(a != b for a, b in zip(raw, fixed))
+    undone = sum(a != w["text"] and b.lower() == w["text"].lower() for a, b, w in zip(raw, fixed, ws))
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
           flush=True)
@@ -675,7 +801,7 @@ IBORALAR:
 """
 
 
-def _ask_groq_text(prompt: str) -> str:
+def _ask_groq_text(prompt: str, temperature: float = 0.6) -> str:
     from groq import Groq
 
     client = Groq()
@@ -700,34 +826,36 @@ def _ask_groq_text(prompt: str) -> str:
         prompt = head + sep + "\n".join(cut)
         print(f"planner: groq sees {len(cut)}/{len(lines)} phrases", flush=True)
     r = client.chat.completions.create(model=model, response_format={"type": "json_object"},
-                                       messages=[{"role": "user", "content": prompt}], temperature=0.6)
+                                       messages=[{"role": "user", "content": prompt}], temperature=temperature)
     return r.choices[0].message.content
 
 
-def _ask_planner(prompt: str) -> str:
+def _ask_planner(prompt: str, strong: bool = False) -> str:
+    """strong=True (word-exact spelling / Arabic restoring): the lite Gemini model writes poor Uzbek and no Arabic,
+    so after the main model Groq answers first and the lite model is only the last resort."""
     if CFG["planner"] == "gemini":
         from google.genai import types
 
         last = None
-        models = [CFG["gemini_text_model"]] + CFG.get("gemini_planner_fallbacks", [])
-        for model in dict.fromkeys(models):
-            for key in _KEYS:  # quotas are per key and per model; yesterday's busy day must not stop today's reel
-                for wait in (0, 30, 90):  # 503 "model overloaded" is temporary – wait instead of downgrading
-                    time.sleep(wait)
-                    try:
-                        r = _client(key).models.generate_content(
-                            model=model, contents=prompt,
-                            config=types.GenerateContentConfig(response_mime_type="application/json",
-                                                               max_output_tokens=60000))
-                        if not r.text:  # empty answer (cut by token limit / filtered) – try again, not crash
-                            why = getattr((r.candidates or [None])[0], "finish_reason", "?")
-                            raise RuntimeError(f"empty response ({why}) 503")
-                        return r.text
-                    except Exception as e:  # noqa: BLE001
-                        last = e
-                        print(f"planner: {model} failed: {str(e)[:90]}", flush=True)
-                        if "503" not in str(e) and "UNAVAILABLE" not in str(e):
-                            break
+        main = [CFG["gemini_text_model"]]
+        lite = [m for m in CFG.get("gemini_planner_fallbacks", []) if m not in main]
+        if strong and os.environ.get("GROQ_API_KEY"):
+            try:
+                return _ask_gemini_models(main, prompt, types)
+            except Exception as e:  # noqa: BLE001
+                last = e
+            try:
+                return _ask_groq_text(prompt, temperature=0.2)  # word-exact work: little creativity
+            except Exception as e:  # noqa: BLE001
+                print("planner: groq failed:", str(e)[:120], flush=True)
+                last = e
+            if not lite:
+                raise last
+            return _ask_gemini_models(lite, prompt, types)
+        try:
+            return _ask_gemini_models(main + lite, prompt, types)
+        except Exception as e:  # noqa: BLE001
+            last = e
         if os.environ.get("GROQ_API_KEY"):
             return _ask_groq_text(prompt)
         raise last
@@ -736,6 +864,31 @@ def _ask_planner(prompt: str) -> str:
     with anthropic.Anthropic().messages.stream(model=CFG["claude_model"], max_tokens=32000,
                                                messages=[{"role": "user", "content": prompt}]) as st:
         return st.get_final_message().content[0].text
+
+
+def _ask_gemini_models(models: list[str], prompt: str, types) -> str:
+    last: Exception = RuntimeError("no gemini model")
+    for model in dict.fromkeys(models):
+        for key in _KEYS:  # quotas are per key and per model; yesterday's busy day must not stop today's reel
+            for wait in (0, 30, 90):  # 503 "model overloaded" is temporary – wait instead of downgrading
+                time.sleep(wait)
+                try:
+                    r = _client(key).models.generate_content(
+                        model=model, contents=prompt,
+                        config=types.GenerateContentConfig(response_mime_type="application/json",
+                                                           max_output_tokens=60000))
+                    if not r.text:  # empty answer (cut by token limit / filtered) – try again, not crash
+                        why = getattr((r.candidates or [None])[0], "finish_reason", "?")
+                        raise RuntimeError(f"empty response ({why}) 503")
+                    if model != CFG["gemini_text_model"]:
+                        print(f"planner: answered by fallback {model}", flush=True)
+                    return r.text
+                except Exception as e:  # noqa: BLE001
+                    last = e
+                    print(f"planner: {model} failed: {str(e)[:90]}", flush=True)
+                    if "503" not in str(e) and "UNAVAILABLE" not in str(e):
+                        break
+    raise last
 
 
 def _loads_lenient(text: str):
