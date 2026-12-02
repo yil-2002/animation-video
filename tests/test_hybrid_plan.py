@@ -1,4 +1,5 @@
 """v8 planner: 5-6 metaphor scenes -> per-phrase beats, one picture per scene, empty-scene prompts."""
+import pytest
 import contextlib
 import io
 import json
@@ -11,8 +12,15 @@ BEATS = [{"i": i, "start": i * 3.0, "end": i * 3.0 + 2.8, "text": "so'z so'z" + 
          for i in range(60)]
 
 
+
+@pytest.fixture(autouse=True)
+def _v8_template_mode(monkeypatch):
+    """These tests cover the v8 one-template scenes (the fallback path); the v8.1 film is in test_film.py."""
+    monkeypatch.setattr(run, "FILM_MODE", False)
+
+
 def test_style_v8_and_empty_scene_prompts():
-    assert style_dna.STYLE_V == 8 and run.STYLE_V == 8
+    assert style_dna.STYLE_V >= 8 and run.STYLE_V == style_dna.STYLE_V
     p = run.beat_prompt({}, {"prompt": "a calm field at dusk", "template": "roots_growth", "hook_frame": True})
     assert "flat-vector" in p and "EMPTY SCENE" in p and "no person" in p and "ground line" in p
     assert "graphic-novel" not in p and "ink linework" not in p
@@ -62,7 +70,7 @@ def test_plan_end_to_end_with_widening(tmp_path: Path):
         p = run.plan(BEATS, d)
     c = p["clips"][0]
     span = BEATS[c["end_i"]]["end"] - BEATS[c["start_i"]]["start"]
-    assert 35 <= span <= 50 and p["style_v"] == 8
+    assert 35 <= span <= 50 and p["style_v"] == run.STYLE_V
     assert c["scenes"][0]["start_i"] == c["start_i"] and c["scenes"][-1]["end_i"] == c["end_i"]
     assert [b["i"] for b in c["beats"]] == list(range(c["start_i"], c["end_i"] + 1))
     assert 3 <= len(c["scenes"]) <= 7
@@ -116,7 +124,7 @@ def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypat
     assert {s["template"] for s in sc} >= {"dua_light", "room_time_lapse"}
     room = next(s for s in sc if s["template"] == "room_time_lapse")
     assert room["pose"] == "bashar/character/03_desk_writing_fg.png" and room["bg"].endswith(".jpg")
-    assert props["_meta"]["style_v"] == 8 and props["brand"] == "siroat_eshigi" and props["words"]
+    assert props["_meta"]["style_v"] == run.STYLE_V and props["brand"] == "siroat_eshigi" and props["words"]
     assert "endCta" not in props
     assert [w["text"] for w in props["words"] if w["highlight"]] == ["duo,"]  # planner words only
     assert props["durationMs"] >= props["words"][-1]["endMs"] + 1600 and "breath" not in props
@@ -175,7 +183,7 @@ def test_life_scenes_use_universal_templates():
         {"start_i": 10, "end_i": 14}]}]}
     c = run._scenes_to_beats(data, BEATS)["clips"][0]
     assert {s["template"] for s in c["scenes"]} <= set(run.UNIVERSAL)
-    assert "FAQAT gapda aynan shu ma'no" in run.PLAN_PROMPT and "kamida 4 xil" not in run.PLAN_PROMPT
+    assert "STORY ARC" in run.PLAN_PROMPT and "kamida 4 xil" not in run.PLAN_PROMPT
     assert "TOP SAFE ZONE" in run.beat_prompt({}, {"prompt": "x", "template": "dua_light"})
 
 

@@ -110,3 +110,97 @@ def scenes_from_beats(out_beats: list[dict], plan_by_i: dict[int, dict], public:
         sc["seed"] = k
         sc.pop("_scene")
     return scenes
+
+
+# ---------------------------------------------------------------- v8.1: the 3-act film timeline
+CUT_MIN, CUT_MAX, CUT_AIM = 2.2, 3.8, 2.8  # one cut on screen (s)
+VEO_PARTS = 3  # an 8 s Veo clip gives up to 3 cuts: wide, a 1.12x crop / detail, the slow continuation
+PART_ZOOM = [1.0, 1.12, 1.04]
+
+
+def act_spans(acts: list[dict], out_beats: list[dict], total_ms: int) -> list[tuple[int, int]]:
+    """[startMs, endMs) of each act on the reel's timeline, from the phrases it covers (in reel order)."""
+    starts = []
+    for a in acts:
+        ms = [b["startMs"] for b in out_beats if a["start_i"] <= b["_i"] <= a["end_i"]]
+        starts.append(min(ms) if ms else None)
+    known = [s for s in starts if s is not None]
+    for k, s in enumerate(starts):  # an act the hook cut away: shares its neighbour's start
+        if s is None:
+            starts[k] = next((x for x in starts[k + 1:] if x is not None), total_ms)
+    starts[0] = 0
+    spans = []
+    for k, s in enumerate(starts):
+        e = starts[k + 1] if k + 1 < len(starts) else total_ms
+        spans.append((s, max(s, e)))
+    return spans if known else [(0, total_ms)]
+
+
+def _units(shots: list[dict], videos: dict, pictures: dict) -> list[dict]:
+    out = []
+    for sh in shots:
+        sid = sh["id"]
+        if sid in videos:
+            out += [{"shot": sh, "part": p, "video": videos[sid]} for p in range(VEO_PARTS)]
+        elif sid in pictures:
+            out.append({"shot": sh, "part": 0})
+    return out
+
+
+def _fit(units: list[dict], n: int) -> list[dict]:
+    """Exactly n cuts: drop 3rd, then 2nd Veo parts, then stills from the end; or add Veo parts / still re-takes."""
+    units = list(units)
+    for drop_part in (2, 1):
+        while len(units) > n and any(u["part"] == drop_part and "video" in u for u in units):
+            k = max(i for i, u in enumerate(units) if u["part"] == drop_part and "video" in u)
+            units.pop(k)
+    while len(units) > n and len(units) > 1:
+        k = max((i for i, u in enumerate(units) if "video" not in u), default=len(units) - 1)
+        units.pop(k)
+    k = 0
+    while units and len(units) < n:  # a shot shown again (another camera move) - never next to itself
+        base = units[k % len(units)]
+        sid = base["shot"]["id"]
+        spots = [i for i in range(len(units), 0, -1)
+                 if units[i - 1]["shot"]["id"] != sid and (i == len(units) or units[i]["shot"]["id"] != sid)]
+        units.insert(spots[0] if spots else len(units), {**base, "part": base["part"] + 1, "retake": True})
+        k += 1
+    return units
+
+
+def build_film(acts: list[dict], spans: list[tuple[int, int]], videos: dict, pictures: dict) -> list[dict]:
+    """The reel's cuts. Every act is filled with cuts of 2.2-3.8 s (aim 2.8 s): each Veo clip is split into up to 3
+    cuts (wide, 1.12x crop, slow continuation - other moments of the clip), each still shot gives one cut (a re-take
+    with another camera move when the act needs more). Hard cuts inside an act; a 0.35 s crossfade only where a new
+    act begins. Act 1 gets rain, acts 2-3 golden dust."""
+    cuts: list[dict] = []
+    seed = 0
+    for a, (s, e) in zip(acts, spans):
+        dur = (e - s) / 1000
+        if dur <= 0:
+            continue
+        units = _units(a.get("shots", []), videos, pictures)
+        if not units:
+            continue
+        n = max(1, min(round(dur / CUT_AIM), int(dur // CUT_MIN) or 1))
+        while dur / n > CUT_MAX:
+            n += 1
+        units = _fit(units, n)
+        n = len(units)
+        lens = [dur / n + (0.25 if (k + a["act"]) % 2 else -0.25) * (n > 1) for k in range(n)]
+        lens[-1] += dur - sum(lens)
+        t = s
+        for k, (u, ln) in enumerate(zip(units, lens)):
+            sh = u["shot"]
+            end = e if k == n - 1 else round(t + ln * 1000)
+            cut = {"startMs": round(t), "endMs": end, "act": a["act"], "shotType": sh.get("shot_type", "wide_establishing"),
+                   "bg": pictures.get(sh["id"], ""), "fx": "rain" if a["act"] == 1 else "dust",
+                   "transition": "fade" if k == 0 and cuts else "cut", "seed": seed,
+                   "zoom": PART_ZOOM[u["part"] % 3] if "video" in u else 1.0, "take": u["part"]}
+            if "video" in u:
+                cut["videoSrc"] = u["video"]
+                cut["videoTrim"] = round(min(u["part"] * 2.6, max(0.0, 7.9 - ln - 0.05)), 2)
+            cuts.append(cut)
+            seed += 1
+            t = end
+    return cuts

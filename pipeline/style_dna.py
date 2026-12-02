@@ -102,4 +102,62 @@ SHOT_DNA = {"empty_scene": EMPTY_SCENE}
 COVER_DNA = ("COVER FRAME: the most luminous, inviting scene of the reel, warm golden-amber light against deep "
              "emerald-teal shade.")
 
-STYLE_V = 8  # v5 photoreal POV; v6 painterly; v7 dark graphic novel; v8 Hybrid Bashar 2.5D (older plans re-made)
+STYLE_V = 9  # v5 photoreal; v6 painterly; v7 graphic novel; v8 Hybrid Bashar 2.5D; v9 the 3-act Bashar film (Veo shots)
+
+
+# ---------------------------------------------------------------- v8.1: the 3-act Bashar film (2026-12-03)
+# One continuous 2D gouache journey per reel: a dark rainy trial -> the road and the light -> calm dawn.
+ACTS = {
+    1: {"name": "trial", "share": 0.35,
+        "palette": "dominant deep emerald-teal night (#0D2B2A, #123534), a single warm lantern glow, rain and mist",
+        "physics": "gentle rain streaks, puddle ripples, drifting mist"},
+    2: {"name": "road", "share": 0.35,
+        "palette": "teal shadows against breaking golden-amber light (#D49A42 / #F2C97D), clouds parting",
+        "physics": "natural slow footsteps, light slowly opening through the clouds, soft volumetric light rays"},
+    3: {"name": "peace", "share": 0.30,
+        "palette": "warm golden-amber dawn (#D49A42, #F2C97D) over a wide calm valley, soft emerald hills",
+        "physics": "grass swaying in the wind, a few birds far away, floating golden pollen and dust"},
+}
+SHOT_TYPES = ["wide_establishing", "low_angle_footsteps", "side_profile_rim", "macro_detail", "over_shoulder_horizon"]
+SHOT_DNA = {
+    "wide_establishing": "wide establishing shot, the traveler small in a large atmospheric place",
+    "low_angle_footsteps": "low-angle shot close to the ground: the traveler's feet and lower legs walking, wet ground",
+    "side_profile_rim": "side view of the traveler walking, his silhouette outlined by a thin golden rim light, "
+                        "face a smooth featureless silhouette turned away from the camera",
+    "macro_detail": "macro close-up of one calm detail of the place (no person): a dripping lantern, dew on grass, "
+                    "a puddle, a leaf, a cloud edge",
+    "over_shoulder_horizon": "over-the-shoulder view from behind the traveler towards a distant glowing horizon",
+}
+SHOT_DNA.update({"empty_scene": EMPTY_SCENE})
+# the hero of the film: drawn INTO the Veo start frames, so Veo moves him naturally (no paper-doll cut-out)
+TRAVELER_DNA = ("THE TRAVELER: one lone humble young Central Asian man in calm dark / neutral modest clothes (a long "
+                "dark charcoal coat over a plain tunic, a dark minimalist skullcap), seen from behind or in side "
+                "silhouette with a golden rim light; he never looks at the camera; strictly no eyes, no nose, no mouth, "
+                "no facial expression - a smooth featureless face silhouette.")
+VEO_STYLE_LOCK = ("Maintain exact 2D hand-painted editorial gouache and flat-vector art style, subtle matte paper "
+                  "texture, calm poetic atmospheric motion (gentle rain streaks, puddle ripples, swaying grass, "
+                  "natural slow footsteps, soft volumetric light), slow steady cinematic camera. Strictly NO 3D CGI, "
+                  "NO photorealism, NO glossy faces, NO morphing, NO camera shake, NO text or subtitles.")
+HERO_SHOTS = {"wide_establishing", "low_angle_footsteps", "side_profile_rim", "over_shoulder_horizon"}
+
+
+def build_shot_prompt(frame: str, shot_type: str, act: int, with_traveler: bool | None = None) -> str:
+    """Nano Banana Pro start frame of one shot: Bashar DNA + the act's palette + the shot's camera; the traveler is
+    in the picture for every shot except a macro detail (Veo then moves him naturally)."""
+    a = ACTS.get(act, ACTS[1])
+    hero = (shot_type in HERO_SHOTS) if with_traveler is None else with_traveler
+    return " ".join([
+        STYLE_DNA, PALETTE_DNA, f"ACT {act} MOOD: {a['palette']}.",
+        f"SHOT: {SHOT_DNA.get(shot_type, SHOT_DNA['wide_establishing'])}.",
+        f"SCENE: {frame.strip().rstrip('.')}.",
+        TRAVELER_DNA if hero else "No people in this picture: only the detail and its place.",
+        "TOP SAFE ZONE: the top 16% is plain calm dark sky or shade (a logo sits on it); the lower-middle third "
+        "stays calm for captions.",
+        NEGATIVE.replace("NO human facial features or eyes, ", "NO facial features, eyes, nose or mouth, "),
+    ])
+
+
+def build_motion_prompt(motion: str, act: int) -> str:
+    """Veo 3.1 Lite motion: the planner's calm motion + the act's natural small physics + the hard style lock."""
+    m = (motion or "").strip().rstrip(".") or "slow steady push-in"
+    return f"{m}, {ACTS.get(act, ACTS[1])['physics']}. {VEO_STYLE_LOCK}"

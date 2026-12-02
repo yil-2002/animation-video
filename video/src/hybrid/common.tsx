@@ -148,7 +148,7 @@ export const Bokeh: React.FC<{ seed: string | number; count?: number; rise?: num
 export const Grain: React.FC = () => {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ opacity: 0.06, mixBlendMode: "overlay", pointerEvents: "none" }}>
+    <AbsoluteFill style={{ opacity: 0.05, mixBlendMode: "overlay", pointerEvents: "none" }}>
       <svg width={W} height={H}>
         <filter id="hb-grain">
           <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={frame % 12} />

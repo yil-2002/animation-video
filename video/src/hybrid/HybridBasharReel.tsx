@@ -14,13 +14,17 @@ import { ArchLogo, ChannelName } from "./Brand";
 import { Subtitles } from "./Subtitles";
 import { Grain, PALETTE, Rain, TopSafeZone, Vignette } from "./common";
 import { TEMPLATE_VIEW } from "./templates";
+import { FilmCut } from "./film";
 
 export const FADE_FRAMES = 18; // 0.6 s at 30 fps
 const toF = (ms: number, fps: number) => Math.round((ms / 1000) * fps);
 const file = (p: string) => (p.startsWith("http") ? p : staticFile(p));
 
+export const ACT_FADE_FRAMES = 11; // 0.35 s crossfade only where a new act begins; hard cuts inside an act
+
 export const SceneView: React.FC<{ scene: Scene }> = ({ scene }) => {
-  const View = TEMPLATE_VIEW[scene.template] ?? TEMPLATE_VIEW.parallax_contemplation;
+  if (scene.act) return <FilmCut s={scene} />;
+  const View = TEMPLATE_VIEW[scene.template ?? "parallax_contemplation"] ?? TEMPLATE_VIEW.parallax_contemplation;
   return (
     <AbsoluteFill style={{ backgroundColor: PALETTE.night }}>
       <View s={scene} />
@@ -43,21 +47,26 @@ export const HybridBasharReel: React.FC<HybridProps> = ({ audioSrc, brand, scene
   const { fps, durationInFrames } = useVideoConfig();
   const starts = scenes.map((s) => toF(s.startMs, fps));
   starts.push(durationInFrames);
-  const lens = scenes.map((_, i) => Math.max(FADE_FRAMES + 2, starts[i + 1] - starts[i]));
+  const film = !!scenes[0]?.act;
+  const lens = scenes.map((_, i) => Math.max((film ? ACT_FADE_FRAMES : FADE_FRAMES) + 2, starts[i + 1] - starts[i]));
   return (
     <AbsoluteFill style={{ backgroundColor: PALETTE.night }}>
       {/* each scene is lengthened by the fade that follows it: scene k+1 still starts at its own time */}
       <TransitionSeries>
-        {scenes.map((s, i) => (
-          <React.Fragment key={i}>
-            <TransitionSeries.Sequence name={`${i + 1} ${s.template}`} durationInFrames={lens[i] + (i < scenes.length - 1 ? FADE_FRAMES : 0)}>
-              <SceneView scene={s} />
-            </TransitionSeries.Sequence>
-            {i < scenes.length - 1 ? (
-              <TransitionSeries.Transition presentation={fade()} timing={linearTiming({ durationInFrames: FADE_FRAMES })} />
-            ) : null}
-          </React.Fragment>
-        ))}
+        {scenes.map((s, i) => {
+          // v8.1 film: a hard cut inside an act (no transition), a 0.35 s fade where the next act begins
+          const nxt = scenes[i + 1];
+          const fadeTo = nxt ? (film ? (nxt.transition === "fade" ? ACT_FADE_FRAMES : 0) : FADE_FRAMES) : 0;
+          return (
+            <React.Fragment key={i}>
+              <TransitionSeries.Sequence name={`${i + 1} ${s.act ? `A${s.act} ${s.shotType}` : s.template}`}
+                durationInFrames={lens[i] + fadeTo}>
+                <SceneView scene={s} />
+              </TransitionSeries.Sequence>
+              {fadeTo ? <TransitionSeries.Transition presentation={fade()} timing={linearTiming({ durationInFrames: fadeTo })} /> : null}
+            </React.Fragment>
+          );
+        })}
       </TransitionSeries>
       <Vignette />
       <TopSafeZone />

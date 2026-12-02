@@ -1,10 +1,19 @@
 """Veo 3.1 Lite: scene choice, cache, safe fallback (pipeline/veo.py) and the Mac's account rotation (mac/veo_worker.py)."""
+import pytest
 import json
 import subprocess
 from pathlib import Path
 
+import run
 import veo
 import veo_worker
+
+
+
+@pytest.fixture(autouse=True)
+def _v8_template_mode(monkeypatch):
+    """These tests cover the v8 one-template scenes (the fallback path); the v8.1 film is in test_film.py."""
+    monkeypatch.setattr(run, "FILM_MODE", False)
 
 
 def S(*templates, peak=None):

@@ -35,8 +35,9 @@ STYLE = (ROOT / "pipeline" / "style.md").read_text()
 # Style Lock layer 1: a fixed DNA opens EVERY picture prompt for every generator (Flow, Gemini, Cloudflare, FAL,
 # Kaggle); the main character's passport + anchor photo keep him identical in every reel. See style_dna.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style_dna import (COVER_DNA, DEFAULT_POSE, POSES, SHOT_DNA, SHOTS as SHOT_SHARE, STYLE_DNA,  # noqa: E402
-                       STYLE_V, TEMPLATES, build_scene_prompt)
+from style_dna import (ACTS, COVER_DNA, DEFAULT_POSE, HERO_SHOTS, POSES, SHOT_DNA, SHOT_TYPES,  # noqa: E402
+                       SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V, TEMPLATES, build_motion_prompt, build_scene_prompt,
+                       build_shot_prompt)
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
 STATE = ROOT / "state" / "processed.json"
 WORK = ROOT / "work"
@@ -749,64 +750,47 @@ def make_beats(words: list[dict]) -> list[dict]:
 
 
 # ------------------------------------------------------------------ 5
-PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun rejissyorsan. Uslub: HYBRID BASHAR 2.5D (bashar.uz) – nafis 2D
-editorial flat-vektor / guash kitob illyustratsiyasi, tungi zumrad-yashil va iliq oltin nur. Har sahnada AI faqat
-BO'SH MUHITNI (odamsiz fon) chizadi; yagona yuzsiz qahramon (oq ko'ylak, to'q shim, do'ppi) tayyor qatlamdan
-qo'yiladi, sahnaning o'zi esa 6 ta animatsiya shablonidan biri bilan harakatlanadi.
+PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun kino-rejissyorsan. Uslub: bashar.uz kino-animatsiyasi – BITTA
+uzluksiz 2D gouache sayohat (yomg'irli qorong'u yo'l -> nur -> tonggi vodiy). Yagona qahramon – yolg'iz kamtarin
+sayohatchi (orqadan yoki oltin konturli yon siluet, yuzsiz); u kadrning o'zida chiziladi va Veo uni jonlantiradi.
 
 Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
 1) {n} ta mustaqil parcha tanla ({min_s}-{max_s} s). BIRINCHI IBORA – HOOK: savol, kutilmagan da'vo,
    ogohlantirish, "siz"ga murojaat yoki aniq hayotiy holat bilan boshlanadigan gap. Oldingi gapning davomi
-   ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
-   tugasin. Parcha kim aytgani noma'lum iqtibos/duo bilan ("Parvardigor, Senga...") BOSHLANMAYDI – uni
-   kirituvchi gap ham parchaga kiradi. Parcha faqat TUGALLANGAN xulosa yoki ritorik savol bilan tugaydi; yangi misol/mavzu boshlaydigan gap
-   ("Mana hozir...", "Endi qarang...", "Masalan...") parcha oxiriga kirmaydi. Siyosiy, bahsli yoki kontekstsiz
-   noto'g'ri tushuniladigan joylarni olma.
-2) Parchani 5-6 ta MANTIQIY METAFORA SAHNAGA bo'l: har sahna 6-9 soniya, ketma-ket iboralar, bo'shliqsiz va
-   ustma-ust tushmasdan (1-sahna start_i = parcha start_i, oxirgi sahna end_i = parcha end_i). Sahna = bitta fikr
-   va uning bitta ko'rinadigan metaforasi. Har sahna uchun:
-   - "start_i", "end_i": sahnadagi iboralar oralig'i.
-   - "template" – gap ma'nosiga mos. ODATIY (universal) shablonlar – hayotiy sahnalar (uy, oila, shukr,
-     xotirjamlik, muomala, ne'mat) uchun doim shulardan:
-       parallax_contemplation – o'ylanish, ichki holat, ne'mat haqida mulohaza: keng sokin manzara oldida qahramon;
-       room_time_lapse – uy, oila, vaqt, umr, kunlar o'tishi, ilm: xonada qahramon, deraza ortida kun -> tun;
-       journey_walk – hayot yo'li, harakat, qaytish, uyga borish, safar: yo'l bo'ylab sokin yurayotgan qahramon;
-       dua_light – duo, hamd, shukr, tavba, Allohga yuzlanish: tungi masjid hovlisi, tepadan oltin nur.
-     MAXSUS metafora shablonlari – FAQAT gapda aynan shu ma'no bo'lsa (har videoga majburan qo'yilmaydi):
-       pillars_drop – faqat poydevor / ustun / tayanch / "uchta narsa" sanab o'tilganda: ustunlar yuqoridan tushadi;
-       roots_growth – faqat ildiz / urug' / sabr bilan o'sish / meva haqida gapirilganda: oltin ildizlar, nihol.
-     Ketma-ket ikki sahnada bir xil template bo'lmasin.
-   - "character_pose": back_standing | side_walking | desk_writing | field_contemplating | dua_hands | none.
-     Moslik: room_time_lapse -> desk_writing, journey_walk -> side_walking, dua_light -> dua_hands,
-     roots_growth -> none, parallax_contemplation / pillars_drop -> back_standing yoki field_contemplating.
-   - "bg_prompt": INGLIZ tilida BO'SH MUHIT tavsifi, 1-2 jumla: joy, vaqt, yorug'lik, gap metaforasi joy orqali
-     ("a quiet night courtyard...", "a calm field at dusk..."). ODAM, siluet, yuz, qo'l YO'Q. Uslub va palitrani
-     yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama.
-   - "sfx": none | chime | thud | shimmer | tick | whoosh | step | swell (sahnaga mos, mayin).
-   - "highlight_words": sahnadagi 1-3 ta eng muhim so'z (aynan iboralardagi so'z, to'g'ri o'zbek imlosida) –
-     subtitrda oltin rangda yonadi.
-   - "peak": true faqat parchaning eng kuchli metafora sahnasida (bittasi), qolganlarida false.
-   - "scene_tag": sahna joyining qisqa INGLIZCHA tegi, 2-4 so'z, chiziqcha bilan ("rainy-night-road",
-     "mosque-courtyard-night", "dawn-mountain-path") – bir xil joy keyingi videolarda qayta ishlatiladi.
-   - "motion_prompt": INGLIZ tilida 1 jumla – shu sahna jonlantirilsa qanday SOKIN harakat bo'ladi
-     ("gentle rain falling with puddle ripples, subtle camera push-in, calm 2D gouache animation, keep exact
-     flat-vector art style, no text"). Faqat tabiiy harakat (yomg'ir, tuman, nur, barg, suv), odam yo'q.
-   STORY ARC: barcha sahnalar bitta vizual safarni tashkil qilsin – qorong'u/og'ir holatdan (masalan yomg'irli
-   tungi yo'l) harakat orqali yorug'likka (tong, oltin nur). 1-sahna (hook) eng kuchli atmosfera, oxirgi sahna –
-   yorug' yechim.
-3) "title": qisqa sarlavha; "caption": Instagram izohi + 5 hashtag.
+   ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Parcha kim aytgani noma'lum iqtibos/duo bilan
+   ("Parvardigor, Senga...") BOSHLANMAYDI – uni kirituvchi gap ham parchaga kiradi. Parcha faqat TUGALLANGAN xulosa
+   yoki ritorik savol bilan tugaydi; yangi misol/mavzu boshlaydigan gap ("Mana hozir...", "Endi qarang...",
+   "Masalan...") parcha oxiriga kirmaydi. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
+2) STORY ARC – parchani aniq 3 ta ACT ga bo'l (ketma-ket iboralar, bo'shliqsiz: act 1 start_i = parcha start_i,
+   act 3 end_i = parcha end_i):
+   Act 1 (~35%): qorong'u sinov / savol – yomg'irli tunnel, nam tungi ko'cha, bulutli shom (zumrad-ko'k ustun).
+   Act 2 (~35%): yo'l va o'zgarish – qadamlar, ko'lmakka qadam, yorug'likka chiqish, bulut yorilishi (teal + oltin).
+   Act 3 (~30%): xotirjamlik va xulosa – keng tonggi vodiy, tepalik, shudringli maysa (iliq oltin nur).
+   Joylar bir-biriga ULANSIN: bitta sayohatning ketma-ket bosqichlari (tunneldan chiqib -> yo'l -> tepalik).
+3) Har act uchun 2-4 ta SHOT (kadr). Har shot:
+   - "shot_type": wide_establishing | low_angle_footsteps | side_profile_rim | macro_detail | over_shoulder_horizon.
+     Butun film bo'ylab bir xil shot_type KETMA-KET IKKI MARTA kelmasin.
+   - "kind": "veo" (8 s jonli klip, sayohatchi kadrda yuradi) yoki "still" (2.5-3 s makro/o'tish kadri: shudring,
+     fonus, bulut, ko'lmak – odamsiz, macro_detail). Butun filmda ko'pi bilan {veo_n} ta "veo": 1-act birinchi shoti
+     (hook), 2-actdagi asosiy harakat va 3-act oxirgi shoti.
+   - "frame_prompt": INGLIZ tilida 1-2 jumla – boshlang'ich kadr: joy, yorug'lik, sayohatchi qayerda (veo uchun)
+     yoki qaysi detal (still uchun). Uslub va palitrani yozma – kod qo'shadi. Yozuv, yuz, kamera qarash YO'Q.
+   - "motion_prompt": (faqat veo) INGLIZ tilida 1 jumla – sokin tabiiy harakat: "the traveler walks slowly through
+     the rainy tunnel towards the light, slow push-in". Kamera silkinmaydi, yangi narsa paydo bo'lmaydi.
+   - "scene_tag": 2-4 so'zli inglizcha teg ("rainy-tunnel-walk", "puddle-step-light", "dawn-hill-grass").
+   Har act: "highlight_words" – actdagi 1-3 eng muhim so'z (aynan iboralardagi to'g'ri imloda), subtitrda yonadi.
+4) "title": qisqa sarlavha; "caption": Instagram izohi + 5 hashtag.
 
-ZAMON VA JOY: bugungi O'zbekiston / Markaziy Osiyo ruhidagi sokin joylar: hovli, ravoq, masjid hovlisi, dala,
-tog' yo'li, qishloq yo'li, oddiy xona, deraza. QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh
-tasvirlanmaydi. Fonda odam, olomon, yuz, qo'l YO'Q. Yozuv, arab xati, kitob sahifasidagi matn YO'Q. Mexanizm,
-zavod, neon YO'Q. Alkogol, musiqa asboblari tasvirlanmaydi.
+QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi. Sayohatchidan boshqa odam, olomon,
+yuz, ko'z YO'Q. Yozuv, arab xati, matn YO'Q. Mexanizm, zavod, neon, 3D, fotorealizm YO'Q.
 
 Faqat JSON qaytar:
 {{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"...",
-  "scenes":[{{"start_i":0,"end_i":0,"template":"parallax_contemplation","character_pose":"back_standing",
-             "bg_prompt":"...","sfx":"none","highlight_words":["..."],"peak":false,
-             "scene_tag":"rainy-night-road","motion_prompt":"..."}}]}}]}}
+  "acts":[{{"act":1,"start_i":0,"end_i":0,"highlight_words":["..."],
+           "shots":[{{"shot_type":"wide_establishing","kind":"veo","frame_prompt":"...","motion_prompt":"...",
+                     "scene_tag":"rainy-tunnel-walk"}},
+                    {{"shot_type":"macro_detail","kind":"still","frame_prompt":"...","scene_tag":"lantern-rain"}}]}}]}}]}}
 
 IBORALAR:
 {transcript}
@@ -991,8 +975,140 @@ POSE_OK = {  # which hero cut-out fits which template (the first one is the defa
     "dua_light": ["dua_hands"],
 }
 SCENE_MIN_S, SCENE_MAX_S, SCENE_MAX_N = 4.5, 10.5, 7
+FILM_MODE = True  # v8.1: 3 acts x 2-4 shots, Veo clips cut into 2-3 s shots (False: the v8 one-template scenes)
 # life scenes (home, family, gratitude, calm) use these; pillars_drop / roots_growth only when the planner chose them
 UNIVERSAL = ["parallax_contemplation", "room_time_lapse", "journey_walk", "dua_light"]
+
+
+DEFAULT_SHOTS = {  # a weak planner's act without shots: the Bashar journey still holds together
+    1: [{"shot_type": "wide_establishing", "kind": "veo", "scene_tag": "rainy-tunnel-walk",
+         "frame_prompt": "a long dark rainy stone tunnel at night opening towards a faint warm light, wet floor "
+                         "reflecting a single lantern, the traveler walking away from the camera",
+         "motion_prompt": "the traveler walks slowly through the rainy tunnel towards the light, slow push-in"},
+        {"shot_type": "macro_detail", "kind": "still", "scene_tag": "lantern-rain",
+         "frame_prompt": "an old lantern glowing in the rain, drops falling from its edge"}],
+    2: [{"shot_type": "low_angle_footsteps", "kind": "veo", "scene_tag": "puddle-step-light",
+         "frame_prompt": "the traveler's feet stepping into a shallow puddle on a wet road, golden light breaking "
+                         "through the clouds ahead",
+         "motion_prompt": "a slow step into the puddle, ripples spreading, light opening ahead, slow tracking shot"},
+        {"shot_type": "macro_detail", "kind": "still", "scene_tag": "clouds-breaking",
+         "frame_prompt": "heavy clouds parting, golden rays of light falling through"}],
+    3: [{"shot_type": "macro_detail", "kind": "still", "scene_tag": "dew-grass",
+         "frame_prompt": "dew drops on long grass blades glowing in the morning sun"},
+        {"shot_type": "over_shoulder_horizon", "kind": "veo", "scene_tag": "dawn-hill-grass",
+         "frame_prompt": "the traveler standing on a calm hill at dawn above a wide valley, tall grass, warm sunrise",
+         "motion_prompt": "grass swaying in the wind, the sun rising slowly, a gentle push-in"}],
+}
+ACT_TEMPLATE = {1: "journey_walk", 2: "dua_light", 3: "parallax_contemplation"}  # only for old-style fallbacks
+
+
+def _acts_to_scenes(c: dict, a: int, z: int, beats: list[dict], veo_n: int) -> list[dict]:
+    """v8.1 film: exactly 3 acts over [a, z] (from "acts", or from any scene list a planner returned), each with
+    2-4 valid shots; no shot_type twice in a row; veo only for the hook, the act-2 action and the last shot."""
+    src = c.get("acts") or c.get("scenes") or []
+    items = []
+    for it in src:
+        try:
+            items.append(dict(it, start_i=int(it["start_i"]), end_i=int(it["end_i"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    items.sort(key=lambda x: x["start_i"])
+    t0, t1 = beats[a]["start"], beats[z]["end"]
+    bounds = [a]
+    for share in (ACTS[1]["share"], ACTS[1]["share"] + ACTS[2]["share"]):  # default act edges by time
+        t = t0 + share * (t1 - t0)
+        bounds.append(next((i for i in range(a, z + 1) if beats[i]["start"] >= t), z))
+    if len(items) == 3 and all(it.get("act") in (1, 2, 3, None) for it in items):
+        bounds = [a, max(a + 1, items[1]["start_i"]), max(a + 2, items[2]["start_i"])]
+    bounds = sorted(set(min(max(b, a), z) for b in bounds))
+    while len(bounds) < 3:
+        bounds.append(min(z, bounds[-1] + 1))
+    acts = []
+    for k in range(3):
+        sa = bounds[k] if k == 0 else max(bounds[k], acts[-1]["end_i"] + 1)
+        sz = (bounds[k + 1] - 1) if k < 2 else z
+        sz = max(min(sz, z), min(sa, z))
+        mine = [it for it in items if (k == 0 or it["start_i"] >= bounds[k]) and (k == 2 or it["start_i"] < bounds[k + 1])]
+        shots = [sh for it in mine for sh in (it.get("shots") or ([{"frame_prompt": it.get("bg_prompt", ""),
+                                                                    "scene_tag": it.get("scene_tag", ""),
+                                                                    "motion_prompt": it.get("motion_prompt", ""),
+                                                                    "kind": "veo"}]
+                                                                  if it.get("bg_prompt") else []))
+                 if isinstance(sh, dict)]
+        hl = [h for it in mine for h in (it.get("highlight_words") or []) if isinstance(h, str)][:3]
+        acts.append({"act": k + 1, "start_i": min(sa, z), "end_i": sz, "highlight_words": hl,
+                     "shots": shots[:4] or [dict(x) for x in DEFAULT_SHOTS[k + 1]]})
+    # shots: valid types, never the same type twice in a row, 2+ per act, ids
+    prev, n = None, 0
+    for act in acts:
+        if len(act["shots"]) < 2:
+            have = {s.get("scene_tag") for s in act["shots"]}
+            act["shots"] += [dict(x) for x in DEFAULT_SHOTS[act["act"]] if x["scene_tag"] not in have][:2 - len(act["shots"])]
+        for sh in act["shots"]:
+            t = sh.get("shot_type") if sh.get("shot_type") in SHOT_TYPES else None
+            if t is None or t == prev:
+                t = next(x for x in SHOT_TYPES[(n + 1) % 5:] + SHOT_TYPES if x != prev and x != t)
+            sh.update(shot_type=t, id=n, pic=10000 + n, kind="still",
+                      frame_prompt=str(sh.get("frame_prompt") or sh.get("prompt") or
+                                       DEFAULT_SHOTS[act["act"]][0]["frame_prompt"])[:400],
+                      motion_prompt=str(sh.get("motion_prompt") or "")[:300],
+                      scene_tag=str(sh.get("scene_tag") or f"act{act['act']}-{t}")[:60],
+                      want_veo=sh.get("kind") == "veo")
+            prev, n = t, n + 1
+    # Veo: the hook (first shot), the act-2 action, the last shot - hero shots only, at most veo_n
+    flat = [(act, sh) for act in acts for sh in act["shots"]]
+    hero = lambda sh: sh["shot_type"] in HERO_SHOTS  # noqa: E731
+    pick = []
+    first = next((sh for _, sh in flat if hero(sh)), None)
+    if first is not None:
+        pick.append(first)
+    a2 = [sh for act, sh in flat if act["act"] == 2 and hero(sh)]
+    if a2:
+        pick.append(next((sh for sh in a2 if sh["want_veo"]), a2[0]))
+    last = next((sh for _, sh in reversed(flat) if hero(sh)), None)
+    if last is not None:
+        pick.append(last)
+    for _, sh in flat:  # a 4th clip only when the planner asked for it
+        if len({id(x) for x in pick}) < veo_n and sh["want_veo"] and hero(sh) and sh not in pick:
+            pick.append(sh)
+    chosen = []
+    for sh in pick:
+        if sh not in chosen and len(chosen) < veo_n:
+            chosen.append(sh)
+    for _, sh in flat:
+        sh["kind"] = "veo" if any(sh is x for x in chosen) else "still"
+        sh.pop("want_veo", None)
+    # the hook clip opens the reel (and is its cover): first in act 1, the rest keeps its order
+    if chosen and any(sh is chosen[0] for sh in acts[0]["shots"]):
+        rest = [sh for sh in acts[0]["shots"] if sh is not chosen[0]]
+        if rest and rest[0]["shot_type"] == chosen[0]["shot_type"] and len(rest) > 1:
+            rest = rest[1:] + rest[:1]
+        acts[0]["shots"] = [chosen[0]] + rest
+    seq = [sh for act in acts for sh in act["shots"]]
+    for k in range(1, len(seq)):  # the reorder may put one camera twice in a row: the still one changes
+        if seq[k]["shot_type"] == seq[k - 1]["shot_type"]:
+            x = seq[k] if seq[k]["kind"] == "still" else seq[k - 1]
+            nxt = seq[k + 1]["shot_type"] if k + 1 < len(seq) else None
+            x["shot_type"] = next(t for t in SHOT_TYPES if t not in (seq[k - 1]["shot_type"], nxt)
+                                  and (x["kind"] == "still" or t in HERO_SHOTS))
+    for n, sh in enumerate(seq):
+        sh.update(id=n, pic=10000 + n)
+    return [{"start_i": act["start_i"], "end_i": act["end_i"], "act": act["act"], "shots": act["shots"],
+             "template": ACT_TEMPLATE[act["act"]], "character_pose": "none",
+             "bg_prompt": act["shots"][0]["frame_prompt"], "highlight_words": act["highlight_words"],
+             "scene_tag": act["shots"][0]["scene_tag"], "motion_prompt": "", "sfx": "none", "peak": act["act"] == 2}
+            for act in acts]
+
+
+def shot_beats(clip: dict) -> list[dict]:
+    """The pictures a film clip needs: one Nano Banana Pro start frame per shot (pseudo beats 10000+)."""
+    out = []
+    for sc in clip.get("scenes", []):
+        for sh in sc.get("shots", []):
+            out.append({"i": sh["pic"], "lead": True, "raw_prompt": True, "hero": sh["shot_type"] in HERO_SHOTS,
+                        "hook_frame": not out, "template": "film", "shot": sh["shot_type"],
+                        "prompt": build_shot_prompt(sh["frame_prompt"], sh["shot_type"], sc["act"])})
+    return out
 
 
 def _scenes_to_beats(data, beats: list[dict]):
@@ -1006,6 +1122,19 @@ def _scenes_to_beats(data, beats: list[dict]):
         if not isinstance(c, dict) or "start_i" not in c or "end_i" not in c:
             continue
         a, z = int(c["start_i"]), int(c["end_i"])
+        if FILM_MODE:  # v8.1: one 3-act journey with shots (any planner answer is shaped into it)
+            import veo
+
+            c["scenes"] = _acts_to_scenes(c, a, z, beats, int(CFG.get("veo_clips_per_reel", veo.VEO_CLIPS_PER_REEL)))
+            c.pop("acts", None)
+            c["beats"] = []
+            for k, sc in enumerate(c["scenes"]):
+                for i in range(sc["start_i"], sc["end_i"] + 1):
+                    c["beats"].append({"i": i, "scene": k, "lead": i == sc["start_i"], "prompt": sc["bg_prompt"],
+                                       "template": sc["template"], "pose": "none", "sfx": "none", "peak": sc["peak"],
+                                       "highlight": sc["highlight_words"], "shot": "empty_scene", "hook_frame": i == a,
+                                       "motion": "zoomIn", "particles": "none", "leak": False, "fix": ""})
+            continue
         if not c.get("scenes"):  # a planner that ignored the scene format (old phrase-by-phrase answer)
             c["scenes"] = _auto_scenes(c, a, z, beats)
         raw = []
@@ -1440,8 +1569,11 @@ def plan(beats: list[dict], d: Path) -> dict:
     # plan only around the best candidate (a few phrases of slack on both sides for clean sentence edges)
     shown = beats[max(0, win[0] - 3): win[1] + 4] if win else beats
     transcript = "\n".join(f"[{b['i']}] {b['start']:.1f}-{b['end']:.1f} {b['text']}" for b in shown)
+    import veo
+
     prompt = PLAN_PROMPT.format(speaker=CFG["speaker"], n=CFG["clips_per_lecture"], min_s=CFG["min_clip_s"],
-                                max_s=CFG["max_clip_s"], max_anim=CFG["max_animated_beats"], transcript=transcript)
+                                max_s=CFG["max_clip_s"], max_anim=CFG["max_animated_beats"], transcript=transcript,
+                                veo_n=CFG.get("veo_clips_per_reel", veo.VEO_CLIPS_PER_REEL))
     if CFG["planner"] == "gemini" or CFG["image_providers"][0] == "gemini":
         if not _KEYS:
             sys.exit("::error::Gemini kaliti yo'q: repo Settings → Secrets → Actions → 'Repository secrets' ga "
@@ -1919,7 +2051,10 @@ def shot_of(b: dict) -> str:
 
 
 def beat_prompt(clip: dict, b: dict) -> str:
-    """v8: the background of one scene - an EMPTY place in the Bashar look (the hero is a Remotion layer)."""
+    """v8: the background of one scene - an EMPTY place in the Bashar look (the hero is a Remotion layer).
+    v8.1 film shots carry their full prompt already (build_shot_prompt: the traveler is drawn into the frame)."""
+    if b.get("raw_prompt"):
+        return f"{b['prompt']} One single continuous scene, no collage, no split screen. {RULES}"
     cover = f" {COVER_DNA}" if b.get("hook_frame") else ""
     return (f"{build_scene_prompt(b['prompt'], template=b.get('template', ''))}{cover} One single continuous scene, "
             f"no collage, no split screen. {STYLE.strip()} {RULES}")
@@ -1949,6 +2084,8 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
 
     def qa(dest: Path, b: dict) -> list[str]:
         problems = qa_image(dest, b.get("prompt", ""), master())
+        if b.get("hero"):  # v8.1 film: the one traveler belongs in this frame
+            problems = [x for x in problems if x != "has_person"]
         if not problems:
             approve(dest)
         return problems
@@ -2808,10 +2945,20 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
     caption words on one timeline, the optional visual breath, ambient bed and SFX."""
     import hybrid_scene
 
+    film = FILM_MODE and any(sc.get("shots") for sc in clip.get("scenes", []))
+    if film:  # v8.1: 3 acts of 2.2-3.8 s cuts (Veo parts + stills), hard cuts, 0.35 s fades between acts
+        total0 = round((dur + outro) * 1000)
+        spans = hybrid_scene.act_spans(clip["scenes"], out_beats, total0)
+        pictures = {sh["id"]: assets[sh["pic"]] for sc in clip["scenes"] for sh in sc["shots"]
+                    if assets.get(sh["pic"]) and "placeholder" not in assets[sh["pic"]]}
+        scenes = hybrid_scene.build_film(clip["scenes"], spans, clip.get("_videos") or {}, pictures)
+        print("film: " + " | ".join(f"A{c['act']} {c['shotType'][:6]}{'*' if c.get('videoSrc') else ''} "
+                                    f"{(c['endMs'] - c['startMs']) / 1000:.1f}s" for c in scenes), flush=True)
     lead_src = {p["scene"]: assets[i] for i, p in plan_by_i.items() if p.get("lead") and assets.get(i)}
-    scenes = hybrid_scene.scenes_from_beats(out_beats, plan_by_i, PUBLIC, POSES, lead_src)
-    videos = clip.get("_videos") or {}
-    for sc in scenes:  # a Veo clip replaces the still of its scene; rain FX where the place is rainy
+    if not film:
+        scenes = hybrid_scene.scenes_from_beats(out_beats, plan_by_i, PUBLIC, POSES, lead_src)
+    videos = {} if film else (clip.get("_videos") or {})
+    for sc in ([] if film else scenes):  # a Veo clip replaces the still of its scene; rain FX where rainy
         k = sc.pop("scene_idx", None)
         meta = clip["scenes"][k] if isinstance(k, int) and k < len(clip.get("scenes", [])) else {}
         if k in videos:
@@ -2844,7 +2991,7 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
                       "caption": clip.get("caption", ""), "cold_open": clip.get("cold_open", []),
                       "hook_frame": hooked, "shot_mix": shot_mix(clip), "cover_style": "scene0",
                       "style_v": STYLE_V, "composition": "HybridBasharReel"}
-    print("hybrid: " + " | ".join(f"{s['template']}{'+' + s['pose'].rsplit('/', 1)[-1][:2] if s['pose'] else ''}"
+    print("hybrid: " + " | ".join(f"{s.get('template') or 'A' + str(s.get('act'))}{'+' + s['pose'].rsplit('/', 1)[-1][:2] if s.get('pose') else ''}"
                                   f" {(s['endMs'] - s['startMs']) / 1000:.1f}s" for s in scenes), flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     pth = OUT / f"{clip_id}.json"
@@ -2894,7 +3041,8 @@ def prepare(n: int, force: bool = False) -> None:
             (d / "beats.json").write_text(json.dumps(beats, ensure_ascii=False, indent=1))
             p = plan(beats, d)
             clip = p["clips"][0]
-            leads = [b for b in clip["beats"] if b.get("lead", True)]  # v8: one picture per scene
+            leads = shot_beats(clip) if any(sc.get("shots") for sc in clip.get("scenes", [])) else \
+                [b for b in clip["beats"] if b.get("lead", True)]  # v8.1: one picture per shot
             flow_queue.enqueue(f"{vid}_1", p, {b["i"]: beat_prompt(clip, b) for b in leads},
                                hooks={})  # Style Lock: no separate hook style
             print(f"prepare: queued {vid} ({len(leads)} pictures)", flush=True)
@@ -3018,22 +3166,26 @@ def main() -> None:
             last = max(b["i"] for b in clip["beats"] if b["_t"] < a.test_seconds)
             clip["end_i"] = last
             clip["beats"] = [b for b in clip["beats"] if b["i"] <= last]
-        assets = None if a.plan_only else generate(clip, f"{v['id']}_{n}", a.test_seconds or None)
+        film = FILM_MODE and any(sc.get("shots") for sc in clip.get("scenes", []))
+        pics = shot_beats(clip) if film else [b for b in clip["beats"] if b.get("lead", True)]
+        assets = None if a.plan_only else generate(dict(clip, beats=pics) if film else clip, f"{v['id']}_{n}",
+                                                   None if film else (a.test_seconds or None))
         if assets is not None:
             ok = sum(1 for src in assets.values() if src and "placeholder" not in src)
-            n_pics = sum(1 for b in clip["beats"] if b.get("lead", True))
+            n_pics = len(pics)
             need = CFG.get("min_image_share", 0.8) * n_pics
             if ok < need:
                 # never publish a reel without pictures: fail loudly, a later schedule retries
                 sys.exit(f"::error::Rasmlar yetarli emas ({ok}/{n_pics}) – Kaggle navbati yoki "
                          "kunlik limitlar. Reel chiqarilmadi, keyingi rejali ishga tushishda qayta uriniladi.")
-        if assets and clip.get("scenes") and not a.plan_only:  # Veo 3.1 Lite for the hook / action / last scene
+        if assets and clip.get("scenes") and not a.plan_only:  # Veo 3.1 Lite: hook, act-2 action, last shot
             import veo
 
-            clip["_videos"] = veo.animate(clip, f"{v['id']}_{n}", assets, PUBLIC, WORK,
-                                          {**CFG, "enable_veo": CFG.get("enable_veo", veo.ENABLE_VEO),
-                                           "video_gen_model": CFG.get("video_gen_model", veo.VIDEO_GEN_MODEL),
-                                           "veo_clips_per_reel": CFG.get("veo_clips_per_reel", veo.VEO_CLIPS_PER_REEL)})
+            vcfg = {**CFG, "enable_veo": CFG.get("enable_veo", veo.ENABLE_VEO),
+                    "video_gen_model": CFG.get("video_gen_model", veo.VIDEO_GEN_MODEL),
+                    "veo_clips_per_reel": CFG.get("veo_clips_per_reel", veo.VEO_CLIPS_PER_REEL)}
+            clip["_videos"] = (veo.animate_shots(clip, f"{v['id']}_{n}", assets, PUBLIC, WORK, vcfg) if film
+                               else veo.animate(clip, f"{v['id']}_{n}", assets, PUBLIC, WORK, vcfg))
         build_props(v, audio, words, beats, clip, n, assets)
         if not a.test_seconds:
             try:

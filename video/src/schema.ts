@@ -21,7 +21,7 @@ export const TEMPLATES = [
 export const sceneSchema = z.object({
   startMs: z.number(),
   endMs: z.number(),
-  template: z.enum(TEMPLATES),
+  template: z.enum(TEMPLATES).optional(), // v8 one-template scenes (v8.1 film cuts have `act` instead)
   bg: z.string(), // public/ path of the background picture (room_time_lapse: PNG with transparent window panes)
   pose: z.string().nullable().optional(), // public/ path of the hero cut-out (bashar/character/*_fg.png) or null
   sfx: z.string().optional(), // none|chime|thud|shimmer|tick|whoosh|step|swell (planner), on top of the template's own
@@ -32,7 +32,15 @@ export const sceneSchema = z.object({
   floorY: z.number().optional(), // pillars_drop: terrace line (px)
   window: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(), // room_time_lapse: panes x,y,w,h
   videoSrc: z.string().optional(), // a Veo 3.1 Lite clip (muted) that replaces the still background of this scene
-  fx: z.enum(["rain"]).optional(), // weather FX over a still scene
+  fx: z.enum(["rain", "dust"]).optional(), // atmosphere particles over the cut / scene
+  // v8.1 film cut (3 acts of 2.2-3.8 s cuts)
+  act: z.number().optional(), // 1 trial (rain) | 2 road (light opens) | 3 peace (dawn)
+  shotType: z.enum(["wide_establishing", "low_angle_footsteps", "side_profile_rim", "macro_detail",
+    "over_shoulder_horizon"]).optional(),
+  videoTrim: z.number().optional(), // seconds into the Veo clip where this cut starts
+  zoom: z.number().optional(), // 1.0 wide, 1.12 crop / detail
+  take: z.number().optional(), // 0 first use of the shot, 1+ another part / re-take
+  transition: z.enum(["cut", "fade"]).optional(), // "fade" only where a new act begins
 });
 
 export const hybridSchema = z.object({

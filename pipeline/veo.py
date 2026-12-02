@@ -28,7 +28,7 @@ from pathlib import Path
 
 ENABLE_VEO = True
 VIDEO_GEN_MODEL = "veo-3.1-lite"
-VEO_CLIPS_PER_REEL = 3
+VEO_CLIPS_PER_REEL = 3  # 3-4: hook, act-2 action(s), the last shot
 GFLOW_MODEL = {"veo-3.1-lite": "veo-lite", "veo-3.1-fast": "veo-fast", "veo-3.1-quality": "veo-quality"}
 CACHE_RELEASE = "veo-cache"
 WAIT_MIN = 20  # the Mac makes ~1 clip per 1-3 min
@@ -155,6 +155,62 @@ def animate(clip: dict, clip_id: str, assets: dict, public: Path, work: Path, cf
                 print(f"veo: scene {it['k'] + 1} keeps its still ({row.get('error', 'no clip')})", flush=True)
         made = sum(1 for it in need if it["k"] in out)
         print(f"veo: {made}/{len(need)} new clips ({model}), Flow credits used: {used}", flush=True)
+    except Exception as e:  # noqa: BLE001 - Veo is a bonus: the stills always work
+        print("veo: skipped -", str(e)[:160], flush=True)
+    return out
+
+
+def animate_shots(clip: dict, clip_id: str, assets: dict, public: Path, work: Path,
+                  cfg: dict | None = None) -> dict[int, str]:
+    """v8.1 film: shot id -> public/ path of its Veo clip, for the shots the planner marked "veo" (hook, act-2
+    action, last shot). Motion = the shot's motion + the act's physics + VEO_STYLE_LOCK. Cache by scene_tag;
+    every failure keeps the shot's still frame."""
+    from style_dna import build_motion_prompt
+
+    cfg = cfg or {}
+    if not cfg.get("enable_veo", ENABLE_VEO):
+        return {}
+    model = GFLOW_MODEL.get(cfg.get("video_gen_model", VIDEO_GEN_MODEL), "veo-lite")
+    folder = public / "clips" / clip_id
+    out: dict[int, str] = {}
+    need = []
+    try:
+        for sc in clip.get("scenes", []):
+            for sh in sc.get("shots", []):
+                if sh.get("kind") != "veo":
+                    continue
+                src = assets.get(sh["pic"])
+                if not src or "placeholder" in src or not (public / src).exists():
+                    continue
+                dest = folder / f"v{sh['pic']}.mp4"
+                if (hit := cache_get(sh["scene_tag"], work, f"{clip_id}-{sh['id']}")):
+                    shutil.copy(hit, dest)
+                    out[sh["id"]] = str(dest.relative_to(public))
+                    print(f"veo: shot {sh['id'] + 1} '{slug(sh['scene_tag'])}' from the cache (no credits)", flush=True)
+                    continue
+                need.append({"i": sh["pic"], "image": str(public / src), "tag": sh["scene_tag"], "id": sh["id"],
+                             "prompt": build_motion_prompt(sh.get("motion_prompt", ""), sc["act"])})
+        if not need:
+            return out
+        import flow_queue
+
+        if not flow_queue.order_video(clip_id, need, model=model, alive_min=cfg.get("flow_alive_min", 25)):
+            return out
+        rep = flow_queue.wait_video(clip_id, cfg.get("veo_wait_min", WAIT_MIN)) or {}
+        got = flow_queue.video_results(clip_id)
+        used = 0
+        for it in need:
+            row = (rep.get("items") or {}).get(str(it["i"]), {})
+            if it["i"] in got:
+                dest = folder / f"v{it['i']}.mp4"
+                shutil.copy(got[it["i"]], dest)
+                out[it["id"]] = str(dest.relative_to(public))
+                used += row.get("credits_used") or 0
+                cache_put(it["tag"], dest, work, f"{clip_id}-{it['i']}")
+            else:
+                print(f"veo: shot {it['id'] + 1} keeps its still ({row.get('error', 'no clip')})", flush=True)
+        print(f"veo: {sum(1 for it in need if it['id'] in out)}/{len(need)} new clips ({model}), "
+              f"Flow credits used: {used}", flush=True)
     except Exception as e:  # noqa: BLE001 - Veo is a bonus: the stills always work
         print("veo: skipped -", str(e)[:160], flush=True)
     return out
