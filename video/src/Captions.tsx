@@ -17,10 +17,10 @@ export const CAPTION_WIDTH = 1080 - 60 - 120;
 const MAX_LINES = 2; // a third line would reach y 1500+ (Instagram's caption, username and buttons)
 const GAP = 18; // columnGap between words
 const STROKE = 3; // -webkit-text-stroke widens every word a little
-const BASE = { fontFamily: sans, fontWeight: 800, fontSize: 74 } as const;
-const EMPH = { fontFamily: serif, fontWeight: 700, fontSize: 82 } as const;
+const BASE = { fontFamily: sans, fontWeight: 800, fontSize: 64 } as const; // compact (Hybrid Bashar)
+const EMPH = { fontFamily: serif, fontWeight: 700, fontSize: 70 } as const;
 // a recited hadith / ayah: Amiri, right-to-left, on its own caption line (never mixed with Uzbek words)
-const ARAB = { fontFamily: arabic, fontWeight: 700, fontSize: 80 } as const;
+const ARAB = { fontFamily: arabic, fontWeight: 700, fontSize: 74 } as const;
 
 // real pixel width of one caption word in its own font (emphasis words: Lora italic 82px)
 const wordWidth = (w: Word, scale = 1): number => {
@@ -128,7 +128,7 @@ export const Captions: React.FC<{ words: Word[]; brand?: string; logo?: string }
           columnGap: GAP * scale,
           fontFamily: rtl ? arabic : sans,
           fontWeight: rtl ? 700 : 800,
-          fontSize: (rtl ? ARAB.fontSize : 74) * scale,
+          fontSize: (rtl ? ARAB.fontSize : BASE.fontSize) * scale,
           lineHeight: rtl ? 1.6 : 1.18,
           flexWrap: "wrap", // a page measured to wrap into at most 2 centered lines
           rowGap: 4,
@@ -198,7 +198,7 @@ const Word: React.FC<{ hl: boolean; scale: number; pop: number; stroke: number; 
         fontFamily: serif,
         fontStyle: "italic",
         fontWeight: 700,
-        fontSize: 82 * fs,
+        fontSize: EMPH.fontSize * fs,
         color: theme.highlight,
         textShadow: GLOW,
         ...OUTLINE,
@@ -214,7 +214,7 @@ const Word: React.FC<{ hl: boolean; scale: number; pop: number; stroke: number; 
           bottom: 4,
           height: 12,
           borderRadius: 8,
-          background: "rgba(255,213,79,0.4)",
+          background: "rgba(242,201,125,0.38)",
           transform: `scaleX(${stroke}) rotate(-1.2deg)`,
           transformOrigin: "0% 50%",
           zIndex: -1,

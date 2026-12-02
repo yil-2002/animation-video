@@ -69,8 +69,14 @@ def main() -> None:
         return
     if len(sys.argv) > 2 and sys.argv[1] == "--video":
         v = Path(sys.argv[2])
-        call("sendVideo", "-F", f"chat_id={cid}", "-F", f"video=@{small_copy(v)}", "-F", "caption=Sinov: oxirgi reel",
-             "-F", "supports_streaming=true")
+        cap = sys.argv[3] if len(sys.argv) > 3 else "Sinov: oxirgi reel"
+        r = call("sendVideo", "-F", f"chat_id={cid}", "-F", f"video=@{small_copy(v)}", "-F", f"caption={cap}",
+                 "-F", "supports_streaming=true")
+        ok = bool(r.get("ok"))
+        print(f"telegram: {v.name} ({v.stat().st_size} B) -> ok={ok} message_id={(r.get('result') or {}).get('message_id')}",
+              flush=True)
+        if not ok:
+            sys.exit(1)
         return
     out_dir = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "video" / "out")
     for video in sorted(out_dir.glob("*.mp4")):
@@ -94,10 +100,15 @@ def main() -> None:
         if cover.exists():  # as a document too, so Instagram gets the full-quality file
             call("sendPhoto", "-F", f"chat_id={cid}", "-F", f"photo=@{cover}", "-F", "caption=Setka uchun muqova")
             call("sendDocument", "-F", f"chat_id={cid}", "-F", f"document=@{cover}")
-        cap = (meta.get("caption", "") + ("\n\nManba: " + meta["source"] if meta.get("source") else ""))[:1000]
-        call("sendVideo", "-F", f"chat_id={cid}", "-F", f"video=@{small_copy(video)}", "-F", f"caption={cap}",
-             "-F", "supports_streaming=true")
-        print(f"telegram: {video.name} + {len(stills)} ta rasm yuborildi", flush=True)
+        head = f"{video.stem} · Hybrid Bashar 2.5D (style v{meta.get('style_v', '?')})"
+        if meta.get("shot_mix"):
+            head += f"\nSahnalar: {meta['shot_mix']}"
+        cap = (head + "\n\n" + meta.get("caption", "")
+               + ("\n\nManba: " + meta["source"] if meta.get("source") else ""))[:1000]
+        r = call("sendVideo", "-F", f"chat_id={cid}", "-F", f"video=@{small_copy(video)}", "-F", f"caption={cap}",
+                 "-F", "supports_streaming=true")
+        print(f"telegram: {video.name} + {len(stills)} ta rasm -> ok={bool(r.get('ok'))} "
+              f"message_id={(r.get('result') or {}).get('message_id')}", flush=True)
 
 
 if __name__ == "__main__":

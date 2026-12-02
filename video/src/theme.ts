@@ -41,7 +41,7 @@ export const fontsReady: Promise<void> = Promise.all(loading).then(() => undefin
 export const theme = {
   ink: "#FFFFFF", // caption text – white, dark outline
   inkSoft: "rgba(255,255,255,0.85)", // word that is just appearing
-  highlight: "#FFD54F", // keyword – gold
+  highlight: "#F2C97D", // keyword – Bashar warm gold
   glow: "rgba(246,240,228,0.92)", // cream glow (logo)
   outline: "rgba(10,20,16,0.9)", // caption / title outline
   brand: "#2f5a46",

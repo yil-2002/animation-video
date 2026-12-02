@@ -3,7 +3,6 @@ groq
 anthropic
 fal-client
 google-genai
-onnxruntime
 kaggle
 six
 numpy

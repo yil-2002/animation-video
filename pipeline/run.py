@@ -35,7 +35,8 @@ STYLE = (ROOT / "pipeline" / "style.md").read_text()
 # Style Lock layer 1: a fixed DNA opens EVERY picture prompt for every generator (Flow, Gemini, Cloudflare, FAL,
 # Kaggle); the main character's passport + anchor photo keep him identical in every reel. See style_dna.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style_dna import COVER_DNA, SHOT_DNA, SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V  # noqa: E402
+from style_dna import (COVER_DNA, DEFAULT_POSE, POSES, SHOT_DNA, SHOTS as SHOT_SHARE, STYLE_DNA,  # noqa: E402
+                       STYLE_V, TEMPLATES, build_scene_prompt)
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
 STATE = ROOT / "state" / "processed.json"
 WORK = ROOT / "work"
@@ -730,26 +731,10 @@ def make_beats(words: list[dict]) -> list[dict]:
 
 
 # ------------------------------------------------------------------ 5
-PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun kino rejissyorisan. Uslub: har 2-4 soniyalik ibora uchun
-ALOHIDA atmosferali kadr – qorong'u 2D qo'lda chizilgan grafik-roman / animatsion film illyustratsiyasi (aniq
-qora siyoh chiziqlar, akvarel va guash soyalar, to'q tungi slate-ko'k soyalar, ho'l yo'lakda aks etgan yorqin
-oltin-amber chiroqlar, yomg'ir va tuman). Fotorealizm, kamera fotosi, 3D render EMAS.
-RASM = GAPNING MA'NOSI: ma'ruzachi nima haqida gapirayotgan bo'lsa, u atmosferali sahna orqali ko'rinsin:
-"yolg'izlik" -> yomg'irli tungi ko'chada yolg'iz turgan odam (orqadan); "yo'l" -> tumanli tog' yo'li;
-"eshik" -> yopiq og'ir eshik ustidagi iliq chiroq; "sabr" -> ko'prikda kutib turgan odam (orqadan).
-Matnga aloqasiz tasodifiy buyum (choynak, piyola, kitob, sham, soat, telefon) CHIZILMASIN.
-
-KOMPOZITSIYA – har kadr FAQAT shu 2 turdan biri ("shot"):
-   back_silhouette  (~70%) – to'q ko'mirrang kurtka/paltodagi YOLG'IZ odam FAQAT orqadan (kamera uning orqasida),
-                     atmosferali muhitda: yomg'irli tungi shahar ko'chasi, oltin chiroqlar aks etgan ho'l yo'lak,
-                     quyosh nuri tushayotgan tor ko'cha, ko'prik, deraza oldi, tog' yo'li. Kiyimini kod o'zi qo'shadi –
-                     "the figure" deb yoz. Qo'lida telefon YO'Q.
-   symbolic_closeup (~30%) – ODAMSIZ atmosferali peyzaj yoki me'moriy detal, gap ma'nosiga mos: yomg'irdagi
-                     yonib turgan fonus, yopiq eshik, tumanli tog' yo'li, ho'l tosh ko'cha, ravoq.
-Ketma-ket 3 ta symbolic_closeup bo'lmasin.
-1-KADR = REELS MUQOVASI ("hook_frame": true, "shot": "back_silhouette"): HECH QACHON qorong'u yopiq xona emas.
-Doim tashqarida: yorqin oltin-amber chiroqlar ho'l yo'lakda aks etgan tungi ko'cha yoki quyoshli tor ko'chada
-orqadan turgan yolg'iz qahramon. Kuchli yorug'lik-soya kontrasti. BITTA YAXLIT SAHNA. Parchada hook_frame ko'pi bilan 2 ta.
+PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun rejissyorsan. Uslub: HYBRID BASHAR 2.5D (bashar.uz) – nafis 2D
+editorial flat-vektor / guash kitob illyustratsiyasi, tungi zumrad-yashil va iliq oltin nur. Har sahnada AI faqat
+BO'SH MUHITNI (odamsiz fon) chizadi; yagona yuzsiz qahramon (oq ko'ylak, to'q shim, do'ppi) tayyor qatlamdan
+qo'yiladi, sahnaning o'zi esa 6 ta animatsiya shablonidan biri bilan harakatlanadi.
 
 Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
@@ -757,44 +742,39 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    ogohlantirish, "siz"ga murojaat yoki aniq hayotiy holat bilan boshlanadigan gap. Oldingi gapning davomi
    ("...bo'ladi", "endi buning", "shunday qilib") bilan BOSHLANMASIN. Bitta fikrni to'liq yetkazsin, nuqta bilan
    tugasin. Siyosiy, bahsli yoki kontekstsiz noto'g'ri tushuniladigan joylarni olma.
-2) Parcha ichidagi HAR bir ibora uchun:
-   - "prompt": INGLIZ tilida kadr tavsifi (gap ma'nosidagi atmosferali sahna, kamera qayerdan, joy, yorug'lik).
-     Uslubni yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama. Yuz/ko'z/portret, telefon so'rama.
-   - "shot": back_silhouette|symbolic_closeup (yuqoridagi ulushlar bilan; birinchi ibora doim back_silhouette).
-   - "hook_frame": birinchi ibora uchun true (+ ixtiyoriy bitta kulminatsiya), qolganlari false.
-   - "motion": zoomIn|zoomOut|panUp ; "particles": dust|leaves|none. (Yon tomonga surilish – panLeft/panRight – ISHLATILMAYDI.)
-     Ketma-ket sahnalarda motion takrorlanmasin (zoomIn va zoomOut almashib tursin), yangi fikr zoomIn bilan boshlansin.
-   - "animate": har doim false (kod o'zi hook va yakuniy sahnalarni jonlantiradi). Lekin birinchi 2 va oxirgi 2
-     beat uchun "motion_prompt" yoz: inglizcha 1 jumla, faqat sekin tabiiy harakat (mato, nur, barg, suv, bug'),
-     kamera qimirlamaydi, yangi narsa paydo bo'lmaydi. Boshqa beatlar uchun "".
-   - "highlight": ibora ichidagi 0-2 ta asosiy so'z ("fix" dagi to'g'ri imloda).
-   - "leak": true faqat yangi fikr/bo'lim boshlanadigan iboralarda (parchada 2-3 ta), qolganlarida false.
-   - "fix": iborani to'g'ri o'zbek lotin imlosida (oʻ, gʻ) – so'zlar soni o'zgarmasin.
+2) Parchani 5-6 ta MANTIQIY METAFORA SAHNAGA bo'l: har sahna 6-9 soniya, ketma-ket iboralar, bo'shliqsiz va
+   ustma-ust tushmasdan (1-sahna start_i = parcha start_i, oxirgi sahna end_i = parcha end_i). Sahna = bitta fikr
+   va uning bitta ko'rinadigan metaforasi. Har sahna uchun:
+   - "start_i", "end_i": sahnadagi iboralar oralig'i.
+   - "template" – faqat shulardan biri, gap ma'nosiga mos:
+       parallax_contemplation – o'ylanish, ichki holat, yo'lning boshi: keng sokin manzara oldida qahramon;
+       pillars_drop – asoslar, uchta/ikkita narsa sanalganda, poydevor, mustahkamlik: ustunlar yuqoridan tushadi;
+       roots_growth – iymon/amal ildizi, sabrning mevasi, o'sish, kelajak: yer ostida oltin ildizlar, nihol o'sadi;
+       room_time_lapse – vaqt, umr, sabr, kunlar o'tishi, ilm: xonada yozayotgan qahramon, deraza ortida kun -> tun;
+       journey_walk – hayot yo'li, harakat, qaytish, safar: yo'l bo'ylab sokin yurayotgan qahramon;
+       dua_light – duo, tavba, shukr, Allohga yuzlanish, hidoyat: tungi masjid hovlisi, tepadan oltin nur.
+     Ketma-ket ikki sahnada bir xil template bo'lmasin; parchada kamida 4 xil template ishlatilsin.
+   - "character_pose": back_standing | side_walking | desk_writing | field_contemplating | dua_hands | none.
+     Moslik: room_time_lapse -> desk_writing, journey_walk -> side_walking, dua_light -> dua_hands,
+     roots_growth -> none, parallax_contemplation / pillars_drop -> back_standing yoki field_contemplating.
+   - "bg_prompt": INGLIZ tilida BO'SH MUHIT tavsifi, 1-2 jumla: joy, vaqt, yorug'lik, gap metaforasi joy orqali
+     ("a quiet night courtyard...", "a calm field at dusk..."). ODAM, siluet, yuz, qo'l YO'Q. Uslub va palitrani
+     yozma – u avtomatik qo'shiladi. Matn/harf/yozuv so'rama.
+   - "sfx": none | chime | thud | shimmer | tick | whoosh | step | swell (sahnaga mos, mayin).
+   - "highlight_words": sahnadagi 1-3 ta eng muhim so'z (aynan iboralardagi so'z, to'g'ri o'zbek imlosida) –
+     subtitrda oltin rangda yonadi.
+   - "peak": true faqat parchaning eng kuchli metafora sahnasida (bittasi), qolganlarida false.
+3) "title": qisqa sarlavha; "caption": Instagram izohi + 5 hashtag.
 
-ZAMON VA JOY (bashar.uz kabi): hamma sahna BUGUNGI O'zbekistonda, 2020-yillarda. Toshkent va viloyat shaharlari:
-ko'p qavatli uylar, zamonaviy mahalla hovlisi, ofis, kafe, do'kon, bozor, metro, avtobus bekati, mashina, yo'l,
-universitet, kvartira oshxonasi. Kiyim: hozirgi oddiy kiyim (ko'ylak, kurtka, shim, jinsi,
-kostyum; erkakda ba'zan do'ppi; ayollar zamonaviy hijobda). Ma'ruzachi misol keltirsa (usta, tadbirkor, talaba,
-ota-ona, haydovchi, sotuvchi) – uni bugungi hayotda ko'rsat. Tarixiy kiyim, karvon, qadimiy shahar, qilich, chopon
-kiygan qadimgi odamlar YO'Q. Faqat ma'ruzachi aniq tarixiy voqea yoki o'tgan zamon haqida gapirsa, o'sha iboraga
-tarixiy kadr ber. Siluet har doim zamonaviy kiyimida.
-
-QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi – ular haqida gap ketsa
-manzara, masjid, yo'l, osmon kabi kadr ber.
-ODAMLAR: hech kimning yuzi ko'rinmaydi – odam faqat orqadan (yolg'iz, o'rta-uzoq planda). Qo'l plani, POV,
-telefon ushlagan qo'llar YO'Q. Olomon bo'lsa – orqadan yoki uzoqda xira. Bir kadrda ko'pi bilan 2 odam. Bitta kadr = bitta
-yaxlit sahna: kollaj, bo'lingan ekran, bir-biriga aloqasiz narsalar uyumi YO'Q. Mexanik/sanoat obyektlari
-(tishli g'ildirak, mexanizm, robot, zavod) ISHLATILMASIN.
-YOZUV YO'Q: ochiq kitob, varaq, lavha, yozuv, arab xati, ekrandagi matn so'rama.
-ANATOMIYA: qo'l yaqin plani yo'q; odam oddiy pozada (turibdi, yuribdi, o'tiribdi,
-qarab turibdi). Har "prompt"ni aniq yoz: kim, qayerda, qanday poza, kamera qayerdan, nima kadrda – 1-2 jumla.
-Mavhum so'zlar ("gratitude", "blessing", "soul") yozma – faqat ko'rinadigan narsalarni tasvirla.
-Ayollar hijobda. Alkogol, musiqa asboblari, nomahram yaqinlik tasvirlanmaydi.
+ZAMON VA JOY: bugungi O'zbekiston / Markaziy Osiyo ruhidagi sokin joylar: hovli, ravoq, masjid hovlisi, dala,
+tog' yo'li, qishloq yo'li, oddiy xona, deraza. QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh
+tasvirlanmaydi. Fonda odam, olomon, yuz, qo'l YO'Q. Yozuv, arab xati, kitob sahifasidagi matn YO'Q. Mexanizm,
+zavod, neon YO'Q. Alkogol, musiqa asboblari tasvirlanmaydi.
 
 Faqat JSON qaytar:
-{{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"Instagram izohi + 5 hashtag",
-  "beats":[{{"i":0,"prompt":"...","shot":"back_silhouette","hook_frame":true,"motion":"zoomIn",
-            "particles":"dust","animate":false,"motion_prompt":"","highlight":["..."],"leak":false,"fix":"..."}}]}}]}}
+{{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"...",
+  "scenes":[{{"start_i":0,"end_i":0,"template":"parallax_contemplation","character_pose":"back_standing",
+             "bg_prompt":"...","sfx":"none","highlight_words":["..."],"peak":false}}]}}]}}
 
 IBORALAR:
 {transcript}
@@ -932,13 +912,140 @@ def _normalise_plan(data, n_beats: int | None = None) -> dict:
     return data
 
 
-FILL_PROMPT = """Reels rejasida quyidagi iboralar uchun sahna yetishmayapti. Har biri uchun xuddi shu JSON
-shaklida bitta beat yoz (qoidalar o'sha: kadr INGLIZcha, gapdagi aniq narsa/holat ekranda o'zi, tasodifiy buyum
-yo'q, yozuv yo'q, HECH QANDAY YUZ va telefon yo'q). "shot": back_silhouette (~70%: to'q ko'mirrang paltodagi yolg'iz
-odam faqat orqadan, atmosferali ko'cha/ko'prik/deraza oldida – "the figure") | symbolic_closeup (~30%: odamsiz
-atmosferali peyzaj yoki me'moriy detal). Uslub: qorong'u 2D grafik-roman illyustratsiyasi (foto emas).
-Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","shot":"back_silhouette","hook_frame":false,"motion":"zoomIn",
-"particles":"dust","animate":false,"motion_prompt":"","highlight":[],"leak":false,"fix":""}}]}}
+SFX_KINDS = {"none", "chime", "thud", "shimmer", "tick", "whoosh", "step", "swell"}
+POSE_OK = {  # which hero cut-out fits which template (the first one is the default)
+    "parallax_contemplation": ["back_standing", "field_contemplating"],
+    "pillars_drop": ["back_standing", "field_contemplating", "none"],
+    "roots_growth": ["none", "field_contemplating"],
+    "room_time_lapse": ["desk_writing"],
+    "journey_walk": ["side_walking"],
+    "dua_light": ["dua_hands"],
+}
+SCENE_MIN_S, SCENE_MAX_S, SCENE_MAX_N = 4.5, 10.5, 7
+
+
+def _scenes_to_beats(data, beats: list[dict]):
+    """v8 plans: 5-6 metaphor scenes per clip -> one entry per phrase in clip["beats"] (so the clip / hook /
+    spelling / audio code keeps working on phrases); scene k's first phrase is its lead (the one picture).
+    Repairs what weak planners return: gaps / overlaps, unknown templates or poses, too-short scenes, a scene list
+    that does not reach the clip edges (e.g. after _widen)."""
+    if isinstance(data, list):
+        data = {"clips": data}
+    for c in data.get("clips", []) if isinstance(data, dict) else []:
+        if not isinstance(c, dict) or "start_i" not in c or "end_i" not in c:
+            continue
+        a, z = int(c["start_i"]), int(c["end_i"])
+        if not c.get("scenes"):  # a planner that ignored the scene format (old phrase-by-phrase answer)
+            c["scenes"] = _auto_scenes(c, a, z, beats)
+        raw = []
+        for sc in c["scenes"]:
+            try:
+                raw.append(dict(sc, start_i=int(sc["start_i"]), end_i=int(sc["end_i"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+        raw.sort(key=lambda sc: sc["start_i"])
+        out: list[dict] = []
+        for sc in raw:  # contiguous, inside the clip
+            sa = max(a, sc["start_i"], out[-1]["end_i"] + 1 if out else a)
+            sz = min(z, sc["end_i"])
+            if sa > sz:
+                continue
+            out.append(dict(sc, start_i=sa, end_i=sz))
+        if not out:
+            out = [{"start_i": a, "end_i": z, "template": "parallax_contemplation", "bg_prompt": ""}]
+        out[0]["start_i"] = a
+        for x, y in zip(out, out[1:]):
+            x["end_i"] = y["start_i"] - 1
+        out[-1]["end_i"] = z
+        span = lambda sc: beats[sc["end_i"]]["end"] - beats[sc["start_i"]]["start"]  # noqa: E731
+        merged = True
+        while merged and len(out) > 1:  # a too-short scene (or too many scenes) joins its shorter neighbour
+            merged = False
+            k = min(range(len(out)), key=lambda j: span(out[j]))
+            if span(out[k]) < SCENE_MIN_S or len(out) > SCENE_MAX_N:
+                j = k - 1 if k == len(out) - 1 or (k > 0 and span(out[k - 1]) <= span(out[k + 1])) else k + 1
+                lo, hi = sorted((j, k))
+                keep = out[lo] if j == lo else out[hi]  # the neighbour keeps its picture
+                out[lo:hi + 1] = [dict(keep, start_i=out[lo]["start_i"], end_i=out[hi]["end_i"],
+                                       peak=bool(out[lo].get("peak") or out[hi].get("peak")))]
+                merged = True
+        tmpl_cycle = list(TEMPLATES)
+        # a too-long scene (a weak plan, or _widen grew the clip): split at the sentence end nearest its middle;
+        # the new half gets the template the reel uses least (and its own calm default place)
+        while len(out) < SCENE_MAX_N - 1:
+            k = max(range(len(out)), key=lambda j: span(out[j]))
+            sc = out[k]
+            if span(sc) <= SCENE_MAX_S or sc["end_i"] == sc["start_i"]:
+                break
+            mid = (beats[sc["start_i"]]["start"] + beats[sc["end_i"]]["end"]) / 2
+            cuts = range(sc["start_i"], sc["end_i"])
+            cut = min(cuts, key=lambda i: abs(beats[i]["end"] - mid) - (1.5 if _SENT_END.search(beats[i]["text"].strip()) else 0))
+            used = [o.get("template") for o in out]
+            near = {sc.get("template"), out[k + 1].get("template") if k + 1 < len(out) else None}
+            t = min((x for x in tmpl_cycle if x not in near), key=used.count)
+            out[k:k + 1] = [dict(sc, end_i=cut), {"start_i": cut + 1, "end_i": sc["end_i"], "template": t,
+                                                  "bg_prompt": _default_bg(t), "highlight_words": [], "peak": False}]
+        c["scenes"], c["beats"] = [], []
+        peak_seen = False
+        for k, sc in enumerate(out):
+            t = sc.get("template") if sc.get("template") in TEMPLATES else tmpl_cycle[k % len(tmpl_cycle)]
+            if k and t == c["scenes"][-1]["template"]:  # never the same template twice in a row
+                t = next(x for x in tmpl_cycle[k % 6:] + tmpl_cycle if x != t)
+            pose = sc.get("character_pose", sc.get("pose"))
+            pose = pose if pose in POSE_OK[t] else POSE_OK[t][0]
+            peak = bool(sc.get("peak") is True and not peak_seen)
+            peak_seen |= peak
+            hl = sc.get("highlight_words", sc.get("highlight", []))
+            hl = [str(h) for h in hl if isinstance(h, str)][:3] if isinstance(hl, list) else []
+            scene = {"start_i": sc["start_i"], "end_i": sc["end_i"], "template": t, "character_pose": pose,
+                     "bg_prompt": str(sc.get("bg_prompt") or sc.get("prompt") or _default_bg(t)).strip(),
+                     "sfx": sc.get("sfx") if sc.get("sfx") in SFX_KINDS else "none",
+                     "highlight_words": hl, "peak": peak}
+            c["scenes"].append(scene)
+            for i in range(scene["start_i"], scene["end_i"] + 1):
+                c["beats"].append({"i": i, "scene": k, "lead": i == scene["start_i"], "prompt": scene["bg_prompt"],
+                                   "template": t, "pose": pose, "sfx": scene["sfx"], "peak": peak,
+                                   "highlight": hl, "shot": "empty_scene", "hook_frame": i == a,
+                                   "motion": "zoomIn", "particles": "none", "leak": False, "fix": ""})
+    return data
+
+
+AUTO_ORDER = ["parallax_contemplation", "roots_growth", "journey_walk", "room_time_lapse", "pillars_drop",
+              "dua_light"]
+
+
+def _auto_scenes(c: dict, a: int, z: int, beats: list[dict]) -> list[dict]:
+    """Scenes for a clip the planner returned without them: ~7.5 s chunks on phrase edges, a varied template order,
+    the planner's own phrase prompt (if any) as the place."""
+    a, z = max(0, a), min(len(beats) - 1, z)
+    prompts = {int(b.get("i", -1)): str(b.get("prompt", "")) for b in c.get("beats", []) if isinstance(b, dict)}
+    out, k = [], a
+    while k <= z:
+        e = k
+        while e < z and beats[e]["end"] - beats[k]["start"] < 7.5:
+            e += 1
+        t = AUTO_ORDER[len(out) % len(AUTO_ORDER)]
+        out.append({"start_i": k, "end_i": e, "template": t, "bg_prompt": prompts.get(k) or _default_bg(t),
+                    "highlight_words": [h for b in c.get("beats", []) if isinstance(b, dict) and k <= int(b.get("i", -1)) <= e
+                                        for h in (b.get("highlight") or []) if isinstance(h, str)][:2]})
+        k = e + 1
+    print(f"plan: no scenes in the answer – {len(out)} scenes made from the phrases", flush=True)
+    return out
+
+
+def _default_bg(template: str) -> str:
+    return {"parallax_contemplation": "a calm open valley at dusk under a wide emerald sky with a glowing horizon",
+            "pillars_drop": "a quiet night courtyard with a long empty stone terrace and a glowing horizon",
+            "roots_growth": "a cross-section of quiet farmland earth at golden dusk",
+            "room_time_lapse": "a quiet simple study room with a large wooden window at the end of the day",
+            "journey_walk": "a long quiet country road crossing a calm valley at dusk",
+            "dua_light": "a calm mosque courtyard at night with a tall arch and soft lanterns"}.get(template, "")
+
+
+FILL_PROMPT = """Reels rejasida quyidagi iboralar uchun sahna yetishmayapti. Har biri uchun bitta beat yoz:
+"prompt" – INGLIZ tilida BO'SH MUHIT (odamsiz) tavsifi, nafis 2D editorial flat-vektor / guash uslubida, zumrad
+tun va oltin nur; "template" – parallax_contemplation|pillars_drop|roots_growth|room_time_lapse|journey_walk|dua_light.
+Faqat JSON: {{"beats":[{{"i":0,"prompt":"...","template":"parallax_contemplation","highlight":[]}}]}}
 
 IBORALAR:
 {lines}
@@ -1025,13 +1132,11 @@ def _widen_clips(data: dict, beats: list[dict]) -> dict:
 
 
 def _default_beat(i: int, k: int) -> dict:
-    """A beat the planner could not write (Groq fallback): a safe face-free scene in the reel's look."""
-    scene = ("A lone figure in a dark coat seen from behind, walking down a rainy night street under glowing "
-             "golden streetlights" if k % 3 else
-             "A glowing lantern on a wet cobbled alley at night, rain and mist, no people")
-    return {"i": i, "prompt": scene, "shot": "back_silhouette" if k % 3 else "symbolic_closeup", "hook_frame": False,
-            "motion": "zoomIn" if k % 2 else "zoomOut", "particles": "dust", "animate": False, "motion_prompt": "",
-            "highlight": [], "leak": False, "fix": ""}
+    """A phrase the planner could not cover: a calm empty scene in the reel's look."""
+    t = ("parallax_contemplation", "journey_walk", "dua_light")[k % 3]
+    return {"i": i, "prompt": _default_bg(t), "template": t, "pose": POSE_OK[t][0], "shot": "empty_scene",
+            "hook_frame": False, "motion": "zoomIn", "particles": "none", "animate": False, "motion_prompt": "",
+            "highlight": [], "leak": False, "fix": "", "lead": True, "scene": 1000 + i, "sfx": "none"}
 
 
 def _check_plan(data: dict, beats: list[dict]) -> dict:
@@ -1048,49 +1153,24 @@ def _check_plan(data: dict, beats: list[dict]) -> dict:
 
 # STYLE_V comes from style_dna.py (older cached plans are re-made – unless their pictures are already drawn)
 
-SHOTS = {"back_silhouette": "bs", "symbolic_closeup": "sym"}  # v6: lone back-view figure 70% / place 30%
-MAX_HOOK_FRAMES = 2  # the opening picture + at most one climax
+MAX_HOOK_FRAMES = 1  # v8: the opening scene is the hook / cover
 
 
 def _shape_plan(data: dict) -> dict:
-    """New plans only: the first beat of every clip is the hook frame, at most one more (the climax);
-    unknown "shot" values are dropped. Shot-rule slips are logged, never a reason to re-plan."""
+    """The first phrase of every clip opens the reel (hook frame = its first scene); log the scene mix."""
     for c in data["clips"]:
         c["beats"].sort(key=lambda b: int(b["i"]))
-        hooks = 0
         for k, b in enumerate(c["beats"]):
-            # only a real JSON true counts: models sometimes write the string "false"
-            want = k == 0 or (b.get("hook_frame") is True and hooks < MAX_HOOK_FRAMES)
-            b["hook_frame"] = want
-            hooks += want
-            if want and k == 0:
-                b["shot"] = "back_silhouette"  # the cover: a lone figure from behind on a lit street
-            elif b.get("shot") == "pov_hands":
-                b["shot"] = "back_silhouette"  # no hands / phone POV any more
-            elif b.get("shot") not in SHOTS:
-                b["shot"] = "symbolic_closeup"  # unknown / missing -> a face-free place
-        n = max(1, len(c["beats"]))
-        for shot, want in SHOT_SHARE.items():
-            got = sum(b["shot"] == shot for b in c["beats"]) / n
-            if abs(got - want) > 0.12:
-                print(f"plan: {shot} in {got:.0%} of the frames (want ~{want:.0%})", flush=True)
-        shots = [b.get("shot") for b in c["beats"]]
-        for k in range(2, len(shots)):
-            if shots[k] and shots[k] == shots[k - 1] == shots[k - 2]:
-                print(f"plan: shot '{shots[k]}' three times in a row at beat {c['beats'][k]['i']}", flush=True)
-        for k in range(1, len(shots)):
-            if k >= 3 and shots[k] == shots[k - 1] == shots[k - 2] == shots[k - 3]:
-                print(f"plan: '{shots[k]}' four times in a row at beat {c['beats'][k]['i']}", flush=True)
-        print(f"plan: shot mix {shot_mix(c)}", flush=True)
+            b["hook_frame"] = k == 0
+        print(f"plan: {len(c.get('scenes', []))} scenes – {shot_mix(c)}", flush=True)
     return data
 
 
 def shot_mix(clip: dict) -> str:
-    """'os:9,hp:4,ws:3,sym:2' for analytics (beats without a shot are left out)."""
+    """'roots_growth:1,dua_light:1,...' – which scene templates a reel uses (analytics)."""
     n: dict[str, int] = {}
-    for b in clip.get("beats", []):
-        if b.get("shot") in SHOTS:
-            n[SHOTS[b["shot"]]] = n.get(SHOTS[b["shot"]], 0) + 1
+    for sc in clip.get("scenes", []):
+        n[sc["template"]] = n.get(sc["template"], 0) + 1
     return ",".join(f"{k}:{v}" for k, v in sorted(n.items(), key=lambda kv: -kv[1]))
 
 
@@ -1199,20 +1279,15 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
 
 def plan(beats: list[dict], d: Path) -> dict:
     out = d / "plan.json"
-    if out.exists() and (old := json.loads(out.read_text())).get("style_v", 1) < STYLE_V:
-        if any((PUBLIC / "clips").glob(f"{d.name}_*/b*.jpg")):
-            old["style_v"] = STYLE_V  # its pictures are already drawn: keep it, never redraw for a style bump
-            out.write_text(json.dumps(old, ensure_ascii=False, indent=1))
-            print("plan: cached plan is older but already drawn – kept", flush=True)
-        else:
-            out.unlink()  # planned in an older style
-            print("plan: cached plan is in the old style – planning again", flush=True)
+    if out.exists() and ((old := json.loads(out.read_text())).get("style_v", 1) < STYLE_V
+                         or not all(c.get("scenes") for c in old.get("clips", [{}]))):
+        out.unlink()  # planned in an older look (v7 phrase-by-phrase pictures): v8 plans scenes from scratch
+        print("plan: cached plan is in the old style – planning again", flush=True)
     if not out.exists():
         try:
             import flow_queue
 
-            if (queued := flow_queue.plan_for(d.name)):
-                queued["style_v"] = STYLE_V  # its pictures are already drawn: use it whatever its style
+            if (queued := flow_queue.plan_for(d.name)) and all(c.get("scenes") for c in queued.get("clips", [{}])):
                 out.write_text(json.dumps(queued, ensure_ascii=False, indent=1))
                 print("plan: taken from the Flow queue (pictures already drawn for it)", flush=True)
         except Exception as e:  # noqa: BLE001
@@ -1237,7 +1312,10 @@ def plan(beats: list[dict], d: Path) -> dict:
         text = None
         try:
             text = _ask_planner(prompt)
-            data = _widen_clips(_normalise_plan(_loads_lenient(text), len(beats)), beats)
+            data = _scenes_to_beats(_widen_clips(_normalise_plan(_scenes_to_beats(_loads_lenient(text), beats),
+                                                                len(beats)), beats), beats)
+            if not all(c.get("scenes") for c in data["clips"]):
+                raise ValueError("plan without scenes")
             if any(c["end_i"] - c["start_i"] + 1 > len(c["beats"]) for c in data["clips"]):
                 data = _fill_missing(data, beats)
             data = _check_plan(data, beats)
@@ -1279,36 +1357,30 @@ def gen_image(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None) -
     raise RuntimeError(f"all image providers failed: {last}")
 
 
-QA_PROMPT = ("You are checking a dark 2D graphic-novel illustration for an Islamic short video. Answer ONLY JSON "
-             '{"has_visible_face": true|false, "phone_hands": true|false, "raw_photo": true|false, '
-             '"low_contrast": true|false, "flat_medium": true|false, "text": true|false, "signature": true|false, "anatomy": true|false, '
+QA_PROMPT = ("You are checking the BACKGROUND picture of an Islamic short video in the Hybrid Bashar 2.5D look. "
+             "Answer ONLY JSON "
+             '{"has_person": true|false, "has_visible_face": true|false, "raw_photo": true|false, '
+             '"clipart": true|false, "neon": true|false, "text": true|false, "signature": true|false, '
              '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. '
-             "The wanted look: dark moody 2D hand-drawn graphic novel / animated film illustration with clean visible "
-             "dark ink linework, layered watercolor and gouache shading, deep night slate-blue shadows and luminous "
-             "golden-amber light. "
-             "phone_hands = true (REJECT) if a smartphone, a phone screen or hands holding a phone are visible, or the "
-             "shot is a first-person POV of hands. "
-             "raw_photo = true (REJECT) if the picture looks photorealistic: a camera photograph, stock photo, "
-             "photoreal film still or 3D CGI render - no visible hand-drawn ink lines. Answer true whenever in doubt. "
-             "low_contrast = true (REJECT) unless the picture has BOTH deep dark shadows AND a bright glowing "
-             "golden-amber light source (street lamps, lantern, sunlight, warm reflections): true for flat, grey, "
-             "evenly lit, washed-out or uniformly dark pictures. "
-             "flat_medium = true (REJECT) for a pale washed-out picture, a white or blank background, or a flat "
-             "vector clip-art look without shading. HARD RULES (answer true whenever in doubt): rotated = true if the picture is turned 90 degrees (sideways orientation) or upside down; garbled = true if ANY visible garbled text, fake letters, pseudo-writing or made-up signs/symbols appear anywhere. has_visible_face = ZERO-FACE RULE: true (REJECT) if ANY human face, eye, nose, mouth, lips or facial profile is visible even slightly - on anyone, even small, blurred, in the background, in a reflection or on a screen; a front, three-quarter or side view of a head; a person looking at the camera. Only the back of a head, a figure seen from behind, or a silhouette whose face is completely hidden in shadow is allowed. text = any letters, numbers, calligraphy, Arabic-looking script or written symbols inside the scene, licence plates, brand logos or emblems - "
-             "INCLUDING garbled, made-up AI pseudo-words or squiggles on shop signs, road signs, billboards, "
-             "screens, papers or walls (e.g. 'Flackontan'); look at every sign, even small or far away. "
-             "signature = a small handwritten signature, initials, scribble or name near an edge or corner "
-             "(check the enlarged bottom edge carefully). "
-             "anatomy = any person has wrong proportions: oversized or tiny hands/arms, extra or missing fingers "
-             "or limbs, twisted or merged body parts, head too big or too small for the body, a floating or "
-             "disembodied hand/arm, a hand in macro close-up in the foreground. "
-             "collage = the picture is a split-screen, a collage, a picture-in-picture, two unrelated scenes glued "
-             "together, or a pile of unrelated cluttered objects (e.g. food lying over a street scene). "
-             "rotated = the picture is turned sideways or upside down: the horizon or the ground is vertical or "
-             "tilted strongly, buildings/trees/people lie on their side or hang down, a person walks along a "
-             "vertical wall. Gravity must point to the bottom edge of the picture. "
-             "industrial = mechanical or industrial objects that do not belong in a calm cinematic scene: gears, "
-             "cogs, clockwork, machinery, robots, engine parts, factory equipment.")
+             "The wanted look: refined 2D editorial flat-vector and soft gouache book illustration (a poetic "
+             "animated short film): clean shapes, textured matte surfaces, atmospheric light gradients, long soft "
+             "shadows, paper grain; deep night emerald-teal with warm golden-amber light. The picture must be an "
+             "EMPTY PLACE: a character is composited on top of it later. "
+             "has_person = true (REJECT) if ANY person, human figure, silhouette, crowd, child, hand or body part "
+             "is visible anywhere, even small, far away, in a window or as a statue-like shape. "
+             "has_visible_face = true (REJECT) if any face, eye, nose or mouth is visible. "
+             "raw_photo = true (REJECT) if it looks photorealistic: a camera photo, stock photo, photoreal film "
+             "still or 3D CGI render. Answer true whenever in doubt. "
+             "clipart = true (REJECT) for a cheap geometric clip-art, PowerPoint, flat icon or infographic look "
+             "without texture, light gradients or painterly surfaces. "
+             "neon = true (REJECT) for neon / fluorescent colours (hot pink, electric blue, acid green glow) - "
+             "EXCEPT a plain flat green window pane, which is wanted in room pictures. "
+             "HARD RULES (answer true whenever in doubt): rotated = the picture is turned sideways or upside down, "
+             "gravity does not point to the bottom edge; garbled = any garbled text, fake letters or "
+             "pseudo-writing. text = any letters, numbers, calligraphy, Arabic-looking script, signs, logos or "
+             "written symbols inside the scene. signature = a small handwritten signature or initials near an edge "
+             "(check the enlarged bottom edge). collage = split screen, collage, picture-in-picture or unrelated "
+             "objects glued together. industrial = gears, machinery, robots, factory equipment.")
 
 
 def qa_images_note(master: bool) -> tuple[str, int]:
@@ -1433,8 +1505,8 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
             v["text"] = True
         if v.get("face"):  # a model answering with the old key name
             v["has_visible_face"] = True
-        return [k for k in ("has_visible_face", "phone_hands", "raw_photo", "low_contrast", "flat_medium", "text",
-                            "anatomy", "collage", "rotated", "industrial", "offtopic", "style")
+        return [k for k in ("has_person", "has_visible_face", "raw_photo", "clipart", "neon", "text",
+                            "collage", "rotated", "industrial", "offtopic", "style")
                 if v.get(k) and (k != "offtopic" or scene) and (k != "style" or master)]
     except Exception as e:  # noqa: BLE001 – QA must never block the video
         print("qa skipped:", str(e)[:120], flush=True)
@@ -1444,38 +1516,29 @@ def qa_image(path: Path, scene: str = "", master: Path | None = None) -> list[st
 # sideways picture / garbled AI writing / another artist's style: deleted at once, never kept as a fallback
 # v6 standard: a face, a phone / hands POV, a raw photo look, no shadow-vs-amber contrast, a flat medium: also
 # deleted at once and redrawn
-LOOK_REJECT = {"has_visible_face", "phone_hands", "raw_photo", "low_contrast", "flat_medium"}
+LOOK_REJECT = {"has_person", "has_visible_face", "raw_photo", "clipart", "neon"}  # v8: an empty Bashar place
 HARD_REJECT = {"rotated", "text", "style"} | LOOK_REJECT
 SEVERE = {"text", "collage", "rotated", "industrial", "offtopic", "style"} | LOOK_REJECT  # never shipped: the beat holds a neighbour's picture instead
 
 
 def qa_hint(problems: list[str]) -> str:
     """Extra prompt text that fixes what QA found."""
-    h = (" IMPORTANT: ZERO FACES - no face, eye, nose, mouth or facial profile of anyone; show the lone figure"
-         " only from behind (back to the camera), face fully hidden." if "has_visible_face" in problems else "")
-    h += (" IMPORTANT: no smartphone, no screen, no hands in the foreground, no first-person POV - a lone figure"
-          " seen from behind in an atmospheric street, or a place with no people." if "phone_hands" in problems else "")
-    h += (" IMPORTANT: NOT photorealistic, not a photo, not 3D - a dark 2D hand-drawn graphic novel illustration"
-          " with clean visible ink linework and watercolor / gouache shading." if "raw_photo" in problems else "")
-    h += (" IMPORTANT: strong contrast - deep slate-teal shadows against bright glowing golden-amber streetlights"
-          " and their reflections on wet pavement." if "low_contrast" in problems else "")
-    h += (" IMPORTANT: deep rich night colours and full scene background, not pale, washed-out or white."
-          if "flat_medium" in problems else "")
-    h += (" IMPORTANT: absolutely no letters, symbols or writing anywhere; every sign, shop front and screen is"
-          " blank." if "text" in problems else "")
-    h += (" IMPORTANT: show people at medium-long distance, full body, simple natural pose, "
-          "hands not in focus, correct proportions, no floating hands." if "anatomy" in problems else "")
-    h += (" IMPORTANT: one single continuous scene, no split screen, no collage, no unrelated objects."
-          if "collage" in problems else "")
-    h += (" IMPORTANT: normal upright orientation, level horizon, ground at the bottom of the picture."
-          if "rotated" in problems else "")
-    h += (" IMPORTANT: no gears, machinery or mechanical objects; a natural, living scene."
-          if "industrial" in problems else "")
-    h += (" IMPORTANT: the main subject of the scene described above must be clearly visible in the centre."
-          if "offtopic" in problems else "")
-    h += (" IMPORTANT: draw it exactly like the master style frame: the same ink linework, watercolor / gouache"
-          " shading, slate-blue shadows, golden-amber light and mist." if "style" in problems else "")
-    return h
+    fixes = {
+        "has_person": "absolutely NO person, figure, silhouette or crowd anywhere - an empty place only",
+        "has_visible_face": "no face, eye, nose or mouth anywhere - no people at all",
+        "raw_photo": "NOT photorealistic, not a photo, not 3D - a refined 2D editorial flat-vector and soft gouache "
+                     "book illustration with paper grain",
+        "clipart": "not clip-art or PowerPoint: textured matte gouache surfaces, atmospheric light gradients, long "
+                   "soft shadows",
+        "neon": "no neon colours: only deep emerald-teal, warm golden-amber, cedar and earth tones",
+        "text": "absolutely no letters, symbols or writing anywhere",
+        "collage": "one single continuous scene, no split screen, no collage",
+        "rotated": "normal upright orientation, level horizon, ground at the bottom of the picture",
+        "industrial": "no gears, machinery or mechanical objects; a natural, calm place",
+        "offtopic": "the place described above must clearly be the main subject",
+        "style": "exactly the same illustration style as the master frame: gouache texture, paper grain, palette",
+    }
+    return "".join(f" IMPORTANT: {fixes[k]}." for k in problems if k in fixes)
 
 
 def gen_checked(prompt: str, dest: Path, ref: "list[Path] | Path | None" = None, scene: str = "",
@@ -1599,8 +1662,8 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     for k, r in enumerate(_refs(ref), 1):
         contents.append(types.Part.from_bytes(data=r.read_bytes(), mime_type=_mime(r)))
         notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
-                         "exactly the same dark 2D graphic-novel look - ink linework, watercolor / gouache shading, slate-blue shadows, golden-amber light. "
-                         "Take only its look, not its content (and never a face).")
+                         "exactly the same refined 2D editorial flat-vector / soft gouache look - paper grain, emerald-teal shade, "
+                         "golden-amber light. Take only its look, not its content (and no people).")
     if notes:
         prompt = " ".join(notes) + " Create a NEW picture of this scene: " + prompt
     contents.append(prompt)
@@ -1710,19 +1773,14 @@ HOOK_STYLE = STYLE.strip()
 
 
 def shot_of(b: dict) -> str:
-    """The beat's face-free composition (older plans: people / hands -> back-view figure, else a place)."""
-    if b.get("shot") in SHOTS:
-        return b["shot"]
-    return ("back_silhouette" if b.get("hero") or b.get("cast") or b.get("shot") == "pov_hands"
-            else "symbolic_closeup")
+    return "empty_scene"
 
 
 def beat_prompt(clip: dict, b: dict) -> str:
-    # FLUX reads at most 256 T5 tokens (CLIP only 77): the Style DNA (with the Zero-Face ban) first, then the
-    # scene with its face-free composition, then style.md and the hard rules
-    cover = f" {COVER_DNA}" if b.get("hook_frame") else ""  # frame 1 = the Reels cover: a lit outdoor street
-    return (f"{STYLE_DNA} {b['prompt'].rstrip('.')}. {SHOT_DNA[shot_of(b)]}{cover} One single continuous scene, no"
-            f" collage, no split screen. {STYLE.strip()} {RULES}")
+    """v8: the background of one scene - an EMPTY place in the Bashar look (the hero is a Remotion layer)."""
+    cover = f" {COVER_DNA}" if b.get("hook_frame") else ""
+    return (f"{build_scene_prompt(b['prompt'], template=b.get('template', ''))}{cover} One single continuous scene, "
+            f"no collage, no split screen. {STYLE.strip()} {RULES}")
 
 
 def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int, str]:
@@ -1770,8 +1828,10 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
                 return b["i"], "placeholder.jpg"
         return b["i"], f"clips/{clip_id}/{img.name}"
 
-    keys = mark_key_beats(clip["beats"], CFG["max_animated_beats"])
-    beats = clip["beats"]
+    # v8: one picture per scene - drawn for the scene's first phrase (the lead), held for the whole scene
+    leads = [b for b in clip["beats"] if b.get("lead", True)]
+    keys = mark_key_beats(leads, CFG["max_animated_beats"])
+    beats = leads
     if limit_s:  # test mode: only the first N seconds of the clip get real images
         beats = [b for b in beats if b.get("_t", 0) < limit_s]
     if not beats:
@@ -2540,6 +2600,8 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
                     twin.pop(key, None)
                 else:
                     twin[key] = first_val
+    if clip.get("scenes"):  # v8 Hybrid Bashar 2.5D: 5-6 animated scenes instead of a picture per phrase
+        return _hybrid_props(v, clip, clip_id, out_beats, plan_by_i, dur, outro, t0, t1, hooked, assets or {})
     out_beats = _no_repeats(out_beats)
     for x in out_beats:
         x.pop("_i", None)
@@ -2560,6 +2622,40 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
                        # analytics/reels.csv columns: did the contrasting opener ship, which shots, which cover
                        "hook_frame": hooked, "shot_mix": shot_mix(clip),
                        "cover_style": "hook_frame" if hooked else "beat0", "style_v": STYLE_V}}
+    OUT.mkdir(parents=True, exist_ok=True)
+    pth = OUT / f"{clip_id}.json"
+    pth.write_text(json.dumps(props, ensure_ascii=False, indent=1))
+    print("props ->", pth)
+    return pth
+
+
+def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan_by_i: dict, dur: float,
+                  outro: float, t0: float, t1: float, hooked: bool, assets: dict) -> Path:
+    """Props of the HybridBasharReel composition: scenes (template + background + hero pose + geometry), all
+    caption words on one timeline, the optional visual breath, ambient bed and SFX."""
+    import hybrid_scene
+
+    lead_src = {p["scene"]: assets[i] for i, p in plan_by_i.items() if p.get("lead") and assets.get(i)}
+    scenes = hybrid_scene.scenes_from_beats(out_beats, plan_by_i, PUBLIC, POSES, lead_src)
+    scenes[0]["startMs"] = 0
+    scenes[-1]["endMs"] = round((dur + outro) * 1000)
+    words = [w for b in out_beats for w in b["words"]]
+    props = {"audioSrc": f"clips/{clip_id}/voice.mp3", "durationMs": round((dur + outro) * 1000),
+             "brand": CFG.get("handle", "@siroat_eshigi"), "ambient": "bashar/sound/ambient.mp3",
+             "scenes": scenes, "words": words,
+             **({"hook": {"text": clip["hook_title"], "ms": CFG.get("hook_title_ms", 2800)}} if clip.get("hook_title") else {}),
+             "endCta": CFG.get("end_cta", "Kerakli insonga yuboring\nsaqlab qo'ying"),
+             "cover": {"title": clip.get("cover_title") or clip.get("hook_title") or clip.get("title", ""),
+                       "speaker": CFG["speaker"]}}
+    if (br := hybrid_scene.breath(words, scenes)):
+        props = hybrid_scene.apply_breath(props, br)
+        print(f"hybrid: visual breath {br['durMs']} ms at {br['atMs'] / 1000:.1f}s", flush=True)
+    props["_meta"] = {"source": v["url"], "t0": t0, "t1": t1, "title": clip.get("hook_title") or clip.get("title", ""),
+                      "caption": clip.get("caption", ""), "cold_open": clip.get("cold_open", []),
+                      "hook_frame": hooked, "shot_mix": shot_mix(clip), "cover_style": "scene0",
+                      "style_v": STYLE_V, "composition": "HybridBasharReel"}
+    print("hybrid: " + " | ".join(f"{s['template']}{'+' + s['pose'].rsplit('/', 1)[-1][:2] if s['pose'] else ''}"
+                                  f" {(s['endMs'] - s['startMs']) / 1000:.1f}s" for s in scenes), flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     pth = OUT / f"{clip_id}.json"
     pth.write_text(json.dumps(props, ensure_ascii=False, indent=1))
@@ -2608,9 +2704,10 @@ def prepare(n: int, force: bool = False) -> None:
             (d / "beats.json").write_text(json.dumps(beats, ensure_ascii=False, indent=1))
             p = plan(beats, d)
             clip = p["clips"][0]
-            flow_queue.enqueue(f"{vid}_1", p, {b["i"]: beat_prompt(clip, b) for b in clip["beats"]},
+            leads = [b for b in clip["beats"] if b.get("lead", True)]  # v8: one picture per scene
+            flow_queue.enqueue(f"{vid}_1", p, {b["i"]: beat_prompt(clip, b) for b in leads},
                                hooks={})  # Style Lock: no separate hook style
-            print(f"prepare: queued {vid} ({len(clip['beats'])} pictures)", flush=True)
+            print(f"prepare: queued {vid} ({len(leads)} pictures)", flush=True)
         except (Exception, SystemExit) as e:  # noqa: BLE001 – one lecture (e.g. planner quota) must not stop the rest
             print(f"prepare: {vid} skipped: {e}", flush=True)
             if "429" in str(e) or "Reja" in str(e):
@@ -2718,6 +2815,8 @@ def main() -> None:
     p = plan(beats, d)
     for n, clip in enumerate(p["clips"], 1):
         clip = add_hook(clip, beats, d)  # test cuts too: the 0-3 s headline is what we test
+        if clip.get("scenes"):  # the hook may tighten the clip: scenes (and their lead phrases) follow its edges
+            clip = _scenes_to_beats({"clips": [clip]}, beats)["clips"][0]
         t_start = beats[clip["start_i"]]["start"]
         for b in clip["beats"]:
             b["_t"] = beats[b["i"]]["start"] - t_start
@@ -2728,15 +2827,12 @@ def main() -> None:
         assets = None if a.plan_only else generate(clip, f"{v['id']}_{n}", a.test_seconds or None)
         if assets is not None:
             ok = sum(1 for src in assets.values() if src and "placeholder" not in src)
-            need = CFG.get("min_image_share", 0.8) * len(clip["beats"])
+            n_pics = sum(1 for b in clip["beats"] if b.get("lead", True))
+            need = CFG.get("min_image_share", 0.8) * n_pics
             if ok < need:
                 # never publish a reel without pictures: fail loudly, a later schedule retries
-                sys.exit(f"::error::Rasmlar yetarli emas ({ok}/{len(clip['beats'])}) – Kaggle navbati yoki "
+                sys.exit(f"::error::Rasmlar yetarli emas ({ok}/{n_pics}) – Kaggle navbati yoki "
                          "kunlik limitlar. Reel chiqarilmadi, keyingi rejali ishga tushishda qayta uriniladi.")
-        if assets and CFG.get("depth_parallax", True):
-            from depth import depth_for_folder
-
-            print("depth maps:", depth_for_folder(PUBLIC / "clips" / f"{v['id']}_{n}"), flush=True)
         build_props(v, audio, words, beats, clip, n, assets)
         if not a.test_seconds:
             try:

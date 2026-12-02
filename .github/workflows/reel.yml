@@ -121,12 +121,6 @@ jobs:
           key: work-${{ github.run_id }}
           restore-keys: work-
 
-      - name: Depth model cache (Depth-Anything-V2-Small ONNX, ~100 MB)
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/depth
-          key: depth-anything-v2-vits-onnx
-
       - name: YouTube cookies (optional)
         if: env.HAS_COOKIES == 'true'
         continue-on-error: true # a broken export must not stop the cookie-less (PO token) path
@@ -202,7 +196,9 @@ jobs:
           for p in out/*.json; do
             [ -e "$p" ] || { echo "Reel yo'q (xavfsizlik filtri bloklagan yoki ma'ruza topilmadi)"; break; }
             id=$(basename "$p" .json)
-            npx remotion render Reel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
+            start=$(date +%s)
+            npx remotion render HybridBasharReel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
+            echo "render: $id in $(( $(date +%s) - start ))s (HybridBasharReel, --gl=swangle)"
             npx remotion still Cover "out/${id}_cover.jpg" --props="$p" --gl=swangle --jpeg-quality=92 || echo "cover failed"
           done
 

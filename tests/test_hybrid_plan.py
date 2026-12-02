@@ -1,0 +1,135 @@
+"""v8 planner: 5-6 metaphor scenes -> per-phrase beats, one picture per scene, empty-scene prompts."""
+import contextlib
+import io
+import json
+from pathlib import Path
+
+import run
+import style_dna
+
+BEATS = [{"i": i, "start": i * 3.0, "end": i * 3.0 + 2.8, "text": "so'z so'z" + ("." if i % 3 == 2 else "")}
+         for i in range(60)]
+
+
+def test_style_v8_and_empty_scene_prompts():
+    assert style_dna.STYLE_V == 8 and run.STYLE_V == 8
+    p = run.beat_prompt({}, {"prompt": "a calm field at dusk", "template": "roots_growth", "hook_frame": True})
+    assert "flat-vector" in p and "EMPTY SCENE" in p and "no person" in p and "ground line" in p
+    assert "graphic-novel" not in p and "ink linework" not in p
+    assert set(run.TEMPLATES) == {"parallax_contemplation", "pillars_drop", "roots_growth", "room_time_lapse",
+                                  "journey_walk", "dua_light"}
+    for f in style_dna.POSES.values():
+        assert (run.ROOT / "video" / "public" / "bashar" / "character" / f).exists()
+
+
+def test_scenes_to_beats_repairs_weak_plans():
+    data = {"clips": [{"start_i": 10, "end_i": 25, "scenes": [
+        {"start_i": 12, "end_i": 14, "template": "roots_growth", "character_pose": "desk_writing", "bg_prompt": "soil",
+         "highlight_words": ["ildiz"], "peak": True, "sfx": "shimmer"},
+        {"start_i": 13, "end_i": 17, "template": "roots_growth", "bg_prompt": "again"},      # overlap + same template
+        {"start_i": 18, "end_i": 18, "template": "nonsense", "bg_prompt": "short"},           # 3 s: merged
+        {"start_i": 19, "end_i": 22, "template": "room_time_lapse", "character_pose": "side_walking"},
+        {"start_i": 24, "end_i": 30, "template": "dua_light", "peak": True},                  # gap + past the end
+    ]}]}
+    c = run._scenes_to_beats(data, BEATS)["clips"][0]
+    sc = c["scenes"]
+    assert sc[0]["start_i"] == 10 and sc[-1]["end_i"] == 25
+    assert all(a["end_i"] + 1 == b["start_i"] for a, b in zip(sc, sc[1:]))
+    assert all(a["template"] != b["template"] for a, b in zip(sc, sc[1:]))
+    assert sc[0]["character_pose"] == "none"  # roots_growth never takes the desk pose
+    room = next(s for s in sc if s["template"] == "room_time_lapse")
+    assert room["character_pose"] == "desk_writing"
+    assert sum(s["peak"] for s in sc) == 1
+    assert [b["i"] for b in c["beats"]] == list(range(10, 26))
+    assert sum(b["lead"] for b in c["beats"]) == len(sc)
+
+
+def test_plan_end_to_end_with_widening(tmp_path: Path):
+    run.CFG.update(min_clip_s=40, max_clip_s=65, clips_per_lecture=1, planner="gemini", max_animated_beats=0)
+    run._KEYS[:] = ["k"]
+    scenes = [{"start_i": 21 + k, "end_i": 21 + k, "template": t, "bg_prompt": f"place {k}", "highlight_words": ["so'z"]}
+              for k, t in enumerate(["parallax_contemplation", "pillars_drop", "roots_growth", "room_time_lapse",
+                                     "journey_walk"])]
+    answers = iter([
+        '{"candidates":[{"start_i":21,"end_i":25,"topic":9,"pillar":1,"hook":8,"clear":8,"emotion":8,"send":8,"accuse":0}]}',
+        json.dumps({"clips": [{"start_i": 21, "end_i": 25, "title": "t", "caption": "c", "scenes": scenes}]}),
+    ])
+    run._ask_planner = lambda p, **kw: next(answers, "{}")
+    d = tmp_path / "vid"
+    d.mkdir()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        p = run.plan(BEATS, d)
+    c = p["clips"][0]
+    span = BEATS[c["end_i"]]["end"] - BEATS[c["start_i"]]["start"]
+    assert 35 <= span <= 50 and p["style_v"] == 8
+    assert c["scenes"][0]["start_i"] == c["start_i"] and c["scenes"][-1]["end_i"] == c["end_i"]
+    assert [b["i"] for b in c["beats"]] == list(range(c["start_i"], c["end_i"] + 1))
+    assert 3 <= len(c["scenes"]) <= 7
+    assert "widened" in buf.getvalue() and "pick: chosen" in buf.getvalue()
+    # an old v7 cached plan is never reused
+    (d / "plan.json").write_text(json.dumps({"style_v": 7, "clips": [{"start_i": 0, "end_i": 1, "beats": []}]}))
+    run._ask_planner = lambda p, **kw: json.dumps({"clips": [{"start_i": 21, "end_i": 25, "scenes": scenes}]})
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert run.plan(BEATS, d)["clips"][0].get("scenes")
+
+
+def test_qa_rejects_people_and_wrong_look():
+    assert {"has_person", "raw_photo", "clipart", "neon"} <= run.LOOK_REJECT <= run.HARD_REJECT
+    assert "EMPTY PLACE" in run.QA_PROMPT and "graphic-novel" not in run.QA_PROMPT
+    assert "NO person" in run.qa_hint(["has_person"])
+
+
+def test_flow_agent_notes_are_v8():
+    """mac/flow_agent.py runs inside gflow-cli's Python: its notes are checked as source text."""
+    src = (run.ROOT / "mac" / "flow_agent.py").read_text()
+    notes = src[src.index("MASTER_NOTE = ("):src.index("HOOK_NOTE = (")]
+    assert "graphic-novel" not in notes and "streetlight" not in notes and "no person" in notes
+    assert "choosing the model RESETS aspect ratio" in src
+
+
+def test_reflow_after_hook_tightens_the_clip_and_props(tmp_path: Path, monkeypatch):
+    clip = run._scenes_to_beats({"clips": [{"start_i": 10, "end_i": 24, "title": "t", "scenes": [
+        {"start_i": 10, "end_i": 12, "template": "pillars_drop", "bg_prompt": "a"},
+        {"start_i": 13, "end_i": 17, "template": "dua_light", "bg_prompt": "b", "peak": True},
+        {"start_i": 18, "end_i": 24, "template": "room_time_lapse", "bg_prompt": "c"}]}]}, BEATS)["clips"][0]
+    tight = dict(clip, start_i=12, end_i=24, beats=[b for b in clip["beats"] if b["i"] >= 12])
+    c = run._scenes_to_beats({"clips": [tight]}, BEATS)["clips"][0]
+    assert c["scenes"][0]["start_i"] == 12 and c["beats"][0]["lead"] and c["beats"][0]["hook_frame"]
+    assert all(max(1, s["end_i"] - s["start_i"]) * 3 <= 12 or s["end_i"] == s["start_i"] for s in c["scenes"])
+    # props: scenes tile the timeline, poses map to the cut-outs, the room keeps its template
+    plan_by_i = {b["i"]: b for b in c["beats"]}
+    out_beats = [{"_i": b["i"], "startMs": (b["i"] - 12) * 3000, "endMs": (b["i"] - 11) * 3000,
+                  "src": "placeholder.jpg", "words": [{"text": "so'z", "startMs": (b["i"] - 12) * 3000 + 100,
+                                                       "endMs": (b["i"] - 12) * 3000 + 600, "highlight": False}]}
+                 for b in c["beats"]]
+    assets = {b["i"]: f"clips/x_1/b{b['i']:03d}.jpg" for b in c["beats"] if b["lead"]}
+    monkeypatch.setattr(run, "OUT", tmp_path)
+    pth = run._hybrid_props({"url": "u"}, c, "x_1", out_beats, plan_by_i, 39.0, 0.0, 0.0, 39.0, True, assets)
+    props = json.loads(pth.read_text())
+    sc = props["scenes"]
+    assert sc[0]["startMs"] == 0 and sc[-1]["endMs"] == props["durationMs"]
+    assert all(a["endMs"] == b["startMs"] for a, b in zip(sc, sc[1:]))
+    assert {s["template"] for s in sc} >= {"dua_light", "room_time_lapse"}
+    room = next(s for s in sc if s["template"] == "room_time_lapse")
+    assert room["pose"] == "bashar/character/03_desk_writing_fg.png" and room["bg"].endswith(".jpg")
+    assert props["_meta"]["style_v"] == 8 and props["brand"] == "@siroat_eshigi" and props["words"]
+
+
+def test_planner_answer_without_scenes_still_makes_a_reel(tmp_path: Path):
+    """Groq fallback sometimes answers in the old phrase-by-phrase shape: scenes are made from the phrases."""
+    run.CFG.update(min_clip_s=40, max_clip_s=65, clips_per_lecture=1, planner="gemini", max_animated_beats=0)
+    run._KEYS[:] = ["k"]
+    answers = iter([
+        '{"candidates":[{"start_i":21,"end_i":25,"topic":9,"pillar":1,"hook":8,"clear":8,"emotion":8,"send":8,"accuse":0}]}',
+        '{"clips":[{"start_i":21,"end_i":25,"title":"t","caption":"c","beats":[{"i":21,"prompt":"a calm field"}]}]}',
+    ])
+    run._ask_planner = lambda p, **kw: next(answers, "{}")
+    d = tmp_path / "v"
+    d.mkdir()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        c = run.plan(BEATS, d)["clips"][0]
+    assert "scenes made from the phrases" in buf.getvalue()
+    assert 4 <= len(c["scenes"]) <= 6 and c["scenes"][0]["bg_prompt"] == "a calm field"
+    assert all(BEATS[s["end_i"]]["end"] - BEATS[s["start_i"]]["start"] <= 11 for s in c["scenes"])

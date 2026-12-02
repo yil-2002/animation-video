@@ -1,127 +1,309 @@
 {
- "audioSrc": "test/a.mp3",
- "durationMs": 12000,
- "brand": "@sizning.sahifa",
- "beats": [
+ "audioSrc": "sample.mp3",
+ "durationMs": 30000,
+ "brand": "@siroat_eshigi",
+ "ambient": "bashar/sound/ambient.mp3",
+ "scenes": [
   {
    "startMs": 0,
-   "endMs": 3000,
-   "src": "test/s2.jpg",
-   "motion": "zoomIn",
-   "particles": "dust",
-   "words": [
-    {
-     "text": "Masalan,",
-     "startMs": 150,
-     "endMs": 480,
-     "highlight": false
-    },
-    {
-     "text": "siz",
-     "startMs": 570,
-     "endMs": 900,
-     "highlight": false
-    },
-    {
-     "text": "bir",
-     "startMs": 990,
-     "endMs": 1320,
-     "highlight": false
-    },
-    {
-     "text": "ustasiz,",
-     "startMs": 1410,
-     "endMs": 1740,
-     "highlight": false
-    }
+   "endMs": 5000,
+   "template": "roots_growth",
+   "bg": "bashar/sample/roots_growth.jpg",
+   "pose": null,
+   "sfx": "none",
+   "peak": true,
+   "highlight": [],
+   "seed": 0,
+   "groundY": 768
+  },
+  {
+   "startMs": 5000,
+   "endMs": 10000,
+   "template": "pillars_drop",
+   "bg": "bashar/sample/pillars_drop.jpg",
+   "pose": "bashar/character/01_back_standing_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "seed": 1,
+   "floorY": 1196
+  },
+  {
+   "startMs": 10000,
+   "endMs": 15000,
+   "template": "room_time_lapse",
+   "bg": "bashar/sample/room_time_lapse.room.png",
+   "pose": "bashar/character/03_desk_writing_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "seed": 2,
+   "window": [
+    263,
+    219,
+    553,
+    869
    ]
   },
   {
-   "startMs": 3000,
-   "endMs": 6000,
-   "src": "test/s8.jpg",
-   "motion": "panLeft",
-   "particles": "dust",
-   "words": [
-    {
-     "text": "sizga",
-     "startMs": 3150,
-     "endMs": 3480,
-     "highlight": false
-    },
-    {
-     "text": "qimmatbaho",
-     "startMs": 3570,
-     "endMs": 3900,
-     "highlight": true
-    },
-    {
-     "text": "jihoz",
-     "startMs": 3990,
-     "endMs": 4320,
-     "highlight": false
-    },
-    {
-     "text": "hadya",
-     "startMs": 4410,
-     "endMs": 4740,
-     "highlight": false
-    },
-    {
-     "text": "qilishdi.",
-     "startMs": 4830,
-     "endMs": 5160,
-     "highlight": false
-    }
-   ]
+   "startMs": 15000,
+   "endMs": 20000,
+   "template": "journey_walk",
+   "bg": "bashar/sample/journey_walk.jpg",
+   "pose": "bashar/character/02_side_walking_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "seed": 3
   },
   {
-   "startMs": 6000,
-   "endMs": 9000,
-   "src": "test/s30.jpg",
-   "motion": "zoomOut",
-   "particles": "leaves",
-   "words": [
-    {
-     "text": "Juda",
-     "startMs": 6150,
-     "endMs": 6480,
-     "highlight": false
-    },
-    {
-     "text": "kerakli,",
-     "startMs": 6570,
-     "endMs": 6900,
-     "highlight": false
-    },
-    {
-     "text": "ishingizni",
-     "startMs": 6990,
-     "endMs": 7320,
-     "highlight": false
-    }
-   ]
+   "startMs": 20000,
+   "endMs": 25000,
+   "template": "dua_light",
+   "bg": "bashar/sample/dua_light.jpg",
+   "pose": "bashar/character/05_dua_hands_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "seed": 4
   },
   {
-   "startMs": 9000,
-   "endMs": 12000,
-   "src": "test/s50.jpg",
-   "motion": "panUp",
-   "particles": "dust",
-   "words": [
-    {
-     "text": "yengil",
-     "startMs": 9150,
-     "endMs": 9480,
-     "highlight": true
-    },
-    {
-     "text": "qiladi.",
-     "startMs": 9570,
-     "endMs": 9900,
-     "highlight": false
-    }
-   ]
+   "startMs": 25000,
+   "endMs": 30000,
+   "template": "parallax_contemplation",
+   "bg": "bashar/sample/parallax_contemplation.jpg",
+   "pose": "bashar/character/04_field_contemplating_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "seed": 5
   }
- ]
+ ],
+ "words": [
+  {
+   "text": "Iymon",
+   "startMs": 300,
+   "endMs": 680,
+   "highlight": false
+  },
+  {
+   "text": "ildiz",
+   "startMs": 820,
+   "endMs": 1200,
+   "highlight": true
+  },
+  {
+   "text": "kabi",
+   "startMs": 1340,
+   "endMs": 1720,
+   "highlight": false
+  },
+  {
+   "text": "qalbga",
+   "startMs": 1860,
+   "endMs": 2240,
+   "highlight": false
+  },
+  {
+   "text": "chuqur",
+   "startMs": 2380,
+   "endMs": 2760,
+   "highlight": false
+  },
+  {
+   "text": "kirsa,",
+   "startMs": 2900,
+   "endMs": 3280,
+   "highlight": false
+  },
+  {
+   "text": "nihol",
+   "startMs": 3420,
+   "endMs": 3800,
+   "highlight": true
+  },
+  {
+   "text": "boʻronda",
+   "startMs": 3940,
+   "endMs": 4320,
+   "highlight": false
+  },
+  {
+   "text": "ham",
+   "startMs": 4460,
+   "endMs": 4840,
+   "highlight": false
+  },
+  {
+   "text": "sinmaydi.",
+   "startMs": 5360,
+   "endMs": 5740,
+   "highlight": false
+  },
+  {
+   "text": "Uchta",
+   "startMs": 5880,
+   "endMs": 6260,
+   "highlight": false
+  },
+  {
+   "text": "ustun",
+   "startMs": 6400,
+   "endMs": 6780,
+   "highlight": true
+  },
+  {
+   "text": "bor:",
+   "startMs": 6920,
+   "endMs": 7300,
+   "highlight": false
+  },
+  {
+   "text": "iymon,",
+   "startMs": 7440,
+   "endMs": 7820,
+   "highlight": false
+  },
+  {
+   "text": "sabr,",
+   "startMs": 7960,
+   "endMs": 8340,
+   "highlight": false
+  },
+  {
+   "text": "shukr.",
+   "startMs": 8480,
+   "endMs": 8860,
+   "highlight": false
+  },
+  {
+   "text": "Vaqt",
+   "startMs": 9000,
+   "endMs": 9380,
+   "highlight": true
+  },
+  {
+   "text": "oʻtadi,",
+   "startMs": 9520,
+   "endMs": 9900,
+   "highlight": false
+  },
+  {
+   "text": "ilm",
+   "startMs": 10420,
+   "endMs": 10800,
+   "highlight": false
+  },
+  {
+   "text": "qoladi.",
+   "startMs": 10940,
+   "endMs": 11320,
+   "highlight": false
+  },
+  {
+   "text": "Hayot",
+   "startMs": 11460,
+   "endMs": 11840,
+   "highlight": false
+  },
+  {
+   "text": "bir",
+   "startMs": 11980,
+   "endMs": 12360,
+   "highlight": false
+  },
+  {
+   "text": "yoʻl,",
+   "startMs": 12500,
+   "endMs": 12880,
+   "highlight": true
+  },
+  {
+   "text": "har",
+   "startMs": 13020,
+   "endMs": 13400,
+   "highlight": false
+  },
+  {
+   "text": "qadam",
+   "startMs": 13540,
+   "endMs": 13920,
+   "highlight": false
+  },
+  {
+   "text": "hisobda.",
+   "startMs": 14060,
+   "endMs": 14440,
+   "highlight": false
+  },
+  {
+   "text": "Paygʻambarimiz",
+   "startMs": 14580,
+   "endMs": 14960,
+   "highlight": false
+  },
+  {
+   "text": "aytdilar:",
+   "startMs": 15480,
+   "endMs": 15860,
+   "highlight": false
+  },
+  {
+   "text": "أَفَلَا",
+   "startMs": 16000,
+   "endMs": 16380,
+   "highlight": false
+  },
+  {
+   "text": "أَكُونُ",
+   "startMs": 16520,
+   "endMs": 16900,
+   "highlight": false
+  },
+  {
+   "text": "عَبْدًا",
+   "startMs": 17040,
+   "endMs": 17420,
+   "highlight": false
+  },
+  {
+   "text": "شَكُورًا",
+   "startMs": 17560,
+   "endMs": 17940,
+   "highlight": false
+  },
+  {
+   "text": "Shukr",
+   "startMs": 18080,
+   "endMs": 18460,
+   "highlight": false
+  },
+  {
+   "text": "qiluvchi",
+   "startMs": 18600,
+   "endMs": 18980,
+   "highlight": false
+  },
+  {
+   "text": "banda",
+   "startMs": 19120,
+   "endMs": 19500,
+   "highlight": true
+  },
+  {
+   "text": "boʻling.",
+   "startMs": 19640,
+   "endMs": 20020,
+   "highlight": false
+  }
+ ],
+ "hook": {
+  "text": "Til bilan aytilgan shukr yetarlimi?",
+  "ms": 2800
+ },
+ "endCta": "Kerakli insonga yuboring\nsaqlab qo'ying",
+ "cover": {
+  "title": "Til bilan aytilgan shukr yetarlimi?",
+  "speaker": "Abdulloh domla"
+ }
 }

@@ -94,16 +94,16 @@ def sheet_message(cast: list[dict], head: str) -> str:
 
 # Style Lock (2026-12-01): frame 1 is drawn alone first, then every later batch uses it as the style reference
 MASTER_NOTE = ("This is the 'Master style frame' of the reel: frame 1, the picture every later picture of this "
-               "project copies its style from, and the Reels cover: a lone figure seen only from behind on an outdoor "
-               "street glowing with golden-amber light (never a dark closed room). ")
+               "project copies its style from, and the Reels cover: an inviting, luminous empty place with warm "
+               "golden-amber light against deep emerald-teal shade. ")
 STYLE_REF_NOTE = ("STYLE LOCK: earlier in this project you made the 'Master style frame' (frame 1 of this reel). Use "
-                  "it as the style reference image for every picture below: exactly the same dark 2D hand-drawn "
-                  "graphic-novel look - the same ink linework, watercolor / gouache shading, deep slate-blue shadows, "
-                  "glowing golden-amber streetlights and wet reflections, as if drawn by the same artist. Take only its look, not its "
-                  "content or composition. ")
-ZERO_FACE_NOTE = ("ZERO-FACE RULE for every picture: no human face, eyes or facial profile anywhere - a lone figure "
-                  "only from behind (back to the camera), or a place with no people; no smartphones, no hands holding "
-                  "a phone, no first-person POV; never photorealistic, never a photo or 3D render. ")
+                  "it as the style reference image for every picture below: exactly the same refined 2D editorial "
+                  "flat-vector and soft gouache book-illustration look - the same paper grain, matte textures, "
+                  "emerald-teal night palette and golden-amber light, as if painted by the same artist. Take only its "
+                  "look, not its content or composition. ")
+ZERO_FACE_NOTE = ("EMPTY-PLACE RULE for every picture: no person, figure, silhouette, face, eyes or hands anywhere - "
+                  "only the place itself (a character is added later as a separate layer); no text; never "
+                  "photorealistic, never a photo or 3D render. ")
 
 
 HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared palette and light; it must stop the scroll "
@@ -207,19 +207,28 @@ async def set_agent_settings(page) -> None:
     sub = page.get_by_text("Image defaults", exact=True)
     if await sub.count():
         # Flow UI since 2026-11: model / aspect / outputs live on an "Image defaults" sub-page, saved on click
-        await sub.first.click()
-        panel = page.locator("[role=radiogroup][aria-label=Model]")
-        await panel.get_by_text(re.compile(MODEL_RE)).first.click()
-        await page.locator("flow-toggles[aria-label='Aspect ratio']").get_by_role(
-            "radio", name=re.compile(r"9:16")).first.click()
-        await page.locator("flow-toggles[aria-label='Number of outputs']").get_by_role(
-            "radio", name="x1", exact=True).first.click()
-        await page.wait_for_timeout(800)
-        await page.get_by_role("button", name="Back").last.click()
-        await page.wait_for_timeout(800)
-        summary = await page.get_by_text("Image defaults", exact=True).locator("xpath=..").inner_text()
-        if MODEL_NAME not in summary or "9:16" not in summary or "1 output" not in summary:
-            raise RuntimeError(f"agent image defaults not applied: {' '.join(summary.split())[:120]}")
+        # Flow UI 2026-12: choosing the model RESETS aspect ratio and outputs -> model first, wait, then 9:16
+        # and x1; re-done until the summary shows all three
+        summary = ""
+        for attempt in range(3):
+            await sub.first.click()
+            await page.wait_for_timeout(1000)
+            panel = page.locator("[role=radiogroup][aria-label=Model]")
+            await panel.get_by_text(re.compile(MODEL_RE)).first.click()
+            await page.wait_for_timeout(1200)
+            await page.locator("flow-toggles[aria-label='Aspect ratio']").get_by_role(
+                "radio", name=re.compile(r"9:16")).first.click()
+            await page.locator("flow-toggles[aria-label='Number of outputs']").get_by_role(
+                "radio", name="x1", exact=True).first.click()
+            await page.wait_for_timeout(800)
+            await page.get_by_role("button", name="Back").last.click()
+            await page.wait_for_timeout(1000)
+            summary = " ".join((await page.get_by_text("Image defaults", exact=True).locator("xpath=..").inner_text()).split())
+            if MODEL_NAME in summary and "9:16" in summary and "1 output" in summary:
+                break
+            log(f"settings try {attempt + 1}: {summary[:80]}")
+        else:
+            raise RuntimeError(f"agent image defaults not applied: {summary[:120]}")
         # leave "Agent settings" too: it covers the chat box until closed
         await page.get_by_role("button", name="Back").last.click()
         await page.locator("div[role=textbox][contenteditable=true]").last.wait_for(state="visible", timeout=15000)
