@@ -1,0 +1,544 @@
+{
+ "audioSrc": "clips/nBBshnZq9TQ_1/voice.mp3",
+ "durationMs": 35281,
+ "brand": "siroat_eshigi",
+ "ambient": "bashar/sound/ambient.mp3",
+ "scenes": [
+  {
+   "startMs": 0,
+   "endMs": 4410,
+   "template": "parallax_contemplation",
+   "bg": "clips/nBBshnZq9TQ_1/b264.jpg",
+   "pose": "bashar/character/01_back_standing_fg.png",
+   "sfx": "chime",
+   "peak": false,
+   "highlight": [
+    "afiyatta",
+    "alhamdulillah"
+   ],
+   "seed": 0
+  },
+  {
+   "startMs": 4410,
+   "endMs": 10530,
+   "template": "dua_light",
+   "bg": "clips/nBBshnZq9TQ_1/b266.jpg",
+   "pose": "bashar/character/05_dua_hands_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "seed": 1
+  },
+  {
+   "startMs": 10530,
+   "endMs": 17191,
+   "template": "room_time_lapse",
+   "bg": "clips/nBBshnZq9TQ_1/b269.room.png",
+   "pose": "bashar/character/03_desk_writing_fg.png",
+   "sfx": "tick",
+   "peak": false,
+   "highlight": [
+    "xotirjan",
+    "qaniymat"
+   ],
+   "window": [
+    297,
+    446,
+    486,
+    567
+   ],
+   "seed": 2
+  },
+  {
+   "startMs": 17191,
+   "endMs": 23027,
+   "template": "journey_walk",
+   "bg": "clips/nBBshnZq9TQ_1/b272.jpg",
+   "pose": "bashar/character/02_side_walking_fg.png",
+   "sfx": "step",
+   "peak": true,
+   "highlight": [
+    "Xotircam",
+    "yuzga"
+   ],
+   "seed": 3
+  },
+  {
+   "startMs": 23027,
+   "endMs": 29616,
+   "template": "pillars_drop",
+   "bg": "clips/nBBshnZq9TQ_1/b274.jpg",
+   "pose": "bashar/character/01_back_standing_fg.png",
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "floorY": 1092,
+   "seed": 4
+  },
+  {
+   "startMs": 29616,
+   "endMs": 35281,
+   "template": "roots_growth",
+   "bg": "clips/nBBshnZq9TQ_1/b277.jpg",
+   "pose": null,
+   "sfx": "none",
+   "peak": false,
+   "highlight": [],
+   "groundY": 928,
+   "seed": 5
+  }
+ ],
+ "words": [
+  {
+   "text": "Parvardigor,",
+   "startMs": 30,
+   "endMs": 530,
+   "highlight": false
+  },
+  {
+   "text": "Senga",
+   "startMs": 530,
+   "endMs": 770,
+   "highlight": false
+  },
+  {
+   "text": "hamdu",
+   "startMs": 770,
+   "endMs": 1030,
+   "highlight": false
+  },
+  {
+   "text": "sano",
+   "startMs": 1030,
+   "endMs": 1250,
+   "highlight": false
+  },
+  {
+   "text": "boʻlsin.",
+   "startMs": 1250,
+   "endMs": 1638,
+   "highlight": false
+  },
+  {
+   "text": "Yangi",
+   "startMs": 1810,
+   "endMs": 2118,
+   "highlight": false
+  },
+  {
+   "text": "kiyim",
+   "startMs": 2118,
+   "endMs": 2658,
+   "highlight": false
+  },
+  {
+   "text": "kiysa,",
+   "startMs": 2658,
+   "endMs": 3418,
+   "highlight": false
+  },
+  {
+   "text": "uyiga",
+   "startMs": 3418,
+   "endMs": 3678,
+   "highlight": false
+  },
+  {
+   "text": "kirsa,",
+   "startMs": 3678,
+   "endMs": 4458,
+   "highlight": false
+  },
+  {
+   "text": "ahli",
+   "startMs": 4458,
+   "endMs": 4798,
+   "highlight": false
+  },
+  {
+   "text": "ayolini",
+   "startMs": 4798,
+   "endMs": 5338,
+   "highlight": false
+  },
+  {
+   "text": "ofiyatda",
+   "startMs": 5338,
+   "endMs": 5798,
+   "highlight": false
+  },
+  {
+   "text": "koʻrsa,",
+   "startMs": 5798,
+   "endMs": 6578,
+   "highlight": false
+  },
+  {
+   "text": "bir",
+   "startMs": 6578,
+   "endMs": 6738,
+   "highlight": false
+  },
+  {
+   "text": "kunlik",
+   "startMs": 6738,
+   "endMs": 6998,
+   "highlight": false
+  },
+  {
+   "text": "ovqati",
+   "startMs": 6998,
+   "endMs": 7398,
+   "highlight": false
+  },
+  {
+   "text": "boʻlsa,",
+   "startMs": 7398,
+   "endMs": 7858,
+   "highlight": false
+  },
+  {
+   "text": "alhamdulillah,",
+   "startMs": 7858,
+   "endMs": 8878,
+   "highlight": false
+  },
+  {
+   "text": "Oʻzingga",
+   "startMs": 8878,
+   "endMs": 9138,
+   "highlight": false
+  },
+  {
+   "text": "hamdu",
+   "startMs": 9138,
+   "endMs": 9438,
+   "highlight": false
+  },
+  {
+   "text": "sano",
+   "startMs": 9438,
+   "endMs": 9618,
+   "highlight": false
+  },
+  {
+   "text": "boʻlsin,",
+   "startMs": 9618,
+   "endMs": 10038,
+   "highlight": false
+  },
+  {
+   "text": "shukr",
+   "startMs": 10038,
+   "endMs": 10238,
+   "highlight": false
+  },
+  {
+   "text": "boʻlsin,",
+   "startMs": 10238,
+   "endMs": 10578,
+   "highlight": false
+  },
+  {
+   "text": "der",
+   "startMs": 10578,
+   "endMs": 10732,
+   "highlight": false
+  },
+  {
+   "text": "edi.",
+   "startMs": 10732,
+   "endMs": 10906,
+   "highlight": false
+  },
+  {
+   "text": "Uyiga",
+   "startMs": 10980,
+   "endMs": 12100,
+   "highlight": false
+  },
+  {
+   "text": "kirasiz,",
+   "startMs": 12100,
+   "endMs": 13000,
+   "highlight": false
+  },
+  {
+   "text": "uyingizdagilar",
+   "startMs": 13000,
+   "endMs": 13600,
+   "highlight": false
+  },
+  {
+   "text": "xotirjam",
+   "startMs": 13600,
+   "endMs": 14060,
+   "highlight": true
+  },
+  {
+   "text": "turishligi,",
+   "startMs": 14060,
+   "endMs": 14720,
+   "highlight": false
+  },
+  {
+   "text": "xasta",
+   "startMs": 14720,
+   "endMs": 14928,
+   "highlight": false
+  },
+  {
+   "text": "boʻlmay",
+   "startMs": 14928,
+   "endMs": 15220,
+   "highlight": false
+  },
+  {
+   "text": "turishligi,",
+   "startMs": 15220,
+   "endMs": 15900,
+   "highlight": false
+  },
+  {
+   "text": "bilasizmi",
+   "startMs": 15900,
+   "endMs": 16260,
+   "highlight": false
+  },
+  {
+   "text": "qanaqa",
+   "startMs": 16260,
+   "endMs": 16500,
+   "highlight": false
+  },
+  {
+   "text": "gʻanimat?",
+   "startMs": 16500,
+   "endMs": 17213,
+   "highlight": false
+  },
+  {
+   "text": "Xotirjam",
+   "startMs": 17213,
+   "endMs": 18056,
+   "highlight": true
+  },
+  {
+   "text": "uyga",
+   "startMs": 18056,
+   "endMs": 18416,
+   "highlight": false
+  },
+  {
+   "text": "borasiz,",
+   "startMs": 18416,
+   "endMs": 18676,
+   "highlight": false
+  },
+  {
+   "text": "kuyovingiz",
+   "startMs": 19120,
+   "endMs": 19876,
+   "highlight": false
+  },
+  {
+   "text": "yuz",
+   "startMs": 19876,
+   "endMs": 20116,
+   "highlight": false
+  },
+  {
+   "text": "foiz",
+   "startMs": 20116,
+   "endMs": 20436,
+   "highlight": false
+  },
+  {
+   "text": "xotirjam",
+   "startMs": 20436,
+   "endMs": 20916,
+   "highlight": true
+  },
+  {
+   "text": "uyida",
+   "startMs": 20916,
+   "endMs": 21376,
+   "highlight": false
+  },
+  {
+   "text": "turibdi,",
+   "startMs": 23100,
+   "endMs": 24176,
+   "highlight": false
+  },
+  {
+   "text": "oʻt",
+   "startMs": 24176,
+   "endMs": 24316,
+   "highlight": false
+  },
+  {
+   "text": "ketgani",
+   "startMs": 24316,
+   "endMs": 24816,
+   "highlight": false
+  },
+  {
+   "text": "yoʻq,",
+   "startMs": 24816,
+   "endMs": 25276,
+   "highlight": false
+  },
+  {
+   "text": "oʻgʻri",
+   "startMs": 25276,
+   "endMs": 25696,
+   "highlight": false
+  },
+  {
+   "text": "urib",
+   "startMs": 25696,
+   "endMs": 25916,
+   "highlight": false
+  },
+  {
+   "text": "ketgani",
+   "startMs": 25916,
+   "endMs": 26376,
+   "highlight": false
+  },
+  {
+   "text": "yoʻq,",
+   "startMs": 26376,
+   "endMs": 26556,
+   "highlight": false
+  },
+  {
+   "text": "bolachaqangiz",
+   "startMs": 26556,
+   "endMs": 27056,
+   "highlight": false
+  },
+  {
+   "text": "oʻtiribdi.",
+   "startMs": 27056,
+   "endMs": 28116,
+   "highlight": false
+  },
+  {
+   "text": "Bilasizmi",
+   "startMs": 28116,
+   "endMs": 28476,
+   "highlight": false
+  },
+  {
+   "text": "shuning",
+   "startMs": 28476,
+   "endMs": 28696,
+   "highlight": false
+  },
+  {
+   "text": "neʼmatligini?",
+   "startMs": 28696,
+   "endMs": 29496,
+   "highlight": false
+  },
+  {
+   "text": "Mana",
+   "startMs": 29740,
+   "endMs": 29907,
+   "highlight": false
+  },
+  {
+   "text": "hozir",
+   "startMs": 29907,
+   "endMs": 30147,
+   "highlight": false
+  },
+  {
+   "text": "har",
+   "startMs": 30147,
+   "endMs": 30294,
+   "highlight": false
+  },
+  {
+   "text": "yoqdan",
+   "startMs": 30294,
+   "endMs": 30587,
+   "highlight": false
+  },
+  {
+   "text": "keldinglar-a?",
+   "startMs": 30587,
+   "endMs": 31367,
+   "highlight": false
+  },
+  {
+   "text": "Kim",
+   "startMs": 31367,
+   "endMs": 31801,
+   "highlight": false
+  },
+  {
+   "text": "adirdan",
+   "startMs": 31801,
+   "endMs": 32241,
+   "highlight": false
+  },
+  {
+   "text": "koʻchdi,",
+   "startMs": 32241,
+   "endMs": 32581,
+   "highlight": false
+  },
+  {
+   "text": "kim",
+   "startMs": 32581,
+   "endMs": 32681,
+   "highlight": false
+  },
+  {
+   "text": "boshqa",
+   "startMs": 32681,
+   "endMs": 32941,
+   "highlight": false
+  },
+  {
+   "text": "joydan",
+   "startMs": 32941,
+   "endMs": 33141,
+   "highlight": false
+  },
+  {
+   "text": "keldi?",
+   "startMs": 33141,
+   "endMs": 33681,
+   "highlight": false
+  }
+ ],
+ "hook": {
+  "text": "Siz har kuni his qilmaydigan ulkan ne'mat",
+  "ms": 3000
+ },
+ "cover": {
+  "title": "Eng buyuk ne'mat",
+  "speaker": "Abdulloh domla"
+ },
+ "breath": {
+  "atMs": 21327,
+  "durMs": 1700
+ },
+ "_meta": {
+  "source": "https://www.youtube.com/watch?v=nBBshnZq9TQ",
+  "t0": 748.14838,
+  "t1": 785.9683699999999,
+  "title": "Siz har kuni his qilmaydigan ulkan ne'mat",
+  "caption": "Oila tinchligi va xotirjamlik — hech qanday boylikka sotib olib bo'lmaydigan eng buyuk ne'matdir. Uyga qaytganingizda yaqinlaringiz afiyatda bo'lishi, boshingiz ustida tinch osmon borligi va bir kunlik rizqingiz butligining o'zi ulkan baxt. Buni har kuni shukronalik bilan anglab yashashimiz kerak.\n\nShu gapga muhtoj insonga yuboring. O'zingiz uchun saqlab qo'ying.\n\n#abdullohdomla #xotirjamlik #nemat #tasalli #shukr",
+  "cold_open": [],
+  "hook_frame": true,
+  "shot_mix": "parallax_contemplation:1,dua_light:1,room_time_lapse:1,journey_walk:1,pillars_drop:1,roots_growth:1",
+  "cover_style": "scene0",
+  "style_v": 8,
+  "composition": "HybridBasharReel"
+ }
+}
