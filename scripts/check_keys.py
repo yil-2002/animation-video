@@ -222,6 +222,13 @@ def main() -> int:
     if keys:
         models = available_models(keys[0])
         print("gemini models for generateContent: " + (", ".join(models) or "-"), flush=True)
+        # which fallback candidates answer right now (one key, in parallel)
+        cands = [m for m in ("gemini-flash-latest", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash",
+                             "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite",
+                             "gemini-2.5-flash", "gemini-2.5-flash-lite") if m in models or m.endswith("latest")]
+        with cf.ThreadPoolExecutor(GEMINI_WORKERS) as ex:
+            probes = dict(zip(cands, ex.map(lambda m: _probe(keys[0], m)[0], cands)))
+        print("fallback probe: " + ", ".join(f"{m}={c or 'TIMEOUT'}" for m, c in probes.items()), flush=True)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
