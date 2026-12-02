@@ -230,6 +230,9 @@ jobs:
 
       - name: Publish previews to the 'previews' branch (small files, readable via git)
         if: inputs.smoke == '' && inputs.flow == ''
+        # non-fatal: a GitHub-side push error (e.g. "fatal error in commit_refs_rules") must not turn a reel that
+        # reached Telegram into a failed run (false "reel chiqmadi" alert, no --prepare for the Mac)
+        continue-on-error: true
         run: |
           set -e
           dest=$(mktemp -d)
@@ -250,7 +253,13 @@ jobs:
           git fetch -q --depth 1 origin previews && git reset -q --soft origin/previews || true
           git add -A
           if git diff --cached --quiet; then echo "no previews to publish"; exit 0; fi
-          git commit -qm "previews run ${{ github.run_number }}" && git push -q origin HEAD:previews
+          git commit -qm "previews run ${{ github.run_number }}"
+          git push -q origin HEAD:previews && exit 0
+          echo "::warning::previews push failed, one retry in 10 s"
+          sleep 10
+          git fetch -q --depth 1 origin previews && git reset -q --soft origin/previews || true
+          git add -A; git diff --cached --quiet || git commit -qm "previews run ${{ github.run_number }} (retry)"
+          git push -q origin HEAD:previews || { echo "::warning::previews push failed twice - the reel itself is fine"; exit 1; }
 
       - name: Send to Telegram (illustrations + video)
         if: always() && env.HAS_TG == 'true'

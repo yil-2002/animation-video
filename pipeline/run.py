@@ -505,7 +505,9 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
     return out[::-1]
 
 
-SPELL_V = 7  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_V = 8  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_MAIN_TIMEOUT_S = 20  # the strong model gets ONE 20 s try; then lite + a Groq audit (run 46947125338)
+SPELL_AUDIT_MODEL = "llama-3.3-70b-versatile"  # Groq's strongest Uzbek editor: the 2nd, strict audit pass
 
 
 def _restored_ok(new: str, old: str) -> bool:
@@ -683,6 +685,100 @@ def _arabic_pass(raw: list[str], ws: list[dict]) -> tuple[list[str], set[int]]:
     return out, got
 
 
+AUDIT_PROMPT = """Sen o'zbek tilining qat'iy muharririsan: diniy ma'ruza subtitrlarining imlo va grammatika auditi.
+Har qatorda: raqam: Whisper eshitgan token => birinchi (zaif) muharrir tuzatgani. Har token uchun YAKUNIY so'zni yoz.
+- Birinchi muharrir o'tkazib yuborgan buzilgan fonetik so'zlarni gap ma'nosidan tikla (bular imlo xatosi, sinonim
+  emas): "dunyu-oxiratda" -> "dunyo-yu oxiratda", "xolat" -> "holat", "Xolamaymiz" -> "Xohlamaymiz". Ma'nosiz,
+  tilda yo'q bo'g'inlar ("hapk-haq", "shtap tashaver yapsami" kabi) qolmasin – ma'ruzachi aytgan haqiqiy o'zbekcha
+  so'zni kontekstdan tikla va raqamini "restored" ga yoz.
+- QAT'IY: ma'ruzachining so'zini HECH QACHON sinonim yoki boshqa ifoda bilan almashtirma. Birinchi muharrir
+  Whisper to'g'ri eshitgan so'zni boshqa so'zga almashtirgan bo'lsa ("qadrlashmadi" -> "esdan chiqarishadi"),
+  Whisper so'zini to'g'ri imlo bilan qaytar ("qadrlashmadi").
+- O'zbek lotin imlosi: oʻ, gʻ (ʻ belgisi), tutuq belgisi ʼ (maʼruza, neʼmat); juft so'zlar chiziqcha bilan
+  (ota-ona); gap boshida bosh harf, oxirida tinish belgisi; qo'shimcha va yuklamalar to'g'ri (-mi so'zga qo'shiladi).
+- Arab yozuvidagi tokenlarga va "-" tokenlarga TEGMA (o'zini qaytar). Tokenlarni birlashtirma, tashlab ketma.
+"words" AYNAN {n} ta element. Faqat JSON: {{"words": ["..."], "restored": [3, 7]}}
+
+To'liq paragraf (Whisper): {paragraph}
+
+{rows}"""
+
+
+def _ask_spell_main(prompt: str) -> str:
+    """The strong Gemini model, ONE try with a 20 s deadline (a 429 key still rotates); ModelBusy on 503 / timeout."""
+    from google import genai
+    from google.genai import types
+
+    model = CFG["gemini_text_model"]
+
+    def ask(key: str) -> str:
+        c = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=SPELL_MAIN_TIMEOUT_S * 1000))
+        r = c.models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(
+            response_mime_type="application/json", max_output_tokens=60000))
+        if not r.text:
+            raise RuntimeError("empty response 503")
+        return r.text
+
+    return _KEYS.call(ask, model=model, what=f"spelling {model}", rounds=1, busy_limit=1)
+
+
+def _spell_answer(prompt: str) -> tuple[dict, str]:
+    """(answer, source): "main" = gemini-3.5-flash in 20 s; "lite" = the fallback Gemini model (its answer then
+    goes through the Groq audit); "groq" = every Gemini model down; "planner" = a non-Gemini planner."""
+    if CFG["planner"] != "gemini" or not _KEYS:
+        return _loads_lenient(_ask_planner(prompt, strong=True)), "planner"
+    try:
+        r = _loads_lenient(_ask_spell_main(prompt))
+        if not isinstance(r, dict) or not isinstance(r.get("words"), list):
+            raise ValueError("answer without a words list")
+        return r, "main"
+    except Exception as e:  # noqa: BLE001 - timeout / 503 / odd answer: the lite model + audit
+        print(f"spelling: {CFG['gemini_text_model']} gave no answer in {SPELL_MAIN_TIMEOUT_S}s "
+              f"({_KEYS.sanitize(str(e))[:80]}) - lite model + Groq audit", flush=True)
+    from google.genai import types
+
+    lite = [m for m in dict.fromkeys([*MODEL_FALLBACKS, *CFG.get("gemini_planner_fallbacks", [])])
+            if m != CFG["gemini_text_model"]]
+    try:
+        r = _loads_lenient(_ask_gemini_models(lite, prompt, types))
+        if isinstance(r, dict):
+            return r, "lite"
+        print("spelling: lite answer is not an object", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("spelling: lite models failed too:", _KEYS.sanitize(str(e))[:80], flush=True)
+    if not os.environ.get("GROQ_API_KEY"):
+        raise RuntimeError("no spelling model answered")
+    return _loads_lenient(_ask_groq_text(prompt, temperature=0.2)), "groq"
+
+
+def _groq_audit(ws: list[dict], fixed: list[str]) -> tuple[list[str], set[int]] | None:
+    """2nd pass over the lite model's answer with Groq's strongest model: repairs the garbled phonetic words it let
+    through and gives the speaker's word back where it swapped in a synonym. None when the audit is unusable."""
+    if not os.environ.get("GROQ_API_KEY"):
+        return None
+    try:
+        from groq import Groq
+
+        prompt = AUDIT_PROMPT.format(n=len(ws), paragraph=" ".join(w["text"] for w in ws),
+                                     rows="\n".join(f"{k}: {w['text']} => {t}" for k, (w, t) in enumerate(zip(ws, fixed))))
+        r = Groq(timeout=60, max_retries=1).chat.completions.create(model=SPELL_AUDIT_MODEL, response_format={"type": "json_object"},
+                                           messages=[{"role": "user", "content": prompt}], temperature=0.1)
+        out = _loads_lenient(r.choices[0].message.content)
+        words = [str(t).strip() for t in out.get("words", [])]
+    except Exception as e:  # noqa: BLE001
+        print("spelling: groq audit failed:", str(e)[:120], flush=True)
+        return None
+    if len(words) != len(ws) or not all(words):
+        print(f"spelling: groq audit gave {len(words)}/{len(ws)} tokens - lite answer kept", flush=True)
+        return None
+    # Arabic script and merge markers are the first pass's job: the audit never changes them
+    words = [first if is_arabic(first) or first == "-" else audited for audited, first in zip(words, fixed)]
+    restored = {int(k) for k in out.get("restored", []) if str(k).lstrip("-").isdigit() and 0 <= int(k) < len(ws)}
+    print(f"spelling: groq audit ({SPELL_AUDIT_MODEL}) changed {sum(a != b for a, b in zip(words, fixed))} "
+          f"tokens, {len(restored)} restored", flush=True)
+    return words, restored
+
+
 def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str], set[int]] | None:
     """Gemini spelling pass over the clip's words, one corrected token per Whisper token – the timestamps
     stay exactly where Whisper put them. Returns (texts, key indices) or None (then the planner's fix is used)."""
@@ -694,11 +790,10 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
     if not ws:
         return None
     try:
-        r = _loads_lenient(_ask_planner(FIX_PROMPT.format(
+        r, source = _spell_answer(FIX_PROMPT.format(
             n=len(ws), tokens="\n".join(f"{k}: {w['text']}" for k, w in enumerate(ws)),
             paragraph=" ".join(w["text"] for w in ws),
-            reference=(f"\nManba matni (Telegram post / video tavsifi, tayanch sifatida): {ref}\n" if ref else "")),
-            strong=True))
+            reference=(f"\nManba matni (Telegram post / video tavsifi, tayanch sifatida): {ref}\n" if ref else "")))
         fixed = [str(t).strip() for t in r.get("words", [])]
         if fixed and len(fixed) != len(ws) and all(fixed):
             aligned = _align(fixed, ws)  # one token too many / too few: map it back instead of dropping it all
@@ -711,6 +806,8 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
         keys = {int(k) for k in r.get("keys", []) if 0 <= int(k) < len(ws)}
         restored = {int(k) for k in r.get("restored", []) if 0 <= int(k) < len(ws)}
         arabic = {int(k) for k in r.get("arabic", []) if 0 <= int(k) < len(ws)}
+        if source == "lite" and (audit := _groq_audit(ws, fixed)) is not None:
+            fixed, restored = audit  # only what the strict audit itself restored passes the guard as a restoration
     except Exception as e:  # noqa: BLE001 – captions still work with the planner's fix
         print("spelling pass failed:", str(e)[:160], flush=True)
         return None
@@ -768,6 +865,7 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    Act 2 (~35%): yo'l va o'zgarish – qadamlar, ko'lmakka qadam, yorug'likka chiqish, bulut yorilishi (teal + oltin).
    Act 3 (~30%): xotirjamlik va xulosa – keng tonggi vodiy, tepalik, shudringli maysa (iliq oltin nur).
    Joylar bir-biriga ULANSIN: bitta sayohatning ketma-ket bosqichlari (tunneldan chiqib -> yo'l -> tepalik).
+   Parcha chegarasi (start_i/end_i) tanlangan oraliqdan chiqmaydi: kod uni 1.5 s dan ortiq siljitishga yo'l qo'ymaydi.
 3) Har act uchun 2-4 ta SHOT (kadr). Har shot:
    - "shot_type": wide_establishing | low_angle_footsteps | side_profile_rim | macro_detail | over_shoulder_horizon.
      Butun film bo'ylab bir xil shot_type KETMA-KET IKKI MARTA kelmasin.
@@ -978,6 +1076,8 @@ SCENE_MIN_S, SCENE_MAX_S, SCENE_MAX_N = 4.5, 10.5, 7
 FILM_MODE = True  # v8.1: 3 acts x 2-4 shots, Veo clips cut into 2-3 s shots (False: the v8 one-template scenes)
 # life scenes (home, family, gratitude, calm) use these; pillars_drop / roots_growth only when the planner chose them
 UNIVERSAL = ["parallax_contemplation", "room_time_lapse", "journey_walk", "dua_light"]
+# special templates appear at most ONCE per reel (run 46947125338 had room_time_lapse twice); these two may repeat
+REPEATABLE = ["parallax_contemplation", "journey_walk"]
 
 
 DEFAULT_SHOTS = {  # a weak planner's act without shots: the Bashar journey still holds together
@@ -1191,6 +1291,14 @@ def _scenes_to_beats(data, beats: list[dict]):
             t = sc.get("template") if sc.get("template") in TEMPLATES else tmpl_cycle[k % len(tmpl_cycle)]
             if k and t == c["scenes"][-1]["template"]:  # never the same template twice in a row
                 t = next(x for x in tmpl_cycle[k % 4:] + tmpl_cycle if x != t)
+            used_t = {x["template"] for x in c["scenes"]}
+            if t not in REPEATABLE and t in used_t:  # a special template once per reel
+                prev_t = c["scenes"][-1]["template"] if k else None
+                t2 = next((x for x in tmpl_cycle if x not in REPEATABLE and x not in used_t and x != prev_t),
+                          next(x for x in REPEATABLE if x != prev_t))
+                print(f"plan: scene {k} template {t} already used - {t2}", flush=True)
+                sc = dict(sc, bg_prompt=_default_bg(t2), character_pose=None, pose=None)
+                t = t2
             pose = sc.get("character_pose", sc.get("pose"))
             pose = pose if pose in POSE_OK[t] else POSE_OK[t][0]
             peak = bool(sc.get("peak") is True and not peak_seen)
@@ -1332,6 +1440,56 @@ _QUOTE_START = re.compile(r"^\W*(parvardigor|parvardigoro|allohim|allohumma|yo r
                           r"rabbim|rabbana|rabbimiz)", re.I)
 
 
+# a clip that opens by pointing back at what was said before it has no context: complete_start = 0, always
+# ("Bizda yo'qmi shunaqasi?", "Shuning uchun...", "Mana buni...", "Shunday qilib...", "Chunki...")
+_REFERS_BACK = re.compile(
+    r"^\W*(bizda yoqmi shunaqa|shunaqa(si|lar|ni)?\b|shuning uchun|shu sababli|shu bois|shunday qilib|shundan keyin|"
+    r"shunga\b|shuni\b|shular\b|mana bu(ni|nisi|lar)?\b|mana shu\b|ana bu\b|ana shu\b|ana u\b|osha\b|oshan\b|buni\b|bunisi|bunaqa|bular\b|"
+    r"buning\b|bundan\b|unaqa|uni\b|ularni\b|ularning\b|demak|chunki|endi buning|yuqorida|aytganimdek|aytganimizdek)", re.I)
+_DROP_APOS = str.maketrans("", "", "ʻʼ'`‘’")
+
+
+def _refers_back(text: str) -> bool:
+    """True when the phrase opens with a word that points to the previous sentence (no own context)."""
+    return bool(_REFERS_BACK.match(text.lower().translate(_DROP_APOS)))
+
+
+PLAN_LOCK_S = 1.5  # the planner may move a Completeness Gate edge by at most this much (sentence-edge tweaks)
+
+
+def _lock_to_window(data: dict, beats: list[dict], win: "tuple[int, int] | None") -> dict:
+    """The planner stays inside the span the Completeness Gate chose (pick_window): an edge moved by more than
+    PLAN_LOCK_S seconds - or a start that refers back - is put back on the gate's edge (run 46947125338: pick
+    368-387, planner 380-396)."""
+    if not win or not isinstance(data, dict):
+        return data
+    wa, wz = win
+    clips = data.get("clips") if isinstance(data.get("clips"), list) else []
+    for c in clips[:1]:  # the gate picks ONE window: it binds the first clip (clips_per_lecture is 1)
+        if not isinstance(c, dict):
+            continue
+        try:
+            a, z = int(float(c["start_i"])), int(float(c["end_i"]))
+        except (KeyError, TypeError, ValueError):
+            a, z = wa, wz
+        a0, z0 = a, z
+        a = a if 0 <= a < len(beats) else wa
+        z = z if 0 <= z < len(beats) else wz
+        if abs(beats[a]["start"] - beats[wa]["start"]) > PLAN_LOCK_S or (a != wa and _refers_back(beats[a]["text"])):
+            a = wa
+        if abs(beats[z]["end"] - beats[wz]["end"]) > PLAN_LOCK_S:
+            z = wz
+        if z < a or beats[z]["end"] - beats[a]["start"] < beats[wz]["end"] - beats[wa]["start"] - 2 * PLAN_LOCK_S:
+            a, z = wa, wz  # never shorter than the gate's span (a widened gate span stays widened)
+        if (a, z) != (a0, z0) or c.get("start_i") != a or c.get("end_i") != z:
+            print(f"plan: locked to the completeness gate {c.get('start_i')}-{c.get('end_i')} -> {a}-{z} "
+                  f"(gate {wa}-{wz})", flush=True)
+            c["start_i"], c["end_i"] = a, z
+            c["beats"] = [b for b in c.get("beats", []) if isinstance(b, dict)
+                          and isinstance(b.get("i"), (int, float)) and a <= int(b["i"]) <= z]
+    return data
+
+
 def _complete_span(a: int, z: int, beats: list[dict], hi: float = WIDEN_S[1]) -> tuple[int, int]:
     """Completeness gate: the clip starts on its own (no context-free quoted prayer as the first words - the
     sentence that introduces it is pulled in) and ends on a finished conclusion: the last phrase closes a sentence,
@@ -1466,7 +1624,8 @@ Har birini 1-10 baholа:
 - COMPLETENESS GATE (qat'iy, 1 yoki 0):
   "complete_start": 1 faqat parcha O'Z-O'ZIDAN tushunarli boshlansa. 0 – agar kim aytayotgani noma'lum
     iqtibos/duo bilan ("Parvardigor, Senga hamdu sano..." – kim aytdi?), "u", "bu", "shuning uchun" kabi
-    oldingi gapga bog'liq so'z bilan yoki gapning o'rtasidan boshlansa.
+    oldingi gapga bog'liq so'z bilan ("Bizda yo'qmi shunaqasi?", "Shuning uchun...", "Mana buni...",
+    "Shunday qilib...", "Chunki...") yoki gapning o'rtasidan boshlansa. Bunday nomzodni kod baribir rad etadi.
   "complete_end": 1 faqat parcha BITTA yaxlit fikrni ochib, aniq xulosa yoki ritorik savol bilan TUGASA.
     0 – agar oxirida yangi misol/mavzu boshlansa ("Mana hozir...", "Endi qarang...", "Masalan...") yoki fikr
     tugamay qolsa. 0 bo'lgan nomzod rad etiladi: start_i/end_i ni shunday tanlaki, ikkalasi ham 1 bo'lsin.
@@ -1518,6 +1677,10 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
             if (ca, cz) != (a, z):
                 print(f"pick: candidate {a}-{z} -> {ca}-{cz} (completeness gate)", flush=True)
                 a, z = ca, cz
+            if _refers_back(beats[a]["text"]):
+                print(f"pick: candidate {a}-{z} skipped (complete_start 0: starts by referring back - "
+                      f"{beats[a]['text'][:40]!r})", flush=True)
+                continue
             sc = (1.5 * parts["hook"] + parts["clear"] + parts["emotion"] + 1.5 * parts["send"]
                   + 2 * (parts["topic"] if "topic" in c else 5))
             sc -= 0.4 * max(0.0, arabic_s - 6)  # unreadable recitation = viewers leave
@@ -1583,8 +1746,11 @@ def plan(beats: list[dict], d: Path) -> dict:
         text = None
         try:
             text = _ask_planner(prompt)
-            data = _scenes_to_beats(_widen_clips(_normalise_plan(_scenes_to_beats(_loads_lenient(text), beats),
-                                                                len(beats)), beats), beats)
+            raw = _loads_lenient(text)
+            norm = _lock_to_window({"clips": raw} if isinstance(raw, list) else raw, beats, win)
+            data = _scenes_to_beats(_lock_to_window(_widen_clips(_normalise_plan(_scenes_to_beats(norm, beats),
+                                                                                 len(beats)), beats), beats, win),
+                                    beats)
             if not all(c.get("scenes") for c in data["clips"]):
                 raise ValueError("plan without scenes")
             if any(c["end_i"] - c["start_i"] + 1 > len(c["beats"]) for c in data["clips"]):
@@ -2570,6 +2736,9 @@ def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
     if not (s0 <= s < e <= e0) or beats[e]["end"] - beats[s]["start"] < lo:
         s, e = s0, e0
     s, e = _fit_range(beats, s, e, lo, hi, e0)
+    if s != s0 and _refers_back(beats[s]["text"]):
+        print(f"hook: start {s} refers back ({beats[s]['text'][:40]!r}) - kept {s0}", flush=True)
+        s = s0
     if (s, e) != (s0, e0):
         print(f"hook: tightened clip {s0}-{e0} -> {s}-{e} ({beats[e]['end'] - beats[s]['start']:.0f}s)", flush=True)
     co = h.get("cold_open") or []

@@ -19,3 +19,14 @@ ORIG_MODEL_ALIVE = run._model_alive
 def _no_network_probe(monkeypatch):
     """The main model's 10 s health probe would reach Google: tests decide its answer themselves."""
     monkeypatch.setattr(run, "_model_alive", lambda model, ttl=600.0: True)
+
+
+ORIG_SPELL_ANSWER = run._spell_answer
+
+
+@pytest.fixture(autouse=True)
+def _spelling_through_the_stubbed_planner(monkeypatch):
+    """The spelling stage calls Gemini / Groq directly (20 s main try, lite + audit): the older tests stub
+    run._ask_planner, so here the stage goes through it; test_phase1.py tests the real routing."""
+    monkeypatch.setattr(run, "_spell_answer",
+                        lambda prompt: (run._loads_lenient(run._ask_planner(prompt, strong=True)), "planner"))

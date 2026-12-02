@@ -168,7 +168,7 @@ def test_pilot_mishearings_fixed():
     ws = W("kuyovingiz", "yuz", "foiz", "xotirjam,", "ahli", "ayolini", "adirdan", "koʻchdi,", "bolachaqangiz")
     g = run._guard([w["text"] for w in ws], ws)
     assert g[0] == "Koʻnglingiz" and g[5] == "oilasini" and g[7] == "tushdi," and g[8] == "bola-chaqangiz", g
-    assert run.SPELL_V == 7
+    assert run.SPELL_V >= 8
     assert "sinonim" in run.FIX_PROMPT and "koʻnglingiz" in run.FIX_PROMPT
 
 
