@@ -6,7 +6,7 @@ Make a one-off reel from: $ARGUMENTS
 
 Rules: answer in Uzbek, short. 0 Flow credits, no push, `reel.yml` stays off. Reel folders and lecture text never
 enter git, memory or commit messages. Slug: neutral (`reel-YYYYMMDD-n`), never the lecture id or its words.
-`PY="uv run --no-project --with-requirements pipeline/requirements.txt --with faster-whisper python pipeline/studio.py"`
+`PY="uv run --no-project --with-requirements pipeline/requirements.txt --with faster-whisper --with av<16 python pipeline/studio.py"`
 (zsh: run it as `${=PY}`). `GROQ_API_KEY` in the environment = Groq Whisper, otherwise local faster-whisper
 (`--model large-v3`; the first run downloads about 3 GB; `--start/--end` limit a long lecture).
 
@@ -37,5 +37,8 @@ then the `visual-qa` agent on `video/out/qa/<slug>/qa_grid.png`. Fix, render the
 report what is left.
 
 ## 5. Final
-`$PY render <slug>` (1080x1920, 30 fps, CRF 18; refuses an unapproved text). Give the absolute path of
-`video/out/<slug>.mp4`, the duration and anything still doubtful.
+`$PY render <slug>` (1080x1920, 30 fps, CRF 18; refuses an unapproved text). The finished MP4 is then sent to
+Telegram by `pipeline/tg_send.py` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` from the environment or `.env`; never read
+the values yourself). `--no-send` skips it, e.g. when the user wants to look first. A missing key or failed upload only
+warns: say so in the report. Never resend on your own. Give the absolute path of `video/out/<slug>.mp4`, the duration
+and anything still doubtful.

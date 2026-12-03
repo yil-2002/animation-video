@@ -5,7 +5,7 @@ proofreads the words and writes the scenes; this script transcribes, cuts the vo
     studio.py cut S --from W --to W [--fixes fixes.json] [--key 3,17]
     studio.py text S --fixes fixes.json          correct words of reel.json (approval is withdrawn)
     studio.py approve S                          only after the user confirmed the shown text
-    studio.py render S
+    studio.py render S [--no-send]               the finished MP4 also goes to Telegram (pipeline/tg_send.py)
 
 fixes.json: {"12": "oʻzini", "13": "-"}  ("-" joins the token to the one before). `transcribe` / `cut` number the
 tokens of the lecture, `text` the words of reel.json. Everything with lecture text stays in git-ignored folders.
@@ -25,6 +25,8 @@ import policy
 import run
 
 REELS = run.ROOT / "video" / "src" / "reels"
+ENV_FILE = run.ROOT / ".env"
+TG_NAMES = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
 STUDIO = run.WORK / "studio"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 
@@ -147,6 +149,36 @@ def approve(a: argparse.Namespace) -> None:
     print("studio: subtitle text approved")
 
 
+def telegram_env() -> dict[str, str]:
+    """The two Telegram variables only, from the environment or else from .env. Never printed."""
+    found = {}
+    lines = ENV_FILE.read_text().splitlines() if ENV_FILE.is_file() else []
+    for line in lines:
+        name, sep, value = line.strip().removeprefix("export ").partition("=")
+        if sep and name in TG_NAMES:
+            found[name] = value.strip().strip("\"'")
+    found.update({n: os.environ[n] for n in TG_NAMES if os.environ.get(n, "").strip()})
+    return {n: v for n, v in found.items() if v}
+
+
+def send_telegram(video: Path, caption: str) -> bool:
+    """Best effort: the render is already done, so a missing key or a failed upload only warns."""
+    env = telegram_env()
+    if "TELEGRAM_BOT_TOKEN" not in env:
+        print("studio: OGOHLANTIRISH - Telegram'ga yuborilmadi: TELEGRAM_BOT_TOKEN <missing> (muhit yoki .env)")
+        return False
+    try:
+        r = subprocess.run([sys.executable, str(run.ROOT / "pipeline" / "tg_send.py"), "--video", str(video), caption],
+                           env={**os.environ, **env}, timeout=600)
+        ok = r.returncode == 0
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"studio: telegram: {type(e).__name__}")  # no message: it could quote the command's environment
+        ok = False
+    if not ok:
+        print("studio: OGOHLANTIRISH - Telegram'ga yuborilmadi (TELEGRAM_CHAT_ID va botni tekshiring); video tayyor")
+    return ok
+
+
 def render(a: argparse.Namespace) -> None:
     _, reel = load(a.slug)
     if not is_approved(reel):
@@ -159,7 +191,10 @@ def render(a: argparse.Namespace) -> None:
     # x264 "veryfast" at CRF 18 and the Metal GL backend: quick on Apple Silicon (hardware encoding ignores CRF)
     subprocess.run(["npx", "remotion", "render", "src/studio/index.tsx", a.slug, f"out/{a.slug}.mp4", "--crf=18",
                     "--x264-preset=veryfast", "--gl=angle"], cwd=video, check=True)
-    print(f"studio: {video / 'out' / (a.slug + '.mp4')}")
+    out = video / "out" / f"{a.slug}.mp4"
+    print(f"studio: {out}")
+    if not a.no_send:
+        send_telegram(out, f"{a.slug} · {reel['durationS']:.0f} s · ko'rib chiqish uchun")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -180,8 +215,10 @@ def main(argv: list[str] | None = None) -> None:
     x = sub.add_parser("text")
     x.add_argument("slug")
     x.add_argument("--fixes", required=True)
-    for name in ("approve", "render"):
-        sub.add_parser(name).add_argument("slug")
+    sub.add_parser("approve").add_argument("slug")
+    r = sub.add_parser("render")
+    r.add_argument("slug")
+    r.add_argument("--no-send", action="store_true", help="do not send the finished video to Telegram")
     a = ap.parse_args(argv)
     {"transcribe": transcribe, "cut": cut, "text": text, "approve": approve, "render": render}[a.command](a)
 

@@ -110,3 +110,7 @@ updated: 2026-12-03
 - QA: `qa_grid.mjs` (sahna boshiga 20/55/90 %, bitta varaq) + `check_svg_bounds.mjs`; bu `ffmpeg` da `drawtext` yo'q.
 - Subtitr darslari (dry-run 47152117461): model clip'ning katta qismini "restored" desa, qo'riqchi amalda o'chadi — endi bunday da'vo e'tiborga olinmaydi; so'z 4 s dan uzoqqa ko'chirilmaydi; qayta tartiblash faqat qisqa bo'lakda; ustma-ust tushgan takror token bitta; kesish oldingi gap qoldig'idan boshlanmaydi; so'z boshidagi apostrof — yo'qolgan "oʻ/gʻ".
 - Sababi to'liq isbotlanmagan (Whisper xom tokenlari saqlanmagan edi); endi spelling keshiga yoziladi.
+
+### Reel Telegram'ga avtomatik (2026-12-03)
+- Foydalanuvchi qarori: har `studio.py render` tayyor MP4 ni mavjud `tg_send.py` orqali yuboradi; `--no-send` ixtiyoriy; yuborish xatosi renderni yiqitmaydi.
+- Bot token `curl` ga stdin (`-K -`) orqali beriladi, buyruq qatorida ko'rinmaydi.

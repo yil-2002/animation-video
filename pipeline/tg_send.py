@@ -17,7 +17,9 @@ LIMIT = 48 * 1024 * 1024  # bot API upload limit is 50 MB
 
 
 def call(method: str, *args: str) -> dict:
-    r = subprocess.run(["curl", "-sS", f"{API}/{method}", *args], capture_output=True, text=True)
+    # the URL carries the token: hand it to curl on stdin (-K -), never on the command line
+    r = subprocess.run(["curl", "-sS", "-K", "-", *args], input=f'url = "{API}/{method}"\n', capture_output=True,
+                       text=True)
     try:
         data = json.loads(r.stdout)
     except json.JSONDecodeError:

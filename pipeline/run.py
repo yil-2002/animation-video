@@ -469,6 +469,7 @@ def _join_split(ws: list[dict]) -> list[dict]:
             continue
         if out and (m := _CLITIC.match(t)) and re.search(r"\w$", out[-1]["text"]) and not is_arabic(out[-1]["text"]):
             out[-1]["text"] += m.group(1).lower() + m.group(2)  # "boʻlmay" + "mi?" -> "boʻlmaymi?"
+            out[-1]["key"] = bool(out[-1].get("key")) or bool(w.get("key"))
             out[-1]["end"] = w["end"]
             continue
         out.append(dict(w, text=t.lstrip("-") if len(t) > 1 else t))
@@ -2983,8 +2984,8 @@ def _beat_words(b: dict, p: dict, words: list[dict], spell: tuple | None = None)
             acc += len(f) + 1
             timed.append({"text": f, "start": st, "end": t_a + (t_b - t_a) * acc / total})
         return timed
-    return _join_split([{"text": (fixed[k] if fixed else w["text"]), "start": w["start"], "end": w["end"]}
-                        for k, w in enumerate(ws)])
+    return _join_split([{"text": (fixed[k] if fixed else w["text"]), "start": w["start"], "end": w["end"],
+                         "key": bool(w.get("key"))} for k, w in enumerate(ws)])
 
 
 SILENCE_S = 0.45  # longer silences (breaths, hesitations) are cut out even inside a Whisper word span
