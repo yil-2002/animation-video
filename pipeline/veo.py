@@ -32,9 +32,9 @@ VEO_CLIPS_PER_REEL = 3  # 3-4: hook, act-2 action(s), the last shot
 GFLOW_MODEL = {"veo-3.1-lite": "veo-lite", "veo-3.1-fast": "veo-fast", "veo-3.1-quality": "veo-quality"}
 CACHE_RELEASE = "veo-cache"
 WAIT_MIN = 20  # the Mac makes ~1 clip per 1-3 min
-DEFAULT_MOTION = ("gentle natural motion: soft drifting mist, flickering warm lantern light, subtle camera push-in, "
-                  "calm 2D gouache animation")
-KEEP_STYLE = (", keep the exact refined 2D editorial flat-vector / soft gouache art style and colour palette of the "
+DEFAULT_MOTION = ("gentle natural motion: soft drifting mist, flickering warm lantern light, locked static camera, "
+                  "calm 2D flat vector animation")
+KEEP_STYLE = (", keep the exact clean flat 2D vector art style and colour palette of the "
               "frame, static composition, nothing new appears, no people, no text")
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -76,33 +76,34 @@ def _gh(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["gh", *args], capture_output=True, text=True, cwd=ROOT)
 
 
-def cache_get(tag: str, work: Path, seed: str) -> Path | None:
-    """A clip made earlier for this scene_tag: work/_veo_cache first, then the veo-cache release."""
+def cache_name(tag: str, frame: Path) -> str:
+    """Tag for people + hash of the start frame: a clip is only re-used for the very picture it was made from."""
+    return f"veo-{slug(tag)}-{hashlib.sha256(frame.read_bytes()).hexdigest()[:16]}.mp4"
+
+
+def cache_get(tag: str, work: Path, frame: Path) -> Path | None:
+    """The clip made earlier from this exact start frame: work/_veo_cache first, then the veo-cache release."""
     local = work / "_veo_cache"
-    s = slug(tag)
-    hits = sorted(local.glob(f"veo-{s}-*.mp4")) if local.exists() else []
-    if not hits:
-        r = _gh("release", "view", CACHE_RELEASE, "--json", "assets", "-q", ".assets[].name")
-        names = sorted(n for n in r.stdout.split() if n.startswith(f"veo-{s}-") and n.endswith(".mp4")) \
-            if r.returncode == 0 else []
-        if not names:
-            return None
-        pick = names[int(hashlib.sha1(seed.encode()).hexdigest(), 16) % len(names)]
-        local.mkdir(parents=True, exist_ok=True)
-        if _gh("release", "download", CACHE_RELEASE, "-p", pick, "-D", str(local), "--clobber").returncode:
-            return None
-        hits = [local / pick]
-    return hits[int(hashlib.sha1(seed.encode()).hexdigest(), 16) % len(hits)]
+    name = cache_name(tag, frame)
+    if (local / name).exists():
+        return local / name
+    r = _gh("release", "view", CACHE_RELEASE, "--json", "assets", "-q", ".assets[].name")
+    if r.returncode or name not in r.stdout.split():
+        return None
+    local.mkdir(parents=True, exist_ok=True)
+    if _gh("release", "download", CACHE_RELEASE, "-p", name, "-D", str(local), "--clobber").returncode:
+        return None
+    return local / name
 
 
-def cache_put(tag: str, clip: Path, work: Path, name_seed: str) -> None:
+def cache_put(tag: str, clip: Path, work: Path, frame: Path) -> None:
     local = work / "_veo_cache"
     local.mkdir(parents=True, exist_ok=True)
-    name = f"veo-{slug(tag)}-{hashlib.sha1(name_seed.encode()).hexdigest()[:8]}.mp4"
+    name = cache_name(tag, frame)
     shutil.copy(clip, local / name)
     if _gh("release", "view", CACHE_RELEASE).returncode:
         _gh("release", "create", CACHE_RELEASE, "--title", "Veo clip cache", "--notes",
-            "Veo 3.1 Lite clips by scene_tag (pipeline/veo.py). Re-used by later reels instead of new Flow credits.",
+            "Veo 3.1 Lite clips by start frame (pipeline/veo.py). Re-used only for the same start frame.",
             "--prerelease")
     r = _gh("release", "upload", CACHE_RELEASE, str(local / name), "--clobber")
     print(f"veo: cached {name}" + ("" if r.returncode == 0 else f" (release upload failed: {r.stderr.strip()[:80]})"),
@@ -128,7 +129,7 @@ def animate(clip: dict, clip_id: str, assets: dict, public: Path, work: Path, cf
                 continue
             tag = sc.get("scene_tag") or sc.get("template", "scene")
             dest = folder / f"v{lead:03d}.mp4"
-            if (hit := cache_get(tag, work, f"{clip_id}-{k}")):
+            if (hit := cache_get(tag, work, public / src)):
                 shutil.copy(hit, dest)
                 out[k] = str(dest.relative_to(public))
                 print(f"veo: scene {k + 1} '{slug(tag)}' from the cache (no credits)", flush=True)
@@ -150,7 +151,7 @@ def animate(clip: dict, clip_id: str, assets: dict, public: Path, work: Path, cf
                 shutil.copy(got[it["i"]], dest)
                 out[it["k"]] = str(dest.relative_to(public))
                 used += row.get("credits_used") or 0
-                cache_put(it["tag"], dest, work, f"{clip_id}-{it['i']}")
+                cache_put(it["tag"], dest, work, Path(it["image"]))
             else:
                 print(f"veo: scene {it['k'] + 1} keeps its still ({row.get('error', 'no clip')})", flush=True)
         made = sum(1 for it in need if it["k"] in out)
@@ -163,7 +164,7 @@ def animate(clip: dict, clip_id: str, assets: dict, public: Path, work: Path, cf
 def animate_shots(clip: dict, clip_id: str, assets: dict, public: Path, work: Path,
                   cfg: dict | None = None) -> dict[int, str]:
     """v8.1 film: shot id -> public/ path of its Veo clip, for the shots the planner marked "veo" (hook, act-2
-    action, last shot). Motion = the shot's motion + the act's physics + VEO_STYLE_LOCK. Cache by scene_tag;
+    action, last shot). Motion = the shot's motion + the act's physics + VEO_STYLE_LOCK. Cache by start frame;
     every failure keeps the shot's still frame."""
     from style_dna import build_motion_prompt
 
@@ -183,13 +184,15 @@ def animate_shots(clip: dict, clip_id: str, assets: dict, public: Path, work: Pa
                 if not src or "placeholder" in src or not (public / src).exists():
                     continue
                 dest = folder / f"v{sh['pic']}.mp4"
-                if (hit := cache_get(sh["scene_tag"], work, f"{clip_id}-{sh['id']}")):
+                if (hit := cache_get(sh["scene_tag"], work, public / src)):
                     shutil.copy(hit, dest)
                     out[sh["id"]] = str(dest.relative_to(public))
                     print(f"veo: shot {sh['id'] + 1} '{slug(sh['scene_tag'])}' from the cache (no credits)", flush=True)
                     continue
                 need.append({"i": sh["pic"], "image": str(public / src), "tag": sh["scene_tag"], "id": sh["id"],
-                             "prompt": build_motion_prompt(sh.get("motion_prompt", ""), sc["act"])})
+                             "prompt": build_motion_prompt(sh.get("motion_prompt", ""), sc["act"],
+                                                            sh.get("shot_type"),
+                                                            sh.get("frame_prompt", ""))})
         if not need:
             return out
         import flow_queue
@@ -206,7 +209,7 @@ def animate_shots(clip: dict, clip_id: str, assets: dict, public: Path, work: Pa
                 shutil.copy(got[it["i"]], dest)
                 out[it["id"]] = str(dest.relative_to(public))
                 used += row.get("credits_used") or 0
-                cache_put(it["tag"], dest, work, f"{clip_id}-{it['i']}")
+                cache_put(it["tag"], dest, work, Path(it["image"]))
             else:
                 print(f"veo: shot {it['id'] + 1} keeps its still ({row.get('error', 'no clip')})", flush=True)
         print(f"veo: {sum(1 for it in need if it['id'] in out)}/{len(need)} new clips ({model}), "
@@ -223,8 +226,8 @@ def smoke() -> int:
 
     img = ROOT / "video" / "public" / "bashar" / "sample" / "journey_walk.jpg"
     clip_id = f"smoke-veo-{time.strftime('%Y%m%d-%H%M%S')}"
-    prompt = ("gentle rain falling with puddle ripples on the road, lanterns glowing softly, subtle camera push-in, "
-              "calm 2D gouache animation" + KEEP_STYLE)
+    prompt = ("gentle rain falling with puddle ripples on the road, lanterns glowing softly, locked static camera, "
+              "calm 2D flat vector animation" + KEEP_STYLE)
     t0 = time.time()
     tg = lambda *a: subprocess.run([sys.executable, str(ROOT / "pipeline" / "tg_send.py"), *a], check=False)  # noqa: E731
     if not flow_queue.order_video(clip_id, [{"i": 1, "image": str(img), "prompt": prompt, "tag": "rainy-night-road"}],

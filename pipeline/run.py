@@ -35,7 +35,7 @@ STYLE = (ROOT / "pipeline" / "style.md").read_text()
 # Style Lock layer 1: a fixed DNA opens EVERY picture prompt for every generator (Flow, Gemini, Cloudflare, FAL,
 # Kaggle); the main character's passport + anchor photo keep him identical in every reel. See style_dna.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style_dna import (ACTS, COVER_DNA, DEFAULT_POSE, HERO_SHOTS, POSES, SHOT_DNA, SHOT_TYPES,  # noqa: E402
+from style_dna import (ACTS, COVER_DNA, DEFAULT_POSE, HERO_SHOTS, LEGACY_SHOTS, CHARACTER_REF, POSES, SHOT_DNA, SHOT_TYPES,  # noqa: E402
                        SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V, TEMPLATES, build_motion_prompt, build_scene_prompt,
                        build_shot_prompt)
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
@@ -848,8 +848,8 @@ def make_beats(words: list[dict]) -> list[dict]:
 
 # ------------------------------------------------------------------ 5
 PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun kino-rejissyorsan. Uslub: bashar.uz kino-animatsiyasi – BITTA
-uzluksiz 2D gouache sayohat (yomg'irli qorong'u yo'l -> nur -> tonggi vodiy). Yagona qahramon – yolg'iz kamtarin
-sayohatchi (orqadan yoki oltin konturli yon siluet, yuzsiz); u kadrning o'zida chiziladi va Veo uni jonlantiradi.
+uzluksiz 2D tekis vektor sayohat (yomg'irli qorong'u yo'l -> nur -> tonggi vodiy). Yagona qahramon – yolg'iz kamtarin
+sayohatchi (yuzsiz, faqat orqadan ko'rinadi; yon rakurs YO'Q); u kadrning o'zida chiziladi va Veo uni jonlantiradi.
 
 Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
@@ -867,15 +867,16 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    Joylar bir-biriga ULANSIN: bitta sayohatning ketma-ket bosqichlari (tunneldan chiqib -> yo'l -> tepalik).
    Parcha chegarasi (start_i/end_i) tanlangan oraliqdan chiqmaydi: kod uni 1.5 s dan ortiq siljitishga yo'l qo'ymaydi.
 3) Har act uchun 2-4 ta SHOT (kadr). Har shot:
-   - "shot_type": wide_establishing | low_angle_footsteps | side_profile_rim | macro_detail | over_shoulder_horizon.
+   - "shot_type": wide_establishing | low_angle_footsteps | macro_detail | over_shoulder_horizon.
      Butun film bo'ylab bir xil shot_type KETMA-KET IKKI MARTA kelmasin.
-   - "kind": "veo" (8 s jonli klip, sayohatchi kadrda yuradi) yoki "still" (2.5-3 s makro/o'tish kadri: shudring,
+   - "kind": "veo" (8 s jonli klip, sayohatchi orqadan, boshini burmaydi; faqat 2-act oyoq kadrida sekin qadam) yoki "still" (2.5-3 s makro/o'tish kadri: shudring,
      fonus, bulut, ko'lmak – odamsiz, macro_detail). Butun filmda ko'pi bilan {veo_n} ta "veo": 1-act birinchi shoti
      (hook), 2-actdagi asosiy harakat va 3-act oxirgi shoti.
    - "frame_prompt": INGLIZ tilida 1-2 jumla – boshlang'ich kadr: joy, yorug'lik, sayohatchi qayerda (veo uchun)
      yoki qaysi detal (still uchun). Uslub va palitrani yozma – kod qo'shadi. Yozuv, yuz, kamera qarash YO'Q.
-   - "motion_prompt": (faqat veo) INGLIZ tilida 1 jumla – sokin tabiiy harakat: "the traveler walks slowly through
-     the rainy tunnel towards the light, slow push-in". Kamera silkinmaydi, yangi narsa paydo bo'lmaydi.
+     "looking at", "turns", "looks back" yozma.
+   - "motion_prompt": (faqat veo) INGLIZ tilida 1 jumla – sokin tabiiy harakat: "distant mist
+     drifting" (kamera QIMIRLAMAYDI: push-in, zoom, pan yozma; zarra, uchqun, o't-maysa yozma; suv faqat kadrda bor bo'lsa). Kamera silkinmaydi, yangi narsa paydo bo'lmaydi.
    - "scene_tag": 2-4 so'zli inglizcha teg ("rainy-tunnel-walk", "puddle-step-light", "dawn-hill-grass").
    Har act: "highlight_words" – actdagi 1-3 eng muhim so'z (aynan iboralardagi to'g'ri imloda), subtitrda yonadi.
 4) "title": qisqa sarlavha; "caption": Instagram izohi + 5 hashtag.
@@ -1083,21 +1084,22 @@ REPEATABLE = ["parallax_contemplation", "journey_walk"]
 DEFAULT_SHOTS = {  # a weak planner's act without shots: the Bashar journey still holds together
     1: [{"shot_type": "wide_establishing", "kind": "veo", "scene_tag": "rainy-tunnel-walk",
          "frame_prompt": "a long dark rainy stone tunnel at night opening towards a faint warm light, wet floor "
-                         "reflecting a single lantern, the traveler walking away from the camera",
-         "motion_prompt": "the traveler walks slowly through the rainy tunnel towards the light, slow push-in"},
+                         "reflecting a single lantern, the traveler standing still, seen from behind",
+         "motion_prompt": "distant mist drifting"},
         {"shot_type": "macro_detail", "kind": "still", "scene_tag": "lantern-rain",
          "frame_prompt": "an old lantern glowing in the rain, drops falling from its edge"}],
     2: [{"shot_type": "low_angle_footsteps", "kind": "veo", "scene_tag": "puddle-step-light",
          "frame_prompt": "the traveler's feet stepping into a shallow puddle on a wet road, golden light breaking "
                          "through the clouds ahead",
-         "motion_prompt": "a slow step into the puddle, ripples spreading, light opening ahead, slow tracking shot"},
+         "motion_prompt": "one slow step into the puddle, ripples spreading"},
         {"shot_type": "macro_detail", "kind": "still", "scene_tag": "clouds-breaking",
          "frame_prompt": "heavy clouds parting, golden rays of light falling through"}],
     3: [{"shot_type": "macro_detail", "kind": "still", "scene_tag": "dew-grass",
          "frame_prompt": "dew drops on long grass blades glowing in the morning sun"},
         {"shot_type": "over_shoulder_horizon", "kind": "veo", "scene_tag": "dawn-hill-grass",
-         "frame_prompt": "the traveler standing on a calm hill at dawn above a wide valley, tall grass, warm sunrise",
-         "motion_prompt": "grass swaying in the wind, the sun rising slowly, a gentle push-in"}],
+         "frame_prompt": "the traveler on a distant soft hill at dawn, facing a wide valley, layered rolling hills, "
+                         "warm sunrise",
+         "motion_prompt": "warm sunrise glow breathing softly"}],
 }
 ACT_TEMPLATE = {1: "journey_walk", 2: "dua_light", 3: "parallax_contemplation"}  # only for old-style fallbacks
 
@@ -1147,7 +1149,7 @@ def _acts_to_scenes(c: dict, a: int, z: int, beats: list[dict], veo_n: int) -> l
         for sh in act["shots"]:
             t = sh.get("shot_type") if sh.get("shot_type") in SHOT_TYPES else None
             if t is None or t == prev:
-                t = next(x for x in SHOT_TYPES[(n + 1) % 5:] + SHOT_TYPES if x != prev and x != t)
+                t = next(x for x in SHOT_TYPES[(n + 1) % len(SHOT_TYPES):] + SHOT_TYPES if x != prev and x != t)
             sh.update(shot_type=t, id=n, pic=10000 + n, kind="still",
                       frame_prompt=str(sh.get("frame_prompt") or sh.get("prompt") or
                                        DEFAULT_SHOTS[act["act"]][0]["frame_prompt"])[:400],
@@ -1205,6 +1207,7 @@ def shot_beats(clip: dict) -> list[dict]:
     out = []
     for sc in clip.get("scenes", []):
         for sh in sc.get("shots", []):
+            sh["shot_type"] = LEGACY_SHOTS.get(sh["shot_type"], sh["shot_type"])
             out.append({"i": sh["pic"], "lead": True, "raw_prompt": True, "hero": sh["shot_type"] in HERO_SHOTS,
                         "hook_frame": not out, "template": "film", "shot": sh["shot_type"],
                         "prompt": build_shot_prompt(sh["frame_prompt"], sh["shot_type"], sc["act"])})
@@ -1799,17 +1802,17 @@ QA_PROMPT = ("You are checking the BACKGROUND picture of an Islamic short video 
              '{"has_person": true|false, "has_visible_face": true|false, "raw_photo": true|false, '
              '"clipart": true|false, "neon": true|false, "text": true|false, "signature": true|false, '
              '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. '
-             "The wanted look: refined 2D editorial flat-vector and soft gouache book illustration (a poetic "
-             "animated short film): clean shapes, textured matte surfaces, atmospheric light gradients, long soft "
-             "shadows, paper grain; deep night emerald-teal with warm golden-amber light. The picture must be an "
+             "The wanted look: clean flat 2D vector motion-graphics illustration: smooth geometric shapes, no ink "
+             "outlines, no brushstrokes, soft atmospheric gradients and a gentle golden glow; deep night emerald-teal "
+             "with warm golden light. A flat solid silhouette is intended. The picture must be an "
              "EMPTY PLACE: a character is composited on top of it later. "
              "has_person = true (REJECT) if ANY person, human figure, silhouette, crowd, child, hand or body part "
              "is visible anywhere, even small, far away, in a window or as a statue-like shape. "
              "has_visible_face = true (REJECT) if any face, eye, nose or mouth is visible. "
              "raw_photo = true (REJECT) if it looks photorealistic: a camera photo, stock photo, photoreal film "
              "still or 3D CGI render. Answer true whenever in doubt. "
-             "clipart = true (REJECT) for a cheap geometric clip-art, PowerPoint, flat icon or infographic look "
-             "without texture, light gradients or painterly surfaces. "
+             "clipart = true (REJECT) for a PowerPoint, icon-set or infographic look with no atmosphere or light "
+             "gradients (clean flat vector shapes with soft gradients are correct). "
              "neon = true (REJECT) for neon / fluorescent colours (hot pink, electric blue, acid green glow) - "
              "EXCEPT a plain flat green window pane, which is wanted in room pictures. "
              "HARD RULES (answer true whenever in doubt): rotated = the picture is turned sideways or upside down, "
@@ -1964,17 +1967,15 @@ def qa_hint(problems: list[str]) -> str:
     fixes = {
         "has_person": "absolutely NO person, figure, silhouette or crowd anywhere - an empty place only",
         "has_visible_face": "no face, eye, nose or mouth anywhere - no people at all",
-        "raw_photo": "NOT photorealistic, not a photo, not 3D - a refined 2D editorial flat-vector and soft gouache "
-                     "book illustration with paper grain",
-        "clipart": "not clip-art or PowerPoint: textured matte gouache surfaces, atmospheric light gradients, long "
-                   "soft shadows",
-        "neon": "no neon colours: only deep emerald-teal, warm golden-amber, cedar and earth tones",
+        "raw_photo": "NOT photorealistic, not a photo, not 3D - a clean flat 2D vector illustration",
+        "clipart": "not a PowerPoint or icon look: layered flat vector shapes with soft atmospheric gradients and glow",
+        "neon": "no neon colours: only deep emerald-teal, warm golden light, earth and stone tones",
         "text": "absolutely no letters, symbols or writing anywhere",
         "collage": "one single continuous scene, no split screen, no collage",
         "rotated": "normal upright orientation, level horizon, ground at the bottom of the picture",
         "industrial": "no gears, machinery or mechanical objects; a natural, calm place",
         "offtopic": "the place described above must clearly be the main subject",
-        "style": "exactly the same illustration style as the master frame: gouache texture, paper grain, palette",
+        "style": "exactly the same illustration style as the master frame: flat vector shapes, soft gradients, palette",
     }
     return "".join(f" IMPORTANT: {fixes[k]}." for k in problems if k in fixes)
 
@@ -2099,8 +2100,13 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     notes = []
     for k, r in enumerate(_refs(ref), 1):
         contents.append(types.Part.from_bytes(data=r.read_bytes(), mime_type=_mime(r)))
+        if r.name == Path(CHARACTER_REF).name:
+            notes.append(f"Attached image {k} is the TRAVELER REFERENCE SHEET: the traveler must be exactly this man "
+                         "(same flat silhouette, head, coat shape and body proportions; his size and place follow the scene), seen "
+                         "only from behind.")
+            continue
         notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
-                         "exactly the same refined 2D editorial flat-vector / soft gouache look - paper grain, emerald-teal shade, "
+                         "exactly the same clean flat 2D vector look - smooth shapes, soft gradients, emerald-teal shade, "
                          "golden-amber light. Take only its look, not its content (and no people).")
     if notes:
         prompt = " ".join(notes) + " Create a NEW picture of this scene: " + prompt
@@ -2266,7 +2272,10 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
         if not img.exists():
             try:
                 # reference: the master frame (style only; Zero-Face - no character photo any more)
-                url = gen_checked(prompt, img, [anchor] if anchor else [], b.get("prompt", ""), master())
+                refs = [anchor] if anchor else []
+                if b.get("hero"):
+                    refs.append(ROOT / CHARACTER_REF)  # skipped by _refs while the file does not exist
+                url = gen_checked(prompt, img, refs, b.get("prompt", ""), master())
                 approve(img)
             except Exception as e:  # noqa: BLE001 – one bad beat must not kill the video
                 print("image failed", b["i"], e)

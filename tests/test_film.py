@@ -64,14 +64,94 @@ def test_shot_prompts_and_the_veo_style_lock():
     hero = [b for b in pics if b["hero"]]
     macro = [b for b in pics if not b["hero"]]
     assert hero and macro
-    assert all("THE TRAVELER" in b["prompt"] and "#0D2B2A" in b["prompt"] for b in hero)
+    assert all("THE TRAVELER" in b["prompt"] and "#0D2B2E" in b["prompt"] for b in hero)
     assert all("No people in this picture" in b["prompt"] for b in macro)
     assert "ACT 1 MOOD" in pics[0]["prompt"] and pics[0]["hook_frame"]
     m = style_dna.build_motion_prompt("he walks to the light", 1)
-    assert m.endswith(style_dna.VEO_STYLE_LOCK) and "puddle ripples" in m
-    assert "swaying in the wind" in style_dna.build_motion_prompt("", 3)
-    assert "NO 3D CGI" in style_dna.VEO_STYLE_LOCK and "NO camera shake" in style_dna.VEO_STYLE_LOCK
+    assert m.endswith(style_dna.VEO_STYLE_LOCK) and "rippling water" not in m
+    assert "sunrise glow" in style_dna.build_motion_prompt("", 3)
+    assert "Zero 3D camera rotation" in style_dna.VEO_STYLE_LOCK and "never turns his head" in style_dna.VEO_STYLE_LOCK
     assert run.beat_prompt({}, pics[0]).startswith(pics[0]["prompt"])
+
+
+def test_there_is_no_side_view_and_old_plans_are_mapped_to_a_back_view():
+    sd = style_dna
+    assert "side_profile_rim" not in sd.SHOT_TYPES + list(sd.SHOT_DNA) and sd.HERO_SHOTS < set(sd.SHOT_TYPES)
+    old = {"scenes": [{"act": 1, "shots": [{"pic": 10000, "shot_type": "side_profile_rim", "frame_prompt": "road"}]}]}
+    (b,) = run.shot_beats(old)
+    assert b["hero"] and b["shot"] == "wide_establishing" and sd.TRAVELER_DNA in b["prompt"]
+
+
+def test_veo_cache_follows_the_start_frame_not_the_tag(tmp_path, monkeypatch):
+    monkeypatch.setattr(veo, "_gh", lambda *a: type("R", (), {"returncode": 1, "stdout": "", "stderr": ""})())
+    a, b, clip = tmp_path / "a.jpg", tmp_path / "b.jpg", tmp_path / "c.mp4"
+    a.write_bytes(b"man one")
+    b.write_bytes(b"man two")
+    clip.write_bytes(b"clip")
+    veo.cache_put("dawn-hill", clip, tmp_path / "w", a)
+    assert veo.cache_get("dawn-hill", tmp_path / "w", a).read_bytes() == b"clip"
+    assert veo.cache_get("dawn-hill", tmp_path / "w", b) is None
+
+
+def test_flow_agent_attaches_the_character_reference():
+    """mac/flow_agent.py runs inside gflow-cli's Python: checked as source text."""
+    src = (run.ROOT / "mac" / "flow_agent.py").read_text()
+    assert f'TRAVELER_MARK = "{style_dna.TRAVELER_DNA.split(":")[0]}:"' in src
+    assert '"image", "i2i"' in src and '"--ref", str(character_ref())' in src
+    assert all(part in src for part in style_dna.CHARACTER_REF.split("/"))
+
+
+def test_the_flat_silhouette_style():
+    sd = style_dna
+    assert sd.STYLE_V == 10 and "flat" in sd.STYLE_DNA and "gouache" not in sd.STYLE_DNA + sd.VEO_STYLE_LOCK
+    assert "#0A1012" in sd.TRAVELER_DNA and "#E6B469" in sd.ACTS[3]["palette"] and "#E6B469" not in sd.ACTS[1]["palette"]
+    assert not any("footsteps" in a["physics"] for a in sd.ACTS.values())
+    assert "gouache" not in run.QA_PROMPT and "flat solid silhouette is intended" in run.QA_PROMPT
+
+
+def test_the_traveler_is_small_in_wide_shots_and_captions_keep_the_bottom():
+    sd = style_dna
+    for shot in sd.SHOT_TYPES:
+        p = sd.build_shot_prompt("a hill", shot, 3)
+        assert (sd.TRAVELER_SCALE.get(shot, "SCALE:") in p) == (shot in sd.TRAVELER_SCALE) and "#040C0E" in p
+    assert "natural realistic human proportions" in sd.TRAVELER_DNA and "not walking" not in sd.TRAVELER_DNA
+    assert "heels towards the camera" in sd.TRAVELER_DNA
+
+
+def test_only_acts_1_and_3_stand_still_and_the_act_2_feet_shot_steps():
+    sd = style_dna
+    for act in (1, 2, 3):
+        assert (sd.TRAVELER_STILL in sd.build_shot_prompt("a road", "wide_establishing", act)) == (act != 2)
+    p = sd.build_shot_prompt("boots stepping into a puddle", sd.STEP_SHOT, 2)
+    assert "one slow step" in p and "standing still" not in p and "not walking" not in p
+    assert "one slow footstep" in sd.build_motion_prompt("a step", 2, sd.STEP_SHOT)
+    assert sd.build_motion_prompt("mist", 3, "over_shoulder_horizon").endswith(sd.VEO_STYLE_LOCK)
+
+
+def test_veo_motion_never_invents_grass_sparks_or_water():
+    sd = style_dna
+    m = sd.build_motion_prompt("tall grass swaying, golden dust motes rising, a gentle push-in", 3, "over_shoulder_horizon",
+                               "a distant hill at dawn")
+    head = m[: m.index(sd.VEO_STYLE_LOCK)]
+    assert head.startswith("distant mist") and not sd.VEO_BANNED.search(head) and "water" not in head and "push" not in head
+    for act in (1, 2, 3):
+        assert "water" not in sd.build_motion_prompt("push-in", act, None, "a dry stone road at night")
+        assert "rippling water" in sd.build_motion_prompt("push-in", act, None, "boots stepping into a puddle")
+        assert not sd.VEO_BANNED.search(sd.ACTS[act]["physics"])
+    assert sd.VEO_STYLE_LOCK.endswith("Strictly no new objects appearing.") and not sd.VEO_BANNED.search(sd.VEO_STYLE_LOCK)
+    for act in (1, 2, 3):  # the camera is locked, mist stays behind the silhouette
+        m = sd.build_motion_prompt("slow zoom, camera pan, mist covering him, gentle push-in", act)
+        assert m.split(". ")[0].startswith("distant mist drifting far behind") and "push" not in m and "zoom" not in m
+        assert "Locked static camera" in m and "exactly the same size and position" in m
+    for shot in sd.SHOT_TYPES:  # nothing in the air for Veo to multiply
+        assert not sd.AIR_DOTS.search(sd.build_shot_prompt("a hill, golden dust motes in the air, starry sky", shot, 3))
+    assert "mid-calf" in sd.build_shot_prompt("boots in a puddle", sd.STEP_SHOT, 2)
+    for act in (1, 2):  # night acts: nothing in the prompt may pull a dawn into the frame
+        night = sd.build_motion_prompt("", act, "wide_establishing", "a dark stone road at night")
+        assert not any(w in night for w in ("sunrise", "dawn", "valley")) and "existing lighting breathes softly" in night
+    assert "warm sunrise glow" in sd.build_motion_prompt("", 3)
+    step = sd.build_motion_prompt("one slow step", 2, sd.STEP_SHOT, "a puddle")
+    assert step.endswith(sd.STEP_LOCK) and "Only one slow footstep" in step and "same size and position" not in step
 
 
 def _film_timeline(videos):
@@ -124,12 +204,13 @@ def test_veo_shots_fall_back_and_use_the_cache(tmp_path, monkeypatch):
     hook = next(sh for a in c["scenes"] for sh in a["shots"] if sh["kind"] == "veo")
     hit = tmp_path / "hit.mp4"
     hit.write_bytes(b"mp4")
-    monkeypatch.setattr(veo, "cache_get", lambda tag, work, seed: hit if tag == hook["scene_tag"] else None)
+    monkeypatch.setattr(veo, "cache_get", lambda tag, work, frame: hit if tag == hook["scene_tag"] else None)
     orders = []
     monkeypatch.setattr(flow_queue, "order_video", lambda cid, items, model, alive_min=25: orders.append(items) or False)
     out = veo.animate_shots(c, "x_1", assets, pub, tmp_path / "w")
     assert out == {hook["id"]: f"clips/x_1/v{hook['pic']}.mp4"}  # the cached hook; the Mac being offline is no error
-    assert len(orders[0]) == 2 and all(style_dna.VEO_STYLE_LOCK in it["prompt"] for it in orders[0])
+    assert len(orders[0]) == 2 and all("never turns his head" in it["prompt"] for it in orders[0])
+    assert orders[0][-1]["prompt"].endswith(style_dna.VEO_STYLE_LOCK)
 
 
 def test_film_props(tmp_path, monkeypatch):

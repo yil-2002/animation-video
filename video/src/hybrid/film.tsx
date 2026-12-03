@@ -1,9 +1,8 @@
 // v8.1 Bashar film cut: one 2.2-3.8 s shot of the 3-act journey. A Veo clip (muted) or a Nano Banana Pro still
-// with a slow cinematic camera move picked by its shot type; the act's atmosphere (rain / golden dust) and its
-// colour grade on top, so Veo clips and stills read as one 2D gouache film.
+// with a slow cinematic camera move picked by its shot type; act 1's rain and its
+// colour grade on top, so Veo clips and stills read as one 2D flat-vector film.
 import React from "react";
 import { AbsoluteFill, Img, OffthreadVideo, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { noise2D, noise3D } from "@remotion/noise";
 import type { Scene } from "../schema";
 import { clamp, ease, H, PALETTE, Rain, src, W } from "./common";
 
@@ -13,7 +12,6 @@ const ORIGINS = ["50% 45%", "40% 55%", "60% 50%", "50% 60%"];
 const MOVES: Record<string, number[]> = {
   wide_establishing: [-22, 22, 0, 0, 1.06, 1.1],
   low_angle_footsteps: [0, 0, 26, -12, 1.07, 1.12],
-  side_profile_rim: [18, -18, 0, 0, 1.06, 1.09],
   macro_detail: [0, 0, 0, 0, 1.0, 1.1],
   over_shoulder_horizon: [0, 0, 8, -6, 1.03, 1.08],
 };
@@ -49,25 +47,6 @@ const Clip: React.FC<{ s: Scene }> = ({ s }) => {
   );
 };
 
-// warm golden dust / pollen drifting slowly upwards (acts 2-3)
-export const GoldDust: React.FC<{ seed: number; count?: number }> = ({ seed, count = 26 }) => {
-  const frame = useCurrentFrame();
-  return (
-    <AbsoluteFill style={{ mixBlendMode: "screen", pointerEvents: "none" }}>
-      {Array.from({ length: count }, (_, i) => {
-        const bx = (noise2D(`gd${seed}x`, i, 0) + 1) / 2;
-        const by = (noise2D(`gd${seed}y`, i, 0) + 1) / 2;
-        const x = bx * W + noise3D(`gd${seed}dx`, i, 0, frame / 160) * 60;
-        const y = ((by * H - frame * (0.6 + bx)) % H + H) % H;
-        const r = 2 + ((noise2D(`gd${seed}r`, i, 1) + 1) / 2) * 4;
-        return <div key={i} style={{ position: "absolute", left: x, top: y, width: 2 * r, height: 2 * r, borderRadius: "50%",
-          opacity: 0.35 + 0.35 * ((noise3D(`gd${seed}a`, i, 0, frame / 30) + 1) / 2),
-          background: `radial-gradient(circle, ${PALETTE.sand} 0%, ${PALETTE.gold}00 70%)`, filter: "blur(0.6px)" }} />;
-      })}
-    </AbsoluteFill>
-  );
-};
-
 // one colour harmony for the whole film: the act's grade over every Veo clip and still
 const GRADE: Record<number, string> = {
   1: "linear-gradient(180deg, rgba(13,43,42,0.34) 0%, rgba(18,53,52,0.22) 60%, rgba(13,43,42,0.36) 100%)",
@@ -80,6 +59,5 @@ export const FilmCut: React.FC<{ s: Scene }> = ({ s }) => (
     {s.videoSrc ? <Clip s={s} /> : <Still s={s} />}
     <AbsoluteFill style={{ background: GRADE[s.act ?? 1] ?? GRADE[1], mixBlendMode: "multiply", pointerEvents: "none" }} />
     {s.fx === "rain" ? <Rain seed={s.seed ?? 1} /> : null}
-    {s.fx === "dust" ? <GoldDust seed={s.seed ?? 1} /> : null}
   </AbsoluteFill>
 );

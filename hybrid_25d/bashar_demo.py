@@ -31,24 +31,23 @@ ACTS = [
     {"act": 1, "shots": [
         {"shot_type": "wide_establishing", "kind": "veo", "scene_tag": "rainy-tunnel-walk",
          "frame_prompt": "a long dark rainy stone tunnel at night opening towards a faint warm light at its end, wet "
-                         "floor reflecting one hanging lantern, the traveler walking away from the camera in the "
+                         "floor reflecting one hanging lantern, the traveler standing still far away in the "
                          "middle distance",
-         "motion_prompt": "the traveler walks slowly through the rainy tunnel towards the warm light, slow push-in"},
+         "motion_prompt": "distant mist drifting"},
         {"shot_type": "macro_detail", "kind": "still", "scene_tag": "lantern-rain",
          "frame_prompt": "an old brass lantern glowing warmly in the rain at night, drops falling from its edge"}]},
     {"act": 2, "shots": [
         {"shot_type": "low_angle_footsteps", "kind": "veo", "scene_tag": "puddle-step-light",
          "frame_prompt": "the traveler's dark boots stepping into a shallow puddle on a wet country road just outside "
                          "the tunnel, golden light breaking through the clouds ahead and shining on the water",
-         "motion_prompt": "a slow step into the puddle, ripples spreading, the golden light slowly opening ahead, "
-                          "slow low tracking shot"},
+         "motion_prompt": "one slow step into the puddle, ripples spreading"},
         {"shot_type": "macro_detail", "kind": "still", "scene_tag": "clouds-breaking",
          "frame_prompt": "heavy dark clouds parting over the hills, warm golden rays of light falling through"}]},
     {"act": 3, "shots": [
         {"shot_type": "over_shoulder_horizon", "kind": "veo", "scene_tag": "dawn-hill-grass",
-         "frame_prompt": "the traveler standing on a calm green hilltop at dawn, seen over his shoulder, looking at a "
-                         "wide valley in soft morning mist, tall grass around him, warm sunrise on the horizon",
-         "motion_prompt": "tall grass swaying gently in the wind, the sun rising slowly, a gentle push-in"},
+         "frame_prompt": "the traveler standing on a distant soft green hill at dawn, facing a "
+                         "wide valley in soft morning mist, layered rolling hills, warm sunrise on the horizon",
+         "motion_prompt": "warm sunrise glow breathing softly"},
         {"shot_type": "macro_detail", "kind": "still", "scene_tag": "dew-grass",
          "frame_prompt": "dew drops on long grass blades glowing golden in the morning sun"}]},
 ]
@@ -111,7 +110,8 @@ def veo(out: Path) -> None:
             if sh["kind"] != "veo":
                 continue
             img = out / f"b{sh['pic']}.jpg"
-            prompt = style_dna.build_motion_prompt(sh["motion_prompt"], sc["act"])
+            prompt = style_dna.build_motion_prompt(sh["motion_prompt"], sc["act"], sh["shot_type"],
+                                                   sh["frame_prompt"])
             rep = veo_worker.make_clip(img, prompt, out / f"v{sh['pic']}.mp4", list(profiles))
             report[sh["scene_tag"]] = {k: rep.get(k) for k in ("ok", "profile", "seconds", "credits_before",
                                                                "credits_after", "credits_used", "error")}

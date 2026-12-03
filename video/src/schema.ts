@@ -35,7 +35,7 @@ export const sceneSchema = z.object({
   fx: z.enum(["rain", "dust"]).optional(), // atmosphere particles over the cut / scene
   // v8.1 film cut (3 acts of 2.2-3.8 s cuts)
   act: z.number().optional(), // 1 trial (rain) | 2 road (light opens) | 3 peace (dawn)
-  shotType: z.enum(["wide_establishing", "low_angle_footsteps", "side_profile_rim", "macro_detail",
+  shotType: z.enum(["wide_establishing", "low_angle_footsteps", "macro_detail",
     "over_shoulder_horizon"]).optional(),
   videoTrim: z.number().optional(), // seconds into the Veo clip where this cut starts
   zoom: z.number().optional(), // 1.0 wide, 1.12 crop / detail

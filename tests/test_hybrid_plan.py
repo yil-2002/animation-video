@@ -22,7 +22,7 @@ def _v8_template_mode(monkeypatch):
 def test_style_v8_and_empty_scene_prompts():
     assert style_dna.STYLE_V >= 8 and run.STYLE_V == style_dna.STYLE_V
     p = run.beat_prompt({}, {"prompt": "a calm field at dusk", "template": "roots_growth", "hook_frame": True})
-    assert "flat-vector" in p and "EMPTY SCENE" in p and "no person" in p and "ground line" in p
+    assert "2D vector" in p and "EMPTY SCENE" in p and "no person" in p and "ground line" in p
     assert "graphic-novel" not in p and "ink linework" not in p
     assert set(run.TEMPLATES) == {"parallax_contemplation", "pillars_drop", "roots_growth", "room_time_lapse",
                                   "journey_walk", "dua_light"}
@@ -92,7 +92,8 @@ def test_flow_agent_notes_are_v8():
     """mac/flow_agent.py runs inside gflow-cli's Python: its notes are checked as source text."""
     src = (run.ROOT / "mac" / "flow_agent.py").read_text()
     notes = src[src.index("MASTER_NOTE = ("):src.index("HOOK_NOTE = (")]
-    assert "graphic-novel" not in notes and "streetlight" not in notes and "no person" in notes
+    assert "graphic-novel" not in notes and "streetlight" not in notes and "FACELESS RULE" in notes
+    assert "EMPTY-PLACE" not in notes and "empty place" not in notes
     assert "choosing the model RESETS aspect ratio" in src
 
 

@@ -33,8 +33,8 @@ def test_hook_action_and_last_scene_only_never_the_room():
     assert veo.pick_scenes(sc, n=1) == [0]
     sc2 = S("room_time_lapse", "dua_light", "parallax_contemplation", "pillars_drop", peak=3)
     assert veo.pick_scenes(sc2) == [1, 2, 3]  # first animatable scene, a middle one, the last - never the room
-    assert veo.motion_prompt(sc[0]).startswith("gentle rain falling") and "flat-vector" in veo.motion_prompt(sc[0])
-    assert "camera push-in" in veo.motion_prompt(sc[1])  # default motion
+    assert veo.motion_prompt(sc[0]).startswith("gentle rain falling") and "flat 2D vector" in veo.motion_prompt(sc[0])
+    assert "locked static camera" in veo.motion_prompt(sc[1])  # default motion
 
 
 def _clip(tmp: Path):
@@ -53,7 +53,7 @@ def test_mac_offline_falls_back_to_stills(tmp_path, monkeypatch):
     import flow_queue
 
     clip, assets, pub = _clip(tmp_path)
-    monkeypatch.setattr(veo, "cache_get", lambda tag, work, seed: None)
+    monkeypatch.setattr(veo, "cache_get", lambda tag, work, frame: None)
     monkeypatch.setattr(flow_queue, "order_video", lambda *a, **k: False)
     assert veo.animate(clip, "x_1", assets, pub, tmp_path / "work") == {}
     monkeypatch.setattr(flow_queue, "order_video", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Flow down")))
@@ -66,7 +66,7 @@ def test_cache_hit_spends_no_credits_and_new_clips_are_cached(tmp_path, monkeypa
     clip, assets, pub = _clip(tmp_path)
     cached = tmp_path / "c.mp4"
     cached.write_bytes(b"mp4")
-    monkeypatch.setattr(veo, "cache_get", lambda tag, work, seed: cached if tag == "tag-0" else None)
+    monkeypatch.setattr(veo, "cache_get", lambda tag, work, frame: cached if tag == "tag-0" else None)
     orders, stored = [], []
     made = tmp_path / "made.mp4"
     made.write_bytes(b"new")
@@ -80,7 +80,7 @@ def test_cache_hit_spends_no_credits_and_new_clips_are_cached(tmp_path, monkeypa
     monkeypatch.setattr(flow_queue, "wait_video", lambda cid, m: {"items": {"30": {"ok": True, "credits_used": 10},
                                                                            "20": {"ok": False, "error": "acc1: no credits"}}})
     monkeypatch.setattr(flow_queue, "video_results", lambda cid: {30: made})
-    monkeypatch.setattr(veo, "cache_put", lambda tag, p, work, seed: stored.append(tag))
+    monkeypatch.setattr(veo, "cache_put", lambda tag, p, work, frame: stored.append(tag))
     out = veo.animate(clip, "x_1", assets, pub, tmp_path / "work")
     assert orders == [[(20, "tag-2"), (30, "tag-3")]]  # the cached hook is not ordered again
     assert out == {0: "clips/x_1/v000.mp4", 3: "clips/x_1/v030.mp4"}  # scene 2 keeps its still

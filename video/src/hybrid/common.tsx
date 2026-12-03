@@ -68,6 +68,9 @@ export const heroAspect = (file: string): number => {
 
 // The hero: feet on (x, feetY), `height` px tall. Parallax: grows `extra` (0.02-0.05) more than the background
 // over the scene, from his feet, so he separates from the plate; a soft contact shadow sits on the floor.
+// the old off-white cut-outs are a different man than the film's traveler: never drawn into a reel
+export const HERO_CUTOUTS: boolean = false;
+
 export const Hero: React.FC<{
   file: string;
   x: number;
@@ -80,6 +83,9 @@ export const Hero: React.FC<{
 }> = ({ file, x, feetY, height, extra = 0.04, bobY = 0, shadow = 0.6, flip = false }) => {
   const p = useProgress();
   const frame = useCurrentFrame();
+  if (!HERO_CUTOUTS) {
+    return null;
+  }
   const width = height * heroAspect(file);
   const scale = 1 + (BG_ZOOM + extra) * p;
   const breathe = 1 + 0.004 * Math.sin(frame / 22); // a barely visible breath: alive, never wobbly
