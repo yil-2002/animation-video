@@ -1,0 +1,116 @@
+{
+ "fps": 30,
+ "fade": 10,
+ "sfxRefLufs": -14.3,
+ "safe": {"top": 230, "bottom": 1370, "left": 60, "right": 1020, "captionTop": 1421},
+ "objects": {
+  "lantern": {"kind": "prop", "box": [-92, 92, -272, 0], "label": "oil lantern: guidance, knowledge, remembrance, light"},
+  "crate": {"kind": "prop", "box": null, "label": "wooden crate: goods, burdens, worldly affairs"},
+  "teapot": {"kind": "prop", "box": [-196, 178, -222, 0], "label": "teapot: hospitality, company, leisure"},
+  "piala": {"kind": "prop", "box": [-62, 62, -78, 0], "label": "tea bowl: friendship, small pleasure"},
+  "cushion": {"kind": "prop", "box": [-142, 142, -130, 0], "label": "cushion: rest, comfort, ease"},
+  "ball": {"kind": "prop", "box": [-78, 78, -156, 0], "label": "ball: games, hobbies, entertainment"},
+  "kite": {"kind": "prop", "box": [-82, 82, -250, 12], "label": "kite: play, desires, distraction"},
+  "scale": {"kind": "prop", "box": [-242, 242, -342, 0], "label": "balance scale: trade, justice, accounting"},
+  "stall": {"kind": "backdrop", "box": [80, 1000, 470, 1320], "label": "market stall: shop, business"},
+  "window": {"kind": "scenery", "box": [300, 780, 290, 906], "label": "arched window: light"},
+  "rug": {"kind": "scenery", "box": [194, 886, 1019, 1356], "label": "prayer rug: worship, return"}
+ },
+ "templates": {
+  "reveal-hide": {
+   "description": "a subject lights up, then a crate slides in front of it and hides it",
+   "tags": ["forgetting", "distraction", "one thing hides another"],
+   "refFrames": 152,
+   "seconds": [3, 6],
+   "anchors": [{"name": "coverSolid", "action": [0.45, 0.65]}, {"name": "slide", "after": "coverSolid", "plus": 0.11}],
+   "places": [
+    {"slot": "subject", "x": 700, "y": 1198, "s": 1.35, "default": "lantern", "accept": ["lantern", "teapot"], "fit": [280, 370]},
+    {"obj": "crate", "x": 668, "y": 1248, "s": 1, "crate": [340, 440]}
+   ]
+  },
+  "weigh": {
+   "description": "a market stall and a balance scale, coins fall into one pan",
+   "tags": ["trade", "work", "money", "measure", "justice"],
+   "refFrames": 190,
+   "seconds": [4, 8],
+   "anchors": [{"name": "instrumentSolid", "action": [0.42, 0.65]}, {"name": "backdropSolid", "after": "instrumentSolid", "plus": 0.22}],
+   "places": [
+    {"obj": "stall", "x": 0, "y": 0, "s": 1},
+    {"obj": "scale", "x": 540, "y": 1132, "s": 1.15}
+   ]
+  },
+  "pour": {
+   "description": "tea is poured into three bowls on a low table, then more comforts appear around",
+   "tags": ["company", "friends", "ease", "pleasure", "hospitality"],
+   "refFrames": 138,
+   "seconds": [3.5, 7],
+   "anchors": [{"name": "vesselSolid", "action": [0.15, 0.3]}, {"name": "extras", "at": 0.52}, {"name": "extrasSolid", "at": 0.8}],
+   "places": [
+    {"obj": "teapot", "x": 780, "y": 1048, "s": 1},
+    {"obj": "piala", "x": 250, "y": 1062, "s": 1},
+    {"obj": "piala", "x": 410, "y": 1062, "s": 1},
+    {"obj": "piala", "x": 570, "y": 1062, "s": 1},
+    {"slot": "low_left", "x": 230, "y": 1330, "s": 1, "default": "cushion", "accept": ["cushion", "ball", "crate"], "fit": [290, 170], "crate": [220, 160]},
+    {"slot": "low_right", "x": 860, "y": 1330, "s": 0.85, "default": "ball", "accept": ["ball", "cushion", "crate", "piala"], "fit": [250, 170], "crate": [200, 150]},
+    {"slot": "high", "x": 210, "y": 720, "s": 1.05, "default": "kite", "accept": ["kite"], "fit": [180, 280]}
+   ]
+  },
+  "pile-block": {
+   "description": "things pile up in front of an arched window and block its light",
+   "tags": ["heedlessness", "worldly things block the light", "danger", "burden"],
+   "refFrames": 219,
+   "seconds": [5, 8],
+   "anchors": [{"name": "light", "action": [0.12, 0.28]}, {"name": "dark", "at": 0.84}],
+   "places": [
+    {"obj": "window", "x": 0, "y": 0, "s": 1},
+    {"obj": "crate", "x": 420, "y": 1236, "s": 1, "crate": [300, 250]},
+    {"obj": "crate", "x": 735, "y": 1240, "s": 1, "crate": [280, 270]},
+    {"obj": "crate", "x": 435, "y": 986, "s": 1, "crate": [270, 220]},
+    {"slot": "top_right", "x": 790, "y": 970, "s": 1, "default": "teapot", "accept": ["teapot", "lantern", "cushion", "ball", "piala", "scale"], "fit": [380, 300]},
+    {"slot": "top_left", "x": 435, "y": 766, "s": 1, "default": "crate", "accept": ["crate", "lantern", "teapot", "cushion", "ball", "piala"], "fit": [270, 220], "crate": [230, 200]}
+   ]
+  },
+  "shelf-collect": {
+   "description": "five things appear on shelves, each lighting exactly on its own word",
+   "tags": ["list", "enumeration", "possessions", "repeat"],
+   "refFrames": 196,
+   "seconds": [4, 8],
+   "anchors": [{"name": "item1", "item": 0}, {"name": "item2", "item": 1}, {"name": "item3", "item": 2}, {"name": "item4", "item": 3}, {"name": "item5", "item": 4}],
+   "places": [
+    {"slot": "item1", "x": 330, "y": 720, "s": 0.8, "default": "scale", "accept": ["lantern", "teapot", "scale", "cushion", "ball", "kite", "crate", "piala"], "fit": [400, 300], "group": 0, "crate": [220, 180]},
+    {"slot": "item2", "x": 760, "y": 720, "s": 0.9, "default": "teapot", "accept": ["lantern", "teapot", "scale", "cushion", "ball", "kite", "crate", "piala"], "fit": [345, 300], "group": 1, "crate": [220, 180]},
+    {"slot": "item2_side", "x": 905, "y": 720, "s": 0.7, "default": "piala", "accept": ["piala"], "fit": [100, 80], "group": 1},
+    {"slot": "item3", "x": 330, "y": 1022, "s": 0.95, "default": "kite", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala"], "fit": [300, 265], "group": 2, "crate": [220, 180]},
+    {"slot": "item4", "x": 750, "y": 1030, "s": 1.1, "default": "cushion", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala"], "fit": [330, 265], "group": 3, "crate": [220, 180]},
+    {"slot": "item5", "x": 400, "y": 1330, "s": 1, "default": "ball", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala"], "fit": [270, 250], "group": 4, "crate": [200, 170]},
+    {"slot": "item5_side", "x": 700, "y": 1330, "s": 1, "default": "crate", "accept": ["crate", "lantern", "piala", "cushion"], "fit": [220, 250], "group": 4, "crate": [190, 150]}
+   ]
+  },
+  "part-reveal": {
+   "description": "things standing in front move aside and the subject shines again",
+   "tags": ["remembering", "question", "clearing away", "return"],
+   "refFrames": 85,
+   "seconds": [2.5, 5],
+   "anchors": [{"name": "part", "action": [0.28, 0.5]}, {"name": "solid", "after": "part", "plus": 0.3}],
+   "places": [
+    {"slot": "subject", "x": 540, "y": 1198, "s": 1.55, "default": "lantern", "accept": ["lantern", "teapot"], "fit": [290, 425]},
+    {"obj": "crate", "x": 420, "y": 1262, "s": 1, "crate": [280, 330]},
+    {"slot": "left_top", "x": 400, "y": 930, "s": 0.85, "default": "teapot", "accept": ["teapot", "cushion", "ball", "piala", "lantern"], "fit": [320, 240]},
+    {"obj": "crate", "x": 670, "y": 1268, "s": 1, "crate": [280, 290]},
+    {"slot": "right_top", "x": 680, "y": 978, "s": 0.95, "default": "cushion", "accept": ["cushion", "ball", "piala", "lantern"], "fit": [275, 240]}
+   ]
+  },
+  "calm-end": {
+   "description": "soft window light settles on a prayer rug; a quiet ending",
+   "tags": ["conclusion", "peace", "worship", "warning softly closed"],
+   "refFrames": 113,
+   "seconds": [3, 6],
+   "anchors": [{"name": "solid", "action": [0.3, 0.55]}],
+   "lastOnly": true,
+   "places": [
+    {"obj": "window", "x": 97.2, "y": 106.2, "s": 0.82},
+    {"obj": "rug", "x": 0, "y": 0, "s": 1}
+   ]
+  }
+ }
+}

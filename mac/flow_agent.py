@@ -21,10 +21,7 @@ import asyncio
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -104,43 +101,8 @@ STYLE_REF_NOTE = ("STYLE LOCK: earlier in this project you made the 'Master styl
                   "flat 2D vector look - the same smooth shapes and soft gradients, "
                   "emerald-teal night palette and golden-amber light, as if painted by the same artist. Take only its "
                   "look, not its content or composition. ")
-ZERO_FACE_NOTE = ("FACELESS RULE: any person has a clean smooth face silhouette with no eyes, no nose and no "
-                  "mouth; never photorealistic, never a photo or 3D render, no text in the picture. ")
-TRAVELER_MARK = "THE TRAVELER:"  # style_dna.TRAVELER_DNA opens with it
-REF_ATTACHED_NOTE = ("The attached picture is the traveler's character reference: THE TRAVELER must be exactly that flat "
-                     "silhouette - same head, shoulders, collar, back seam, coat shape and body proportions - seen only from behind. Take only "
-                     "the man's design from it: NOT his size, position, background or layout; those follow this scene's "
-                     "text. ")
-
-
-def character_ref() -> Path:
-    return Path(os.environ.get("CHARACTER_REF") or Path(__file__).resolve().parent.parent / "assets" / "character_ref.png")
-
-
-def draw_with_ref(beats: dict[int, str], out: Path, profile: str) -> list[int]:
-    """One Nano Banana Pro image-to-image request per traveler scene, the approved reference attached. Returns the
-    scenes that got no picture (never drawn without the reference)."""
-    exe = shutil.which("gflow") or str(Path(sys.executable).parent / "gflow")
-    missing = []
-    for i, prompt in sorted(beats.items()):
-        with tempfile.TemporaryDirectory() as tmp:
-            try:
-                r = subprocess.run([exe, "image", "i2i", REF_ATTACHED_NOTE + prompt, "--ref", str(character_ref()),
-                                    "--model", "nano-pro", "--aspect", "9:16", "--profile", profile, "--out", tmp],
-                                   capture_output=True, text=True, timeout=600)
-                code = r.returncode
-            except subprocess.TimeoutExpired:
-                code = "timeout"
-            made = sorted(p for p in Path(tmp).iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"))
-            if code == 0 and made:
-                dest = out / f"b{i:04d}{ext_of(made[0].read_bytes())}"
-                shutil.move(made[0], dest)
-                trim_white_frame(dest)
-                log(f"  b{i}: drawn with the character reference")
-            else:
-                missing.append(i)
-                log(f"  b{i}: reference drawing failed (exit {code})")
-    return missing
+ZERO_FACE_NOTE = ("EMPTY-PLACE RULE: no person, no human figure, no silhouette and no body part in any picture; never "
+                  "photorealistic, never a photo or 3D render, no text in the picture. ")
 
 
 HOOK_NOTE = ("OPENING HOOK FRAME – this one scene does NOT use the shared palette and light; it must stop the scroll "
@@ -455,13 +417,6 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
     if not todo:
         return 0
     out.mkdir(parents=True, exist_ok=True)
-    ref_missing: list[int] = []
-    if character_ref().exists():  # traveler scenes: before the agent's browser opens (one browser per profile)
-        with_him = {i: beats[i] for i in todo if TRAVELER_MARK in beats[i]}
-        ref_missing = draw_with_ref(with_him, out, profile)
-        todo = [i for i in todo if i not in with_him]
-        if not todo:
-            return 3 if ref_missing else 0
     # the opening hook frame starts with its own contrasting style: keep it out of the shared split (else the
     # common prefix collapses and every scene repeats the whole style), send that style beside its scene only
     # Style Lock: one Style DNA for every frame – an old job's contrasting hook style is ignored
@@ -540,7 +495,7 @@ async def run(job_file: Path, out: Path, profile: str) -> int:
                   missing=[i for i in todo if i not in quality])
     (out / "agent_report.json").write_text(json.dumps(report, indent=1))
     log(f"{job['id']}: wrote {len(quality)}/{len(todo)} in {report['total_s']}s, missing {report['missing']}")
-    return 0 if not (report["missing"] or ref_missing) else 3
+    return 0 if not report["missing"] else 3
 
 
 def main() -> int:

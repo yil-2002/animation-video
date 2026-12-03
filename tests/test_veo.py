@@ -22,7 +22,7 @@ def S(*templates, peak=None):
 
 
 def test_defaults_are_veo_31_lite_three_clips():
-    assert veo.ENABLE_VEO is True and veo.VIDEO_GEN_MODEL == "veo-3.1-lite" and veo.VEO_CLIPS_PER_REEL == 3
+    assert veo.use_veo({}) is False and veo.use_veo({"use_veo": True}) and veo.VIDEO_GEN_MODEL == "veo-3.1-lite" and veo.VEO_CLIPS_PER_REEL == 3
     assert veo.GFLOW_MODEL[veo.VIDEO_GEN_MODEL] == "veo-lite" and veo_worker.VIDEO_MODEL == "veo-lite"
 
 
@@ -61,6 +61,7 @@ def test_mac_offline_falls_back_to_stills(tmp_path, monkeypatch):
 
 
 def test_cache_hit_spends_no_credits_and_new_clips_are_cached(tmp_path, monkeypatch):
+    monkeypatch.setenv("USE_VEO", "true")  # off by default since Vector 2.5D
     import flow_queue
 
     clip, assets, pub = _clip(tmp_path)

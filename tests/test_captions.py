@@ -60,3 +60,42 @@ def test_spelling_falls_back_without_crashing(tmp_path: Path):
 
     run._ask_planner = boom
     assert run.correct_words(ws, tmp_path / "b.json") is None
+
+
+def test_captions_stay_verbatim_no_synonyms():
+    """2026-12-03: synonyms that only share a suffix slipped through the guard."""
+    for heard, synonym in (("kitobingiz,", "asaringiz,"), ("foydali", "manfaatli"), ("hovlingiz,", "bogʻlaringiz,")):
+        for restored in (frozenset(), {0}):
+            assert run._guard([synonym], W(heard), restored)[0].lower() == heard, (heard, synonym, restored)
+    assert run._guard(["kaldi"], W("kaldi"))[0] == "Holda"  # real mishearing repairs still pass
+    assert run._guard(["Qushni"], W("kusli"))[0] == "Qushni" and run._guard(["xohlamaymiz"], W("xolamaymiz"))[0] == "Xohlamaymiz"
+    assert "ALMASHTIRMA" in run.FIX_PROMPT.splitlines()[0] and "ALMASHTIRMA" in run.AUDIT_PROMPT.splitlines()[0]
+
+
+def test_non_words_may_be_restored_real_words_may_not(tmp_path: Path):
+    """Whisper's garbled non-words are corrected even when the fix sounds different; a real word still cannot be
+    swapped. The judge is asked about Whisper's tokens only."""
+    ws = W("Shuncha", "loradi,", "icabati", "cezasi", "xungi", "jazobirib", "hovlingiz.")
+    fix = ["Shuncha", "koʻtarilaveradi,", "ijobati", "jazosi", "shunga", "jazo berib", "bogʻingiz."]
+    asked = []
+
+    def ask(prompt, **kw):
+        asked.append(prompt)
+        if "not_words" in prompt:
+            return json.dumps({"not_words": ["loradi", "icabati", "cezasi", "xungi", "jazobirib"]})
+        return json.dumps({"words": fix, "keys": [], "restored": [], "arabic": []})
+
+    run._ask_planner = ask
+    texts, _ = run.correct_words(ws, tmp_path / "g.json")
+    assert texts == fix[:-1] + ["hovlingiz."]
+    judge = next(p for p in asked if "not_words" in p)
+    assert "cezasi" in judge and "jazosi" not in judge and "bogʻingiz" not in judge
+    calls = len(asked)
+    assert run.correct_words(ws, tmp_path / "g.json")[0] == texts and len(asked) == calls  # the verdict is cached
+
+
+def test_without_a_verdict_the_strict_guard_stands():
+    ws = W("cezasi", "shukr")
+    run._ask_planner = lambda p, **kw: (_ for _ in ()).throw(RuntimeError("down"))
+    assert run._garbled(["jazosi", "sabr"], ws, set(), set()) == set()
+    assert run._guard(["sabr"], W("shukr"), garbled={0}) == ["Shukr"]  # protected key words stay

@@ -92,8 +92,8 @@ def test_flow_agent_notes_are_v8():
     """mac/flow_agent.py runs inside gflow-cli's Python: its notes are checked as source text."""
     src = (run.ROOT / "mac" / "flow_agent.py").read_text()
     notes = src[src.index("MASTER_NOTE = ("):src.index("HOOK_NOTE = (")]
-    assert "graphic-novel" not in notes and "streetlight" not in notes and "FACELESS RULE" in notes
-    assert "EMPTY-PLACE" not in notes and "empty place" not in notes
+    assert "graphic-novel" not in notes and "streetlight" not in notes
+    assert "EMPTY-PLACE RULE: no person" in notes  # Vector 2.5D: the traveler is a Remotion layer, never drawn
     assert "choosing the model RESETS aspect ratio" in src
 
 
@@ -247,3 +247,9 @@ def test_no_background_audio_anywhere():
     reel = (run.ROOT / "video" / "src" / "hybrid" / "HybridBasharReel.tsx").read_text()
     assert reel.count("<Audio") == 1 and "ambient" not in reel.split("import")[-1].split("export const")[0]
     assert not (run.ROOT / "video" / "public" / "bashar" / "sound").exists()
+
+
+def test_invented_phrase_numbers_are_a_clean_rejection():
+    beats = [{"i": i, "start": i, "end": i + 1, "text": "x."} for i in range(20)]
+    with pytest.raises(ValueError, match="outside the transcript"):
+        run._scenes_to_beats({"clips": [{"start_i": 619, "end_i": 647, "acts": []}]}, beats)

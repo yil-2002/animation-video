@@ -27,6 +27,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,7 +36,7 @@ STYLE = (ROOT / "pipeline" / "style.md").read_text()
 # Style Lock layer 1: a fixed DNA opens EVERY picture prompt for every generator (Flow, Gemini, Cloudflare, FAL,
 # Kaggle); the main character's passport + anchor photo keep him identical in every reel. See style_dna.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style_dna import (ACTS, COVER_DNA, DEFAULT_POSE, HERO_SHOTS, LEGACY_SHOTS, CHARACTER_REF, POSES, SHOT_DNA, SHOT_TYPES,  # noqa: E402
+from style_dna import (empty_frame, ACTS, COVER_DNA, DEFAULT_POSE, HERO_SHOTS, LEGACY_SHOTS, POSES, SHOT_DNA, SHOT_TYPES,  # noqa: E402
                        SHOTS as SHOT_SHARE, STYLE_DNA, STYLE_V, TEMPLATES, build_motion_prompt, build_scene_prompt,
                        build_shot_prompt)
 RULES = (ROOT / "pipeline" / "rules.md").read_text().strip()
@@ -136,7 +137,7 @@ def source_meta(vid: str, listed: bool = False) -> dict:
         return {"id": vid, "unknown": True}
 
 
-def pick_video(skip: set[str] = frozenset()) -> dict:
+def pick_video(skip: set[str] = frozenset(), pictures: bool = True, persist: bool = True) -> dict:
     import policy
 
     done = (set(json.loads(STATE.read_text())) if STATE.exists() else set()) | set(skip)
@@ -144,8 +145,9 @@ def pick_video(skip: set[str] = frozenset()) -> dict:
     try:
         import flow_queue
 
-        flow_queue.purge_old_style()  # pictures drawn in an older look never reach a reel
-        for vid in flow_queue.ready_lectures():
+        if pictures and persist:
+            flow_queue.purge_old_style()  # pictures drawn in an older look never reach a reel
+        for vid in flow_queue.ready_lectures() if pictures else []:
             if vid not in done and not policy.is_blocked(vid) and (WORK / vid / "audio.mp3").exists():
                 print("Mac/Flow rasmlari tayyor:", vid, flush=True)
                 return {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}"}
@@ -161,7 +163,7 @@ def pick_video(skip: set[str] = frozenset()) -> dict:
         if e["id"] not in done and not policy.is_blocked(e["id"]) and (e.get("duration") or 9999) > 5 * 60:
             meta = policy.listing_meta(raw, e)
             if (why := policy.check_source(meta)):  # stopped before yt-dlp downloads anything
-                policy.block(e["id"], why, meta)
+                policy.block(e["id"], why, meta, persist)
                 continue
             return {"id": e["id"], "url": f"https://www.youtube.com/watch?v={e['id']}"}
     sys.exit("Yangi ma'ruza topilmadi.")
@@ -218,7 +220,10 @@ def transcribe_local(audio: Path) -> list[dict]:
     return [{"text": w.word.strip(), "start": w.start, "end": w.end} for s in segs for w in s.words]
 
 
-FIX_PROMPT = """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so'zma-so'z raqamlangan.
+VERBATIM_RULE = ("QAT'IY SOʻZMA-SOʻZ QOIDA: faqat imlo va tinish belgilarini tuzat. Spiker aytgan birorta soʻzni "
+                 "boshqa soʻzga yoki sinonimga ALMASHTIRMA (kitobingiz -> asaringiz, hovlingiz -> bogʻlaringiz, "
+                 "foydali -> manfaatli TAQIQLANADI). Shubha boʻlsa, Whisper soʻzini qoldir.\n")
+FIX_PROMPT = VERBATIM_RULE + """Quyida o'zbek tilidagi diniy ma'ruzaning Whisper transkripti, so'zma-so'z raqamlangan.
 1) Har bir so'zni to'g'ri o'zbek lotin imlosida yoz: oʻ, gʻ (ʻ belgisi), tutuq belgisi ʼ (ma'ruza -> maʼruza),
    kirill/rus harflarini lotinga o'gir. Ma'ruzachi aytgan so'zni boshqa ma'nodagi so'zga (sinonimga) ALMASHTIRMA,
    gapni chiroyliroq qilib qayta yozma. Lekin Whisper o'zbekcha so'zni QULOQQA O'XSHASH buzib yozgan bo'lsa, gap
@@ -330,7 +335,7 @@ def _faithful(new: str, old: str) -> str:
     # a phonetic neighbour (q/k/x/h, sh/s, vowels) keeps most consonants: kaldi->holda, kusli->qushni, Kadin->Qarang.
     # A different word with only a similar vowel rhythm (qalam->kitob) is a meaning change: undone
     if r(ca, cb) >= 0.6 or (r(ca, cb) >= 0.5 and r(fa, fb) >= 0.6):
-        return new
+        return new if _same_stem(new, old) else old
     # Whisper's garbled non-word ("uspchik" for "uchib": a consonant cluster no Uzbek word has) is restored from
     # the context; a real word with a similar vowel rhythm (qalam->kitob) is not
     return new if re.search(r"[^V]{3,}", fb) and r(fa, fb) >= 0.5 else old
@@ -505,9 +510,24 @@ def _align(fixed: list[str], ws: list[dict]) -> list[str] | None:
     return out[::-1]
 
 
-SPELL_V = 8  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
+SPELL_V = 9  # bump when the spelling PROMPT changes; the guard runs on load, so guard changes need no bump
 SPELL_MAIN_TIMEOUT_S = 20  # the strong model gets ONE 20 s try; then lite + a Groq audit (run 46947125338)
-SPELL_AUDIT_MODEL = "llama-3.3-70b-versatile"  # Groq's strongest Uzbek editor: the 2nd, strict audit pass
+SPELL_AUDIT_MODEL = "openai/gpt-oss-120b"  # the 2nd, strict audit pass (llama-3.3-70b-versatile is gone: 404)
+
+
+def _same_stem(new: str, old: str) -> bool:
+    """Verbatim captions: is the new word the same spoken word? The shared ending is cut off first, so two synonyms
+    with one suffix (kitob-ingiz / asar-ingiz, foyda-li / manfaat-li) do not look alike because of it."""
+    import difflib
+
+    a, b = (re.sub(r"[^\w]", "", t.lower().translate(_APOS)) for t in (new, old))
+    n = 0
+    while n < min(len(a), len(b)) - 3 and a[-1 - n] == b[-1 - n]:
+        n += 1
+    if n >= 2:
+        a, b = a[:-n], b[:-n]
+    r = lambda x, y: difflib.SequenceMatcher(None, x, y).ratio()  # noqa: E731
+    return r(a, b) >= 0.75 or r(_sound(a)[0], _sound(b)[0]) >= 0.6
 
 
 def _restored_ok(new: str, old: str) -> bool:
@@ -517,7 +537,8 @@ def _restored_ok(new: str, old: str) -> bool:
     a = new.lower().translate(_APOS)
     if b in _VOCAB or any(len(v) >= 4 and b.startswith(v) for v in _VOCAB):
         return a.replace(" ", "").startswith(b[:4])
-    return True
+    # a short leftover ("da" -> "tilida") or a trimmed token may be restored; another word may not
+    return len(b) <= 4 or a.replace(" ", "") in b.replace("-", "") or _same_stem(new, old)
 
 
 def _reorder_ok(k: int, raw: list[str], ws: list[dict], restored: set[int]) -> bool:
@@ -611,15 +632,55 @@ def _known_arabic(texts: list[str], ws: list[dict], quiet: bool = False) -> list
     return out
 
 
+def _protected(old: str) -> bool:
+    """A key word Whisper heard correctly (also suffixed): never open to replacement."""
+    b = old.lower().translate(_APOS)
+    return b in _VOCAB or any(len(v) >= 4 and b.startswith(v) for v in _VOCAB)
+
+
+def _checked(raw: list[str], ws: list[dict], restored: set[int], arabic: set[int], garbled: set[int]) -> list[str]:
+    """Each correction accepted, or Whisper's own token where it would swap one real word for another."""
+    return [a if is_arabic(a) or a == "-"
+            or (k in garbled and not _protected(w["text"]))  # Whisper wrote a non-word: any restoration is fine
+            or (k in restored and (_restored_ok(a, w["text"]) or _reorder_ok(k, raw, ws, restored)))
+            else _faithful(a, w["text"])
+            for k, (a, w) in enumerate(zip(raw, ws))]
+
+
+WORD_JUDGE_PROMPT = """Quyidagi tokenlar o'zbekcha nutqni avtomatik yozib olishdan chiqqan. Har biri uchun BITTA savol:
+bu o'zbek tilida mavjud so'z yoki so'z shaklimi (qo'shimchalari bilan)? Arabcha diniy atamalar, ismlar va tirik
+sheva so'zlari ham MAVJUD hisoblanadi. Ikkilansang - mavjud deb hisobla.
+Faqat JSON: {"not_words": ["..."]} - mavjud BO'LMAGAN (buzib yozilgan) tokenlarni aynan ko'chir.
+
+"""
+
+
+def _garbled(raw: list[str], ws: list[dict], restored: set[int], arabic: set[int]) -> set[int]:
+    """Of the corrections the guard would undo, those whose Whisper token is not an Uzbek word at all. The judge
+    sees only Whisper's tokens, never the proposed replacement, so it cannot argue for a synonym."""
+    checked = _checked(raw, ws, restored, arabic, frozenset())
+    undone = [k for k, (a, b, w) in enumerate(zip(raw, checked, ws))
+              if a != w["text"] and b == w["text"] and not _protected(w["text"])]
+    if not undone:
+        return set()
+    norm = lambda t: re.sub(r"[^\w]", "", t.lower().translate(_APOS))  # noqa: E731
+    try:
+        r = _loads_lenient(_ask_planner(WORD_JUDGE_PROMPT + "\n".join(ws[k]["text"] for k in undone), strong=True))
+        bad = {norm(str(t)) for t in r.get("not_words", [])}
+    except Exception as e:  # noqa: BLE001 - no verdict: the strict guard stands
+        print("spelling: word check unavailable:", str(e)[:100], flush=True)
+        return set()
+    found = {k for k in undone if norm(ws[k]["text"]) in bad}
+    print(f"spelling: {len(found)}/{len(undone)} rejected tokens are not Uzbek words - corrections allowed", flush=True)
+    return found
+
+
 def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset(),
-           arabic: set[int] = frozenset()) -> list[str]:
+           arabic: set[int] = frozenset(), garbled: set[int] = frozenset()) -> list[str]:
     """Stay faithful to the voice: a "fix" that is a different word (not the same spoken word) is undone, unless
     Gemini declared it a context restoration from the whole paragraph (a re-ordered run is checked as a whole).
     Restored Arabic script (a recited hadith / ayah) always passes; the old "~" hide-marker never survives."""
-    fixed = [a if is_arabic(a) or a == "-"
-             or (k in restored and (_restored_ok(a, w["text"]) or _reorder_ok(k, raw, ws, restored)))
-             else _faithful(a, w["text"])
-             for k, (a, w) in enumerate(zip(raw, ws))]
+    fixed = _checked(raw, ws, restored, arabic, garbled)
     for a, b in zip(raw, fixed):
         if a != b:
             print(f"spelling: kept '{b}' (not '{a}')", flush=True)
@@ -685,7 +746,7 @@ def _arabic_pass(raw: list[str], ws: list[dict]) -> tuple[list[str], set[int]]:
     return out, got
 
 
-AUDIT_PROMPT = """Sen o'zbek tilining qat'iy muharririsan: diniy ma'ruza subtitrlarining imlo va grammatika auditi.
+AUDIT_PROMPT = VERBATIM_RULE + """Sen o'zbek tilining qat'iy muharririsan: diniy ma'ruza subtitrlarining imlo va grammatika auditi.
 Har qatorda: raqam: Whisper eshitgan token => birinchi (zaif) muharrir tuzatgani. Har token uchun YAKUNIY so'zni yoz.
 - Birinchi muharrir o'tkazib yuborgan buzilgan fonetik so'zlarni gap ma'nosidan tikla (bular imlo xatosi, sinonim
   emas): "dunyu-oxiratda" -> "dunyo-yu oxiratda", "xolat" -> "holat", "Xolamaymiz" -> "Xohlamaymiz". Ma'nosiz,
@@ -786,7 +847,8 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
         c = json.loads(cache.read_text())
         if len(c.get("raw", [])) == len(ws) and c.get("first") == (ws[0]["start"] if ws else None) \
                 and c.get("v") == SPELL_V:
-            return _guard(c["raw"], ws, set(c.get("restored", [])), set(c.get("arabic", []))), set(c["keys"])
+            return _guard(c["raw"], ws, set(c.get("restored", [])), set(c.get("arabic", [])),
+                          set(c.get("garbled", []))), set(c["keys"])
     if not ws:
         return None
     try:
@@ -814,7 +876,8 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
     if not any(is_arabic(t) for t in fixed) and not any(is_arabic(t) for t in _known_arabic(fixed, ws, quiet=True)):
         fixed, more = _arabic_pass(fixed, ws)
         arabic |= more
-    raw, fixed = fixed, _guard(fixed, ws, restored, arabic)
+    garbled = _garbled(fixed, ws, restored, arabic)
+    raw, fixed = fixed, _guard(fixed, ws, restored, arabic, garbled)
     undone = sum(a != w["text"] and b.lower() == w["text"].lower() for a, b, w in zip(raw, fixed, ws))
     changed = sum(a != w["text"] for a, w in zip(fixed, ws))
     print(f"spelling: {changed}/{len(ws)} words corrected, {undone} meaning changes undone, {len(keys)} keywords",
@@ -822,7 +885,7 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
     cache.parent.mkdir(parents=True, exist_ok=True)
     print(f"spelling: {sum(is_arabic(t) for t in fixed)} Arabic words restored", flush=True)
     cache.write_text(json.dumps({"raw": raw, "keys": sorted(keys), "restored": sorted(restored),
-                                 "arabic": sorted(arabic),
+                                 "arabic": sorted(arabic), "garbled": sorted(garbled),
                                  "first": ws[0]["start"], "v": SPELL_V},
                                 ensure_ascii=False))
     return fixed, keys
@@ -848,8 +911,8 @@ def make_beats(words: list[dict]) -> list[dict]:
 
 # ------------------------------------------------------------------ 5
 PLAN_PROMPT = """Sen o'zbek tilidagi islomiy Reels uchun kino-rejissyorsan. Uslub: bashar.uz kino-animatsiyasi – BITTA
-uzluksiz 2D tekis vektor sayohat (yomg'irli qorong'u yo'l -> nur -> tonggi vodiy). Yagona qahramon – yolg'iz kamtarin
-sayohatchi (yuzsiz, faqat orqadan ko'rinadi; yon rakurs YO'Q); u kadrning o'zida chiziladi va Veo uni jonlantiradi.
+uzluksiz 2D tekis vektor sayohat (yomg'irli qorong'u yo'l -> nur -> tonggi vodiy). RASMLARDA ODAM CHIZILMAYDI:
+yagona sayohatchi alohida qatlam bo'lib, montajda har actning birinchi kadriga qo'yiladi. Sen faqat JOYNI tasvirlaysan.
 
 Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
 
@@ -866,28 +929,24 @@ Quyida {speaker} ma'ruzasining iboralari: [index] start-end matn.
    Act 3 (~30%): xotirjamlik va xulosa – keng tonggi vodiy, tepalik, shudringli maysa (iliq oltin nur).
    Joylar bir-biriga ULANSIN: bitta sayohatning ketma-ket bosqichlari (tunneldan chiqib -> yo'l -> tepalik).
    Parcha chegarasi (start_i/end_i) tanlangan oraliqdan chiqmaydi: kod uni 1.5 s dan ortiq siljitishga yo'l qo'ymaydi.
-3) Har act uchun 2-4 ta SHOT (kadr). Har shot:
-   - "shot_type": wide_establishing | low_angle_footsteps | macro_detail | over_shoulder_horizon.
-     Butun film bo'ylab bir xil shot_type KETMA-KET IKKI MARTA kelmasin.
-   - "kind": "veo" (8 s jonli klip, sayohatchi orqadan, boshini burmaydi; faqat 2-act oyoq kadrida sekin qadam) yoki "still" (2.5-3 s makro/o'tish kadri: shudring,
-     fonus, bulut, ko'lmak – odamsiz, macro_detail). Butun filmda ko'pi bilan {veo_n} ta "veo": 1-act birinchi shoti
-     (hook), 2-actdagi asosiy harakat va 3-act oxirgi shoti.
-   - "frame_prompt": INGLIZ tilida 1-2 jumla – boshlang'ich kadr: joy, yorug'lik, sayohatchi qayerda (veo uchun)
-     yoki qaysi detal (still uchun). Uslub va palitrani yozma – kod qo'shadi. Yozuv, yuz, kamera qarash YO'Q.
-     "looking at", "turns", "looks back" yozma.
-   - "motion_prompt": (faqat veo) INGLIZ tilida 1 jumla – sokin tabiiy harakat: "distant mist
-     drifting" (kamera QIMIRLAMAYDI: push-in, zoom, pan yozma; zarra, uchqun, o't-maysa yozma; suv faqat kadrda bor bo'lsa). Kamera silkinmaydi, yangi narsa paydo bo'lmaydi.
+3) Har act uchun AYNAN 2 ta SHOT (kadr), ikkalasi ham ODAMSIZ:
+   - 1-shot: keng manzara (act 1-2 "wide_establishing", act 3 "over_shoulder_horizon"). Oldingi planda ochiq tekis
+     yer bo'lsin (yo'l o'rtasi yoki tepalik tepasi) – sayohatchi keyin shu yerga qo'yiladi.
+   - 2-shot: "macro_detail" – bitta buyum yoki tabiat detali (fonus, yomg'ir tomchisi, ko'lmak, bulut, shudring).
+   - "kind": "still".
+   - "frame_prompt": INGLIZ tilida 1-2 jumla – faqat joy yoki detal va yorug'lik. Odam, sayohatchi, oyoq, qo'l,
+     siluet YOZMA. Uslub va palitrani yozma – kod qo'shadi. Yozuv YO'Q. Zarra, uchqun, yulduz yozma.
    - "scene_tag": 2-4 so'zli inglizcha teg ("rainy-tunnel-walk", "puddle-step-light", "dawn-hill-grass").
    Har act: "highlight_words" – actdagi 1-3 eng muhim so'z (aynan iboralardagi to'g'ri imloda), subtitrda yonadi.
 4) "title": qisqa sarlavha; "caption": Instagram izohi + 5 hashtag.
 
-QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi. Sayohatchidan boshqa odam, olomon,
+QAT'IY TAQIQLAR: Payg'ambarlar, sahobalar, farishtalar, Alloh tasvirlanmaydi. HECH QANDAY odam, olomon,
 yuz, ko'z YO'Q. Yozuv, arab xati, matn YO'Q. Mexanizm, zavod, neon, 3D, fotorealizm YO'Q.
 
 Faqat JSON qaytar:
 {{"clips":[{{"start_i":0,"end_i":0,"title":"...","caption":"...",
   "acts":[{{"act":1,"start_i":0,"end_i":0,"highlight_words":["..."],
-           "shots":[{{"shot_type":"wide_establishing","kind":"veo","frame_prompt":"...","motion_prompt":"...",
+           "shots":[{{"shot_type":"wide_establishing","kind":"still","frame_prompt":"...",
                      "scene_tag":"rainy-tunnel-walk"}},
                     {{"shot_type":"macro_detail","kind":"still","frame_prompt":"...","scene_tag":"lantern-rain"}}]}}]}}]}}
 
@@ -925,6 +984,10 @@ def _ask_groq_text(prompt: str, temperature: float = 0.6) -> str:
     return r.choices[0].message.content
 
 
+PLANNER_WAITS_S = (0, 20, 45)  # pauses before each pass over the providers
+FALLBACK_BUSY_TRIES = 4  # a fallback model answering 503 is asked again (next key, short wait) this many times
+
+
 def _ask_planner(prompt: str, strong: bool = False) -> str:
     """strong=True (word-exact spelling / Arabic restoring): the lite Gemini model writes poor Uzbek and no Arabic,
     so after the main model Groq answers first and the lite model is only the last resort."""
@@ -952,12 +1015,21 @@ def _ask_planner(prompt: str, strong: bool = False) -> str:
             if not lite:
                 raise last
             return _ask_gemini_models(lite, prompt, types)
-        try:
-            return _ask_gemini_models(main + lite, prompt, types)
-        except Exception as e:  # noqa: BLE001
-            last = e
-        if os.environ.get("GROQ_API_KEY"):
-            return _ask_groq_text(prompt)
+        # Gemini, then Groq; when both fail (503 overload, Groq 400 on its JSON mode) wait a little and go round again
+        for wait in PLANNER_WAITS_S:
+            if wait:
+                print(f"planner: no answer - retry in {wait} s", flush=True)
+                time.sleep(wait)
+            try:
+                return _ask_gemini_models(main + lite, prompt, types)
+            except Exception as e:  # noqa: BLE001
+                last = e
+            if os.environ.get("GROQ_API_KEY"):
+                try:
+                    return _ask_groq_text(prompt)
+                except Exception as e:  # noqa: BLE001
+                    print("planner: groq failed:", str(e)[:120], flush=True)
+                    last = e
         raise last
     import anthropic
 
@@ -1013,7 +1085,9 @@ def _ask_gemini_models(models: list[str], prompt: str, types) -> str:
             return r.text
 
         try:
-            text = _KEYS.call(ask, model=model, what=f"planner {model}", busy_limit=1)  # 1st 503 -> next model
+            # the main model hands over at the first 503; a fallback is the last Gemini there is, so it is retried
+            tries = 1 if model == CFG["gemini_text_model"] else FALLBACK_BUSY_TRIES
+            text = _KEYS.call(ask, model=model, what=f"planner {model}", busy_limit=tries)
             if model != CFG["gemini_text_model"]:
                 print(f"planner: answered by fallback {model}", flush=True)
             return text
@@ -1082,25 +1156,36 @@ REPEATABLE = ["parallax_contemplation", "journey_walk"]
 
 
 DEFAULT_SHOTS = {  # a weak planner's act without shots: the Bashar journey still holds together
-    1: [{"shot_type": "wide_establishing", "kind": "veo", "scene_tag": "rainy-tunnel-walk",
-         "frame_prompt": "a long dark rainy stone tunnel at night opening towards a faint warm light, wet floor "
-                         "reflecting a single lantern, the traveler standing still, seen from behind",
-         "motion_prompt": "distant mist drifting"},
+    1: [{"shot_type": "wide_establishing", "kind": "still", "scene_tag": "rainy-night-road",
+         "frame_prompt": "a long wet stone road at night between dark quiet houses, one warm lantern far ahead"},
         {"shot_type": "macro_detail", "kind": "still", "scene_tag": "lantern-rain",
          "frame_prompt": "an old lantern glowing in the rain, drops falling from its edge"}],
-    2: [{"shot_type": "low_angle_footsteps", "kind": "veo", "scene_tag": "puddle-step-light",
-         "frame_prompt": "the traveler's feet stepping into a shallow puddle on a wet road, golden light breaking "
-                         "through the clouds ahead",
-         "motion_prompt": "one slow step into the puddle, ripples spreading"},
-        {"shot_type": "macro_detail", "kind": "still", "scene_tag": "clouds-breaking",
-         "frame_prompt": "heavy clouds parting, golden rays of light falling through"}],
-    3: [{"shot_type": "macro_detail", "kind": "still", "scene_tag": "dew-grass",
-         "frame_prompt": "dew drops on long grass blades glowing in the morning sun"},
-        {"shot_type": "over_shoulder_horizon", "kind": "veo", "scene_tag": "dawn-hill-grass",
-         "frame_prompt": "the traveler on a distant soft hill at dawn, facing a wide valley, layered rolling hills, "
-                         "warm sunrise",
-         "motion_prompt": "warm sunrise glow breathing softly"}],
+    2: [{"shot_type": "wide_establishing", "kind": "still", "scene_tag": "road-to-light",
+         "frame_prompt": "a quiet road climbing between dark hills, golden light breaking through the clouds ahead"},
+        {"shot_type": "macro_detail", "kind": "still", "scene_tag": "puddle-light",
+         "frame_prompt": "a shallow puddle on a wet road reflecting a break of golden light"}],
+    3: [{"shot_type": "over_shoulder_horizon", "kind": "still", "scene_tag": "dawn-hill",
+         "frame_prompt": "a soft hill crest at dawn facing a wide valley, layered rolling hills, warm sunrise"},
+        {"shot_type": "macro_detail", "kind": "still", "scene_tag": "dew-grass",
+         "frame_prompt": "dew drops on long grass blades glowing in the morning sun"}],
 }
+STAGE_SHOT = {1: "wide_establishing", 2: "wide_establishing", 3: "over_shoulder_horizon"}
+
+
+def _stage_and_broll(act: int, shots: list[dict]) -> list[dict]:
+    """Vector 2.5D act: its first shot is the empty stage the traveler layer stands on, its second an empty macro."""
+    def pick(macro: bool) -> dict:
+        for sh in shots:
+            frame = empty_frame(str(sh.get("frame_prompt") or sh.get("prompt") or ""))
+            if frame and (sh.get("shot_type") == "macro_detail") == macro:
+                return {"frame_prompt": frame, "scene_tag": sh.get("scene_tag", "")}
+        d = DEFAULT_SHOTS[act][1 if macro else 0]
+        return {"frame_prompt": d["frame_prompt"], "scene_tag": d["scene_tag"]}
+
+    return [dict(pick(False), shot_type=STAGE_SHOT[act], traveler=True, kind="still"),
+            dict(pick(True), shot_type="macro_detail", traveler=False, kind="still")]
+
+
 ACT_TEMPLATE = {1: "journey_walk", 2: "dua_light", 3: "parallax_contemplation"}  # only for old-style fallbacks
 
 
@@ -1140,6 +1225,12 @@ def _acts_to_scenes(c: dict, a: int, z: int, beats: list[dict], veo_n: int) -> l
         hl = [h for it in mine for h in (it.get("highlight_words") or []) if isinstance(h, str)][:3]
         acts.append({"act": k + 1, "start_i": min(sa, z), "end_i": sz, "highlight_words": hl,
                      "shots": shots[:4] or [dict(x) for x in DEFAULT_SHOTS[k + 1]]})
+    import veo
+
+    vector = not veo.use_veo(CFG)
+    if vector:
+        for act in acts:
+            act["shots"] = _stage_and_broll(act["act"], act["shots"])
     # shots: valid types, never the same type twice in a row, 2+ per act, ids
     prev, n = None, 0
     for act in acts:
@@ -1170,11 +1261,11 @@ def _acts_to_scenes(c: dict, a: int, z: int, beats: list[dict], veo_n: int) -> l
     last = next((sh for _, sh in reversed(flat) if hero(sh)), None)
     if last is not None:
         pick.append(last)
-    for _, sh in flat:  # a 4th clip only when the planner asked for it
+    for _, sh in [] if vector else flat:  # a 4th clip only when the planner asked for it
         if len({id(x) for x in pick}) < veo_n and sh["want_veo"] and hero(sh) and sh not in pick:
             pick.append(sh)
     chosen = []
-    for sh in pick:
+    for sh in [] if vector else pick:
         if sh not in chosen and len(chosen) < veo_n:
             chosen.append(sh)
     for _, sh in flat:
@@ -1208,9 +1299,10 @@ def shot_beats(clip: dict) -> list[dict]:
     for sc in clip.get("scenes", []):
         for sh in sc.get("shots", []):
             sh["shot_type"] = LEGACY_SHOTS.get(sh["shot_type"], sh["shot_type"])
-            out.append({"i": sh["pic"], "lead": True, "raw_prompt": True, "hero": sh["shot_type"] in HERO_SHOTS,
+            out.append({"i": sh["pic"], "lead": True, "raw_prompt": True,
                         "hook_frame": not out, "template": "film", "shot": sh["shot_type"],
-                        "prompt": build_shot_prompt(sh["frame_prompt"], sh["shot_type"], sc["act"])})
+                        "prompt": build_shot_prompt(sh["frame_prompt"], sh["shot_type"], sc["act"],
+                                                    bool(sh.get("traveler")))})
     return out
 
 
@@ -1225,6 +1317,8 @@ def _scenes_to_beats(data, beats: list[dict]):
         if not isinstance(c, dict) or "start_i" not in c or "end_i" not in c:
             continue
         a, z = int(c["start_i"]), int(c["end_i"])
+        if not 0 <= a <= z < len(beats):  # a weak planner invents phrase numbers (run 47097656936: 619 of 356)
+            raise ValueError(f"clip {a}-{z} is outside the transcript 0-{len(beats) - 1}")
         if FILM_MODE:  # v8.1: one 3-act journey with shots (any planner answer is shaped into it)
             import veo
 
@@ -1804,7 +1898,7 @@ QA_PROMPT = ("You are checking the BACKGROUND picture of an Islamic short video 
              '"collage": true|false, "rotated": true|false, "garbled": true|false, "industrial": true|false}. '
              "The wanted look: clean flat 2D vector motion-graphics illustration: smooth geometric shapes, no ink "
              "outlines, no brushstrokes, soft atmospheric gradients and a gentle golden glow; deep night emerald-teal "
-             "with warm golden light. A flat solid silhouette is intended. The picture must be an "
+             "with warm golden light. The picture must be an "
              "EMPTY PLACE: a character is composited on top of it later. "
              "has_person = true (REJECT) if ANY person, human figure, silhouette, crowd, child, hand or body part "
              "is visible anywhere, even small, far away, in a window or as a statue-like shape. "
@@ -2100,11 +2194,6 @@ def gemini_image(prompt: str, dest: Path, ref: "list[Path] | Path | None") -> No
     notes = []
     for k, r in enumerate(_refs(ref), 1):
         contents.append(types.Part.from_bytes(data=r.read_bytes(), mime_type=_mime(r)))
-        if r.name == Path(CHARACTER_REF).name:
-            notes.append(f"Attached image {k} is the TRAVELER REFERENCE SHEET: the traveler must be exactly this man "
-                         "(same flat silhouette, head, coat shape and body proportions; his size and place follow the scene), seen "
-                         "only from behind.")
-            continue
         notes.append(f"Attached image {k} is the MASTER STYLE FRAME of this reel: shoot the new picture with "
                          "exactly the same clean flat 2D vector look - smooth shapes, soft gradients, emerald-teal shade, "
                          "golden-amber light. Take only its look, not its content (and no people).")
@@ -2256,8 +2345,6 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
 
     def qa(dest: Path, b: dict) -> list[str]:
         problems = qa_image(dest, b.get("prompt", ""), master())
-        if b.get("hero"):  # v8.1 film: the one traveler belongs in this frame
-            problems = [x for x in problems if x != "has_person"]
         if not problems:
             approve(dest)
         return problems
@@ -2273,8 +2360,6 @@ def generate(clip: dict, clip_id: str, limit_s: float | None = None) -> dict[int
             try:
                 # reference: the master frame (style only; Zero-Face - no character photo any more)
                 refs = [anchor] if anchor else []
-                if b.get("hero"):
-                    refs.append(ROOT / CHARACTER_REF)  # skipped by _refs while the file does not exist
                 url = gen_checked(prompt, img, refs, b.get("prompt", ""), master())
                 approve(img)
             except Exception as e:  # noqa: BLE001 – one bad beat must not kill the video
@@ -2893,8 +2978,23 @@ def _focus(dpath: Path) -> list[float] | None:
         return None
 
 
-def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
-                assets: dict[int, str] | None) -> Path:
+@dataclass(frozen=True)
+class VoiceCut:
+    """The reel's voice (clips/<clip_id>/voice.mp3) and the timeline every engine draws on."""
+
+    clip_id: str
+    out_beats: list[dict]  # phrases with their words, times in ms of the cut voice
+    plan_by_i: dict
+    pieces: list[list[float]]  # kept spans of the lecture audio (source seconds), in playing order
+    dur: float
+    outro: float
+    t0: float
+    t1: float
+
+
+def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
+              assets: dict[int, str] | None = None) -> VoiceCut:
+    """Cut the clip out of the lecture (sentence edges, pauses removed, cleaned to -14 LUFS) and time its words."""
     b0, b1 = beats[clip["start_i"]], beats[clip["end_i"]]
 
     def tail(k: int) -> float:  # audio end after word k: a short breath, never the next word ("... demak")
@@ -3022,6 +3122,18 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
         snap_word_starts(mp3, 0.0, dur, out_beats)
     except Exception as e:  # noqa: BLE001 – Whisper timings are still fine
         print("snap skipped:", e, flush=True)
+    # what keep.py seals after a successful run: the lecture span this reel was cut from
+    (mp3.parent / "cut.json").write_text(json.dumps(
+        {"vid": v["id"], "clip_id": clip_id, "t0": t0, "t1": t1, "pieces": pieces,
+         "words": [w for b in out_beats for w in b["words"]]}, ensure_ascii=False))
+    return VoiceCut(clip_id, out_beats, plan_by_i, pieces, dur, outro, t0, t1)
+
+
+def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
+                assets: dict[int, str] | None) -> Path:
+    cut = cut_voice(v, audio, words, beats, clip, n, assets)
+    clip_id, out_beats, plan_by_i = cut.clip_id, cut.out_beats, cut.plan_by_i
+    dur, outro, t0, t1 = cut.dur, cut.outro, cut.t0, cut.t1
     try:
         # measured on the ORIGINAL lecture audio (the cleaned output is compressed flat): each phrase's source time
         lo = min(beats[b["_i"]]["start"] for b in out_beats)
@@ -3129,7 +3241,7 @@ def _hybrid_props(v: dict, clip: dict, clip_id: str, out_beats: list[dict], plan
         spans = hybrid_scene.act_spans(clip["scenes"], out_beats, total0)
         pictures = {sh["id"]: assets[sh["pic"]] for sc in clip["scenes"] for sh in sc["shots"]
                     if assets.get(sh["pic"]) and "placeholder" not in assets[sh["pic"]]}
-        scenes = hybrid_scene.build_film(clip["scenes"], spans, clip.get("_videos") or {}, pictures)
+        scenes = hybrid_scene.build_film(clip["scenes"], spans, clip.get("_videos") or {}, pictures, PUBLIC)
         print("film: " + " | ".join(f"A{c['act']} {c['shotType'][:6]}{'*' if c.get('videoSrc') else ''} "
                                     f"{(c['endMs'] - c['startMs']) / 1000:.1f}s" for c in scenes), flush=True)
     lead_src = {p["scene"]: assets[i] for i, p in plan_by_i.items() if p.get("lead") and assets.get(i)}
@@ -3267,7 +3379,17 @@ def main() -> None:
                     help="plan the next N stocked lectures and queue their pictures for the Mac (Google Flow)")
     ap.add_argument("--flow", type=int, default=0,
                     help="on-demand Flow batch: queue N reels' pictures and order the Mac to draw them now")
+    ap.add_argument("--engine", choices=["hybrid", "blueprint"], default="hybrid",
+                    help="blueprint: Motion Engine v2 (code-drawn, no pictures, no Flow / Veo credits)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="blueprint only: build the reel but record nothing (processed, blocked, queue)")
     a = ap.parse_args()
+    blueprint_engine = a.engine == "blueprint"
+    if a.dry_run and not blueprint_engine:
+        ap.error("--dry-run needs --engine blueprint (the hybrid engine queues and draws pictures)")
+    if blueprint_engine and (a.flow or a.prepare):
+        ap.error("--flow / --prepare draw pictures: they belong to the hybrid engine")
+    record = not (a.test_seconds or a.dry_run)  # may this run write processed / blocked / queue state
     if a.flow:
         import flow_queue
 
@@ -3311,12 +3433,13 @@ def main() -> None:
     skipped: set[str] = set()
     for _ in range(4):  # a blocked lecture: take the next one (automatic mode only)
         if auto:
-            v = pick_video(skipped)
+            v = (pick_video(skipped, pictures=not blueprint_engine, persist=record)
+                 if blueprint_engine else pick_video(skipped))
         print("Lecture:", v)
         d = WORK / v["id"]
         d.mkdir(parents=True, exist_ok=True)
         if (got := safe_lecture(v, d, manual=bool(a.audio_url or a.audio_file), listed=auto or v["id"] in stocked,
-                                persist=not a.test_seconds)):
+                                persist=record)):
             audio, words = got
             break
         skipped.add(v["id"])
@@ -3344,6 +3467,14 @@ def main() -> None:
             last = max(b["i"] for b in clip["beats"] if b["_t"] < a.test_seconds)
             clip["end_i"] = last
             clip["beats"] = [b for b in clip["beats"] if b["i"] <= last]
+        if blueprint_engine:  # drawn by code: no pictures, no Veo, no credits
+            import blueprint
+
+            blueprint.make(v, cut_voice(v, audio, words, beats, clip, n), clip, _ask_planner, end_on_silence,
+                           out=OUT, public=PUBLIC, handle=CFG.get("handle", "siroat_eshigi"), lufs=_lufs)
+            if a.test_seconds:
+                break
+            continue
         film = FILM_MODE and any(sc.get("shots") for sc in clip.get("scenes", []))
         pics = shot_beats(clip) if film else [b for b in clip["beats"] if b.get("lead", True)]
         assets = None if a.plan_only else generate(dict(clip, beats=pics) if film else clip, f"{v['id']}_{n}",
@@ -3359,8 +3490,7 @@ def main() -> None:
         if assets and clip.get("scenes") and not a.plan_only:  # Veo 3.1 Lite: hook, act-2 action, last shot
             import veo
 
-            vcfg = {**CFG, "enable_veo": CFG.get("enable_veo", veo.ENABLE_VEO),
-                    "video_gen_model": CFG.get("video_gen_model", veo.VIDEO_GEN_MODEL),
+            vcfg = {**CFG, "video_gen_model": CFG.get("video_gen_model", veo.VIDEO_GEN_MODEL),
                     "veo_clips_per_reel": CFG.get("veo_clips_per_reel", veo.VEO_CLIPS_PER_REEL)}
             clip["_videos"] = (veo.animate_shots(clip, f"{v['id']}_{n}", assets, PUBLIC, WORK, vcfg) if film
                                else veo.animate(clip, f"{v['id']}_{n}", assets, PUBLIC, WORK, vcfg))
@@ -3374,8 +3504,8 @@ def main() -> None:
                 print("flow queue cleanup skipped:", e, flush=True)
         if a.test_seconds:
             break
-    if a.test_seconds:
-        return  # a test run does not mark the lecture as processed
+    if not record:
+        return  # a test / dry run does not mark the lecture as processed
     done = json.loads(STATE.read_text()) if STATE.exists() else []
     STATE.parent.mkdir(exist_ok=True)
     STATE.write_text(json.dumps(sorted(set(done) | {v["id"]}), indent=1))

@@ -26,7 +26,12 @@ import sys
 import time
 from pathlib import Path
 
-ENABLE_VEO = True
+# 2026-12-03: Vector 2.5D - no Veo by default (0 credits); USE_VEO=true or config "use_veo": true turns it on
+def use_veo(cfg: dict) -> bool:
+    env = os.environ.get("USE_VEO", "").strip().lower()
+    return env == "true" if env else bool(cfg.get("use_veo", False))
+
+
 VIDEO_GEN_MODEL = "veo-3.1-lite"
 VEO_CLIPS_PER_REEL = 3  # 3-4: hook, act-2 action(s), the last shot
 GFLOW_MODEL = {"veo-3.1-lite": "veo-lite", "veo-3.1-fast": "veo-fast", "veo-3.1-quality": "veo-quality"}
@@ -113,7 +118,7 @@ def cache_put(tag: str, clip: Path, work: Path, frame: Path) -> None:
 def animate(clip: dict, clip_id: str, assets: dict, public: Path, work: Path, cfg: dict | None = None) -> dict[int, str]:
     """scene index -> public/ path of its Veo clip, for the chosen scenes that got one (cache or a new clip)."""
     cfg = cfg or {}
-    if not (cfg.get("enable_veo", ENABLE_VEO) and clip.get("scenes")):
+    if not (use_veo(cfg) and clip.get("scenes")):
         return {}
     model = GFLOW_MODEL.get(cfg.get("video_gen_model", VIDEO_GEN_MODEL), "veo-lite")
     scenes = clip["scenes"]
@@ -169,7 +174,7 @@ def animate_shots(clip: dict, clip_id: str, assets: dict, public: Path, work: Pa
     from style_dna import build_motion_prompt
 
     cfg = cfg or {}
-    if not cfg.get("enable_veo", ENABLE_VEO):
+    if not use_veo(cfg):
         return {}
     model = GFLOW_MODEL.get(cfg.get("video_gen_model", VIDEO_GEN_MODEL), "veo-lite")
     folder = public / "clips" / clip_id

@@ -279,6 +279,14 @@ jobs:
           if [ -n "${{ inputs.flow }}" ]; then exit 0; fi
           python pipeline/tg_send.py video/out
 
+      - name: Keep the cut lecture audio (sealed FLAC in the 'lecture-clips' release)
+        if: success() && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''
+        continue-on-error: true # the reel is already out: a failed copy only warns
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python pipeline/keep.py
+
       - name: Queue the next reels' pictures for the Mac (Google Flow)
         if: success() && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''
         continue-on-error: true

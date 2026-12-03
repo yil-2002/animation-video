@@ -1,0 +1,9 @@
+{"scenes": [
+ {"template": "reveal-hide", "start_word_idx": 0, "end_word_idx": 5, "action_word_idx": 4, "keyword_idx": [4], "objects": {}},
+ {"template": "weigh", "start_word_idx": 6, "end_word_idx": 15, "action_word_idx": 11, "keyword_idx": [12], "objects": {}},
+ {"template": "shelf-collect", "start_word_idx": 16, "end_word_idx": 26, "action_word_idx": 17, "keyword_idx": [17],
+  "item_word_idx": [22, 23, 24, 25, 26], "objects": {"item1": "lantern", "item2": "scale", "item4": "teapot"}},
+ {"template": "pour", "start_word_idx": 27, "end_word_idx": 33, "action_word_idx": 29, "keyword_idx": [32],
+  "objects": {"low_left": "ball"}},
+ {"template": "calm-end", "start_word_idx": 34, "end_word_idx": 41, "action_word_idx": 37, "keyword_idx": [40]}
+]}

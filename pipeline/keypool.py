@@ -37,7 +37,8 @@ class ModelBusy(NoHealthyKey):
 # when the main model is overloaded the pipeline continues on these (before Groq). Chosen from smoke=keys
 # (2026-12-02): gemini-2.5-flash / -lite answer 404 for these keys (retired for new projects); 3.5-flash-lite
 # and the flash-lite-latest alias answered 200 while 3.5-flash and flash-latest were 503 / timing out.
-MODEL_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"]
+# 2026-12-03: the two "-latest" aliases now answer 404 for these keys (dry run 47129615762) - removed
+MODEL_FALLBACKS = ["gemini-3.5-flash-lite"]
 PROBE_TIMEOUT_S = 10  # the main model's health probe: a stuck model is detected in 10 s, not after a 3 min hang
 
 

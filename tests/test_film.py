@@ -32,7 +32,8 @@ def plan_answer():
             {"shot_type": "over_shoulder_horizon", "kind": "veo", "frame_prompt": "dawn hill", "scene_tag": "dawn-hill"}]}]}]}
 
 
-def test_three_acts_valid_shots_and_three_veo_clips():
+def test_three_acts_valid_shots_and_three_veo_clips(monkeypatch):
+    monkeypatch.setenv("USE_VEO", "true")  # the optional Veo mode
     c = run._scenes_to_beats(plan_answer(), BEATS)["clips"][0]
     acts = c["scenes"]
     assert [a["act"] for a in acts] == [1, 2, 3]
@@ -61,12 +62,8 @@ def test_a_planner_without_acts_still_gets_the_journey():
 def test_shot_prompts_and_the_veo_style_lock():
     c = run._scenes_to_beats(plan_answer(), BEATS)["clips"][0]
     pics = run.shot_beats(c)
-    hero = [b for b in pics if b["hero"]]
-    macro = [b for b in pics if not b["hero"]]
-    assert hero and macro
-    assert all("THE TRAVELER" in b["prompt"] and "#0D2B2E" in b["prompt"] for b in hero)
-    assert all("No people in this picture" in b["prompt"] for b in macro)
-    assert "ACT 1 MOOD" in pics[0]["prompt"] and pics[0]["hook_frame"]
+    assert all(style_dna.NO_PEOPLE in b["prompt"] and "THE TRAVELER" not in b["prompt"] for b in pics)
+    assert "ACT 1 MOOD" in pics[0]["prompt"] and pics[0]["hook_frame"] and "#0D2B2E" in pics[0]["prompt"]
     m = style_dna.build_motion_prompt("he walks to the light", 1)
     assert m.endswith(style_dna.VEO_STYLE_LOCK) and "rippling water" not in m
     assert "sunrise glow" in style_dna.build_motion_prompt("", 3)
@@ -74,12 +71,12 @@ def test_shot_prompts_and_the_veo_style_lock():
     assert run.beat_prompt({}, pics[0]).startswith(pics[0]["prompt"])
 
 
-def test_there_is_no_side_view_and_old_plans_are_mapped_to_a_back_view():
+def test_there_is_no_side_view_and_old_plans_are_mapped():
     sd = style_dna
-    assert "side_profile_rim" not in sd.SHOT_TYPES + list(sd.SHOT_DNA) and sd.HERO_SHOTS < set(sd.SHOT_TYPES)
+    assert "side_profile_rim" not in sd.SHOT_TYPES + list(sd.SHOT_DNA)
     old = {"scenes": [{"act": 1, "shots": [{"pic": 10000, "shot_type": "side_profile_rim", "frame_prompt": "road"}]}]}
     (b,) = run.shot_beats(old)
-    assert b["hero"] and b["shot"] == "wide_establishing" and sd.TRAVELER_DNA in b["prompt"]
+    assert b["shot"] == "wide_establishing" and sd.NO_PEOPLE in b["prompt"]
 
 
 def test_veo_cache_follows_the_start_frame_not_the_tag(tmp_path, monkeypatch):
@@ -93,39 +90,42 @@ def test_veo_cache_follows_the_start_frame_not_the_tag(tmp_path, monkeypatch):
     assert veo.cache_get("dawn-hill", tmp_path / "w", b) is None
 
 
-def test_flow_agent_attaches_the_character_reference():
-    """mac/flow_agent.py runs inside gflow-cli's Python: checked as source text."""
-    src = (run.ROOT / "mac" / "flow_agent.py").read_text()
-    assert f'TRAVELER_MARK = "{style_dna.TRAVELER_DNA.split(":")[0]}:"' in src
-    assert '"image", "i2i"' in src and '"--ref", str(character_ref())' in src
-    assert all(part in src for part in style_dna.CHARACTER_REF.split("/"))
+def test_vector_25d_one_stage_and_one_empty_macro_per_act():
+    """Default (no Veo): every act = an empty stage the one traveler layer stands on + an empty B-roll macro."""
+    plan = plan_answer()
+    plan["clips"][0]["acts"][2]["shots"] = [{"shot_type": "over_shoulder_horizon", "kind": "veo",
+                                             "frame_prompt": "a man walking on a hill, dawn light over the valley"}]
+    c = run._scenes_to_beats(plan, BEATS)["clips"][0]
+    for act in c["scenes"]:
+        stage, broll = act["shots"]
+        assert stage["traveler"] and not broll["traveler"] and broll["shot_type"] == "macro_detail"
+        assert stage["shot_type"] == run.STAGE_SHOT[act["act"]] and stage["kind"] == broll["kind"] == "still"
+        assert not style_dna.PEOPLE.search(stage["frame_prompt"] + " " + broll["frame_prompt"])
+    pics = run.shot_beats(c)
+    assert len(pics) == 6 and [style_dna.GROUND_DNA in b["prompt"] for b in pics] == [True, False] * 3
+    assert (run.ROOT / "assets" / "traveler_silhouette.png").is_file()
+    assert (run.ROOT / "video" / "public" / "bashar" / "traveler_silhouette.png").is_file()
 
 
-def test_the_flat_silhouette_style():
+def test_the_traveler_stands_on_the_stage_cuts_only(tmp_path):
+    c = run._scenes_to_beats(plan_answer(), BEATS)["clips"][0]
+    pictures = {sh["id"]: f"b{sh['pic']}.jpg" for a in c["scenes"] for sh in a["shots"]}
+    cuts = hs.build_film(c["scenes"], [(0, 14000), (14000, 28000), (28000, 40000)], {}, pictures, tmp_path)
+    stage = {pictures[a["shots"][0]["id"]] for a in c["scenes"]}
+    assert all(bool(x.get("traveler")) == (x["bg"] in stage) for x in cuts) and any(x.get("traveler") for x in cuts)
+    assert {(x["act"], x["fx"]) for x in cuts} == {(1, "rain"), (2, "mist"), (3, "glow")}
+    assert not any(x.get("videoSrc") for x in cuts)
+
+
+def test_the_flat_style_has_no_people_and_keeps_the_caption_zone():
     sd = style_dna
-    assert sd.STYLE_V == 10 and "flat" in sd.STYLE_DNA and "gouache" not in sd.STYLE_DNA + sd.VEO_STYLE_LOCK
-    assert "#0A1012" in sd.TRAVELER_DNA and "#E6B469" in sd.ACTS[3]["palette"] and "#E6B469" not in sd.ACTS[1]["palette"]
-    assert not any("footsteps" in a["physics"] for a in sd.ACTS.values())
-    assert "gouache" not in run.QA_PROMPT and "flat solid silhouette is intended" in run.QA_PROMPT
-
-
-def test_the_traveler_is_small_in_wide_shots_and_captions_keep_the_bottom():
-    sd = style_dna
+    assert sd.STYLE_V == 11 and "flat" in sd.STYLE_DNA and "gouache" not in sd.STYLE_DNA + sd.VEO_STYLE_LOCK
+    assert "#E6B469" in sd.ACTS[3]["palette"] and "#E6B469" not in sd.ACTS[1]["palette"]
     for shot in sd.SHOT_TYPES:
-        p = sd.build_shot_prompt("a hill", shot, 3)
-        assert (sd.TRAVELER_SCALE.get(shot, "SCALE:") in p) == (shot in sd.TRAVELER_SCALE) and "#040C0E" in p
-    assert "natural realistic human proportions" in sd.TRAVELER_DNA and "not walking" not in sd.TRAVELER_DNA
-    assert "heels towards the camera" in sd.TRAVELER_DNA
-
-
-def test_only_acts_1_and_3_stand_still_and_the_act_2_feet_shot_steps():
-    sd = style_dna
-    for act in (1, 2, 3):
-        assert (sd.TRAVELER_STILL in sd.build_shot_prompt("a road", "wide_establishing", act)) == (act != 2)
-    p = sd.build_shot_prompt("boots stepping into a puddle", sd.STEP_SHOT, 2)
-    assert "one slow step" in p and "standing still" not in p and "not walking" not in p
-    assert "one slow footstep" in sd.build_motion_prompt("a step", 2, sd.STEP_SHOT)
-    assert sd.build_motion_prompt("mist", 3, "over_shoulder_horizon").endswith(sd.VEO_STYLE_LOCK)
+        p = sd.build_shot_prompt("a hill, a traveler stands there, golden dust motes, boots in a puddle", shot, 3)
+        assert "#040C0E" in p and "SCENE: a hill." in p and not sd.AIR_DOTS.search(p.split("SCENE:")[1].split(".")[0])
+    assert "gouache" not in run.QA_PROMPT and "silhouette is intended" not in run.QA_PROMPT
+    assert "TRAVELER_MARK" not in (run.ROOT / "mac" / "flow_agent.py").read_text()
 
 
 def test_veo_motion_never_invents_grass_sparks_or_water():
@@ -168,12 +168,13 @@ def test_cuts_are_22_to_38s_hard_cut_inside_an_act_fade_between_acts():
     assert all(a["endMs"] == b["startMs"] for a, b in zip(cuts, cuts[1:]))
     assert all(2.2 <= (c["endMs"] - c["startMs"]) / 1000 <= 3.8 for c in cuts)
     assert 10 <= len(cuts) <= 16  # ~40 s reel: 10-14 quick beats
-    assert [c["transition"] for c in cuts].count("fade") == 2  # only where act 2 and act 3 begin
-    assert all(c["transition"] == "fade" for c in cuts if c["act"] > 1 and c is next(x for x in cuts if x["act"] == c["act"]))
+    for before, c in zip(cuts, cuts[1:]):  # a fade only where a new act begins, never between two traveler cuts
+        both = before.get("traveler") and c.get("traveler")
+        assert c["transition"] == ("fade" if c["act"] != before["act"] and not both else "cut")
     v = [c for c in cuts if c.get("videoSrc") == "clips/x/v0.mp4"]
     assert len(v) >= 2 and v[0]["zoom"] == 1.0 and v[1]["zoom"] == 1.12 and v[1]["videoTrim"] > v[0]["videoTrim"]
     assert all(c["videoTrim"] + (c["endMs"] - c["startMs"]) / 1000 <= 8.0 for c in cuts if c.get("videoSrc"))
-    assert {c["fx"] for c in cuts if c["act"] == 1} == {"rain"} and {c["fx"] for c in cuts if c["act"] > 1} == {"dust"}
+    assert {(c["act"], c["fx"]) for c in cuts} == {(1, "rain"), (2, "mist"), (3, "glow")}
     stills = [(c["bg"], c.get("videoSrc")) for c in cuts]
     assert all(not (x == y and x[1] is None) for x, y in zip(stills, stills[1:]))  # a still never twice in a row
 
@@ -191,6 +192,7 @@ def test_act_spans_follow_the_phrases():
 
 
 def test_veo_shots_fall_back_and_use_the_cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("USE_VEO", "true")  # off by default since Vector 2.5D
     import flow_queue
 
     c = run._scenes_to_beats(plan_answer(), BEATS)["clips"][0]
@@ -214,6 +216,7 @@ def test_veo_shots_fall_back_and_use_the_cache(tmp_path, monkeypatch):
 
 
 def test_film_props(tmp_path, monkeypatch):
+    monkeypatch.setenv("USE_VEO", "true")  # the optional Veo mode
     c = run._scenes_to_beats(plan_answer(), BEATS)["clips"][0]
     plan_by_i = {b["i"]: b for b in c["beats"]}
     out_beats = [{"_i": i, "startMs": (i - 10) * 3000, "endMs": (i - 9) * 3000, "src": "placeholder.jpg",

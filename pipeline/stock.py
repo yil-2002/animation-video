@@ -295,7 +295,7 @@ def pull(n: int = 2) -> int:
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(plain), "-ac", "1", "-q:a", "5",
                                 str(d / "audio.mp3")], check=True)
                 (d / e["asset"]).unlink(missing_ok=True)
-                plain.unlink(missing_ok=True)
+                plain.replace(d / f"source{plain.suffix}")  # keep.py cuts the lossless copy from the original
                 (d / "meta.json").write_text(json.dumps(e.get("meta") or {"id": e["id"], "title": e["title"]},
                                                         ensure_ascii=False))
                 got += 1

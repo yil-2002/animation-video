@@ -32,7 +32,9 @@ export const sceneSchema = z.object({
   floorY: z.number().optional(), // pillars_drop: terrace line (px)
   window: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(), // room_time_lapse: panes x,y,w,h
   videoSrc: z.string().optional(), // a Veo 3.1 Lite clip (muted) that replaces the still background of this scene
-  fx: z.enum(["rain", "dust"]).optional(), // atmosphere particles over the cut / scene
+  fx: z.enum(["rain", "mist", "glow"]).optional(), // the act's procedural atmosphere over the cut
+  traveler: z.boolean().optional(), // the one silhouette layer stands on this cut (Vector 2.5D)
+  light: z.tuple([z.number(), z.number()]).optional(), // warm light spot of the picture (px), for flicker / glow
   // v8.1 film cut (3 acts of 2.2-3.8 s cuts)
   act: z.number().optional(), // 1 trial (rain) | 2 road (light opens) | 3 peace (dawn)
   shotType: z.enum(["wide_establishing", "low_angle_footsteps", "macro_detail",

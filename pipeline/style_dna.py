@@ -104,7 +104,7 @@ SHOT_DNA = {"empty_scene": EMPTY_SCENE}
 COVER_DNA = ("COVER FRAME: the most luminous, inviting scene of the reel, warm golden-amber light against deep "
              "emerald-teal shade.")
 
-STYLE_V = 10  # v10 the flat-vector bashar.uz silhouette film; v5 photoreal; v6 painterly; v7 graphic novel; v8 Hybrid Bashar 2.5D; v9 the 3-act Bashar film (Veo shots)
+STYLE_V = 11  # v10 the flat-vector bashar.uz silhouette film; v5 photoreal; v6 painterly; v7 graphic novel; v8 Hybrid Bashar 2.5D; v9 the 3-act Bashar film (Veo shots)
 
 
 # ---------------------------------------------------------------- v8.1: the 3-act Bashar film (2026-12-03)
@@ -120,48 +120,32 @@ ACTS = {
         "physics": "distant mist drifting far behind"},
     3: {"name": "peace", "share": 0.30,
         "palette": "a strong, bright, radiant warm golden dawn glowing from the horizon (#E6B469, #F4C97A, #FFF0C2) "
-                   "over a wide calm valley with many layers of soft rounded hills (no sharp spiky grass); the dawn "
-                   "light draws a vivid golden rim light around the traveler's head and shoulders",
+                   "over a wide calm valley with many layers of soft rounded hills (no sharp spiky grass)",
         "physics": "distant mist drifting far behind, subtle warm sunrise glow"},
 }
 SHOT_TYPES = ["wide_establishing", "low_angle_footsteps", "macro_detail", "over_shoulder_horizon"]
 # plans saved before 2026-12-03 may still name the removed side view
 LEGACY_SHOTS = {"side_profile_rim": "wide_establishing"}
 SHOT_DNA = {
-    "wide_establishing": "wide establishing shot, the traveler seen from behind, small in a large atmospheric place",
+    "wide_establishing": "wide establishing shot of a large atmospheric place, calm and completely empty",
     "low_angle_footsteps": ("low-angle shot close to the ground, seen from behind: the straight flat hem of the traveler's long coat "
                             "hanging down to mid-calf, below it his lower legs as smooth solid single-colour shapes with clean "
                             "straight edges, his boots in the middle of one slow step, wet ground"),
     "macro_detail": "macro close-up of ONE single calm detail of the place (no person), filling the frame with "
                     "a soft blurred background of the same place: e.g. a dripping lantern, dew on a grass blade, a "
                     "puddle with ripples, clouds parting - only that one subject",
-    "over_shoulder_horizon": "wide view from directly behind the distant traveler towards a glowing horizon",
+    "over_shoulder_horizon": "wide view from a gentle hill towards a glowing horizon, completely empty",
 }
 SHOT_DNA.update({"empty_scene": EMPTY_SCENE})
-# the hero of the film: drawn INTO the Veo start frames, so Veo moves him naturally (no paper-doll cut-out)
-TRAVELER_DNA = ("THE TRAVELER: one man drawn as an elegant cinematic flat dark silhouette (#0A1012) with natural realistic "
-                "human proportions: a small natural head, relaxed shoulders, arms hanging loosely, a long coat. He is "
-                "clearly seen from behind: the back line of the coat collar below the nape, a thin "
-                "centre-back seam and vent, both heels towards the camera and the toes pointing away into the distance. "
-                "Absolutely no face, eyes, nose, beard, clothing folds or texture. Only a soft golden rim light.")
-# the feet close-up: the full-body description (head, shoulders) would make the model zoom out to the whole man
-TRAVELER_FEET = ("THE TRAVELER: extreme close-up crop - the picture shows ONLY the lower half of the walking man from "
-                 "behind; his waist, back, shoulders and head are far above the top edge, out of frame. The straight "
-                 "hem of his long dark coat crosses the upper part of the picture at mid-calf; below it two legs and "
-                 "two boots, large in the frame. Flat solid dark silhouette (#0A1012), smooth single-colour shapes "
-                 "with clean straight edges and a soft golden rim light.")
-# the calm stance belongs to the trial and the peace acts only; in act 2 (the road) he walks
-STILL_ACTS = {1, 3}
-TRAVELER_STILL = ("He stands calm and still, not walking, feet at a natural width; the coat hem hangs naturally, barely "
-                  "moving.")
-STEP_SHOT = "low_angle_footsteps"
-# film scale: a small figure in a wide landscape (not for the feet close-up)
-TRAVELER_SCALE = {
-    "wide_establishing": "SCALE: very wide cinematic shot, the traveler is small, about one fifth of the frame height "
-                         "(18-22%), far away, entirely above the bottom 30% of the frame.",
-    "over_shoulder_horizon": "SCALE: wide shot, the traveler is clearly readable, more than a quarter of the frame "
-                             "height (25-30%), on a distant hill, entirely above the bottom 30% of the frame.",
-}
+# Vector 2.5D (2026-12-03): no picture ever contains a person. The one traveler is the transparent layer
+# assets/traveler_silhouette.png that Remotion composites on each act's first shot, so he never changes.
+NO_PEOPLE = "EMPTY PLACE: absolutely no people, no person, no figure, no silhouette and no animals - only the place."
+GROUND_DNA = ("GROUND: a clear foreground ground plane in the lower middle - a flat hill crest or the centre of a road, "
+              "wide, calm and unobstructed, its surface at about two thirds of the height, with the horizon above it.")
+# clauses of a planner's frame that would put a person into the picture: dropped
+PEOPLE = re.compile(r"travell?er|\b(man|men|woman|person|people|figure|silhouette|someone|walker|child|crowd)\b|"
+                    r"\b(boots?|feet|foot|footsteps?|hands?|he|his|him|she|her)\b", re.I)
+STEP_SHOT = "low_angle_footsteps"  # only in the optional Veo mode
 # the camera is locked in every Veo clip: a Veo push-in turned the silhouette into a blurred, see-through ghost;
 # the slow zoom is Remotion's (film.tsx Clip)
 LOCK_HEAD = ("Strict 2D flat vector animation matching the exact start frame. Zero 3D camera rotation, zero "
@@ -183,29 +167,30 @@ WATER = re.compile(r"\b(water|puddles?|river|stream|pond|lake|fountain|canal)\b"
 # (and a start frame with dots in the air makes Veo multiply them into bokeh)
 AIR_DOTS = re.compile(r"particle|\bdust\b|motes|spark|bokeh|firefl|pollen|\bstars?\b|starry|glitter", re.I)
 VEO_BANNED = re.compile(r"particle|dust|spark|bokeh|firefl|firework|grass|motes|pollen", re.I)
-HERO_SHOTS = {"wide_establishing", "low_angle_footsteps", "over_shoulder_horizon"}  # all of them back views
-# the one fixed picture of the traveler, uploaded with every picture order that has him
-CHARACTER_REF = "assets/character_ref.png"
+HERO_SHOTS = {"wide_establishing", "low_angle_footsteps", "over_shoulder_horizon"}  # the wide / stage cameras
 
 
-def build_shot_prompt(frame: str, shot_type: str, act: int, with_traveler: bool | None = None) -> str:
-    """Nano Banana Pro start frame of one shot: Bashar DNA + the act's palette + the shot's camera; the traveler is
-    in the picture for every shot except a macro detail (Veo then moves him naturally)."""
+def empty_frame(frame: str) -> str:
+    """The planner's scene text without anything that would draw a person or dots in the air."""
+    return ", ".join(c.strip() for c in (frame or "").strip().rstrip(".").split(",")
+                     if c.strip() and not AIR_DOTS.search(c) and not PEOPLE.search(c))
+
+
+def build_shot_prompt(frame: str, shot_type: str, act: int, stage: bool = False) -> str:
+    """Nano Banana Pro picture of one shot: Bashar DNA + the act's palette + the shot's camera, always without
+    people; a stage shot (the traveler stands there later) also gets a clear ground plane."""
     a = ACTS.get(act, ACTS[1])
-    hero = (shot_type in HERO_SHOTS) if with_traveler is None else with_traveler
     return " ".join([
         STYLE_DNA, PALETTE_DNA, f"ACT {act} MOOD: {a['palette']}.",
         f"SHOT: {SHOT_DNA.get(shot_type, SHOT_DNA['wide_establishing'])}.",
-        f"SCENE: {', '.join(c.strip() for c in frame.strip().rstrip('.').split(',') if not AIR_DOTS.search(c)) or 'a calm quiet place'}.",
-        (TRAVELER_FEET if shot_type == STEP_SHOT else TRAVELER_DNA) if hero else "No people in this picture: only the detail and its place.",
-        *([TRAVELER_STILL] if hero and act in STILL_ACTS and shot_type != STEP_SHOT else []),
-        *([TRAVELER_SCALE[shot_type]] if hero and shot_type in TRAVELER_SCALE else []),
+        f"SCENE: {empty_frame(frame) or 'a calm quiet place'}.",
+        NO_PEOPLE, *([GROUND_DNA] if stage else []),
         "Layered depth with soft mist: the sky and the hills are perfectly smooth, clean, even gradients.",
         "One single continuous full-bleed scene from edge to edge (no band, stripe, border, frame or inset "
         "panel; never a collage of several things). The upper part stays calm: the scene's own dark sky or shade "
         "continuing naturally to the top edge, no bright object near the top. The bottom 30% is the empty caption zone: "
         "one smooth deep gradient from emerald-black #071A1C down to #040C0E, never a flat brown block.",
-        NEGATIVE.replace("NO human facial features or eyes, ", "NO facial features, eyes, nose or mouth, "),
+        NEGATIVE,
     ])
 
 

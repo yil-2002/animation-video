@@ -149,7 +149,7 @@ def props(out: Path) -> None:
                     str(dest / "voice.mp3")], check=True)
     starts = [0, words[clip["scenes"][1]["start_i"]]["startMs"] - 150, words[clip["scenes"][2]["start_i"]]["startMs"] - 150]
     spans = [(starts[0], starts[1]), (starts[1], starts[2]), (starts[2], total)]
-    cuts = hybrid_scene.build_film(clip["scenes"], spans, videos, pictures)
+    cuts = hybrid_scene.build_film(clip["scenes"], spans, videos, pictures, run.ROOT / "video" / "public")
     hl = {"gʻanimat?", "xotirjam", "Xotirjam", "neʼmatligini?"}
     pr = {"audioSrc": f"clips/{CLIP}/voice.mp3", "durationMs": total, "brand": "siroat_eshigi", "scenes": cuts,
           "words": [dict(w, highlight=w["text"] in hl) for w in words],

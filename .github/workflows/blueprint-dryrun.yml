@@ -1,0 +1,92 @@
+name: Blueprint dry run
+
+# Builds ONE Motion Engine v2 reel with the real planner and shows it as an artifact. It publishes nothing: no bot
+# message, no previews branch, nothing marked processed, no vault commit, read-only token. Separate from reel.yml,
+# which stays as it is.
+#
+# Runs on a push to the throwaway branch dryrun/blueprint. (workflow_dispatch only becomes usable once this file is
+# on the default branch.)
+on:
+  push:
+    branches: [dryrun/blueprint]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: blueprint-dryrun
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Mask derived secrets in logs
+        env:
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+        run: |
+          for k in $(printf '%s %s %s %s %s' "$GEMINI_API_KEYS" "$GEMINI_API_KEY_1" "$GEMINI_API_KEY_2" "$GEMINI_API_KEY_3" "$GEMINI_API_KEY_4" | tr ',;\n' '   '); do [ -n "$k" ] && echo "::add-mask::$k"; done; true
+
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Unlock vault
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: bash scripts/vault.sh unlock
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: video/package-lock.json }
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && ffmpeg -version | head -1
+      - name: Install
+        run: |
+          pip install -r pipeline/requirements.txt
+          cd video && npm ci
+
+      - name: One stocked lecture (read only)
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python pipeline/stock.py pull 1
+
+      - name: Plan with the real models (no pictures, no Veo, nothing recorded)
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+        run: python pipeline/run.py --engine blueprint --dry-run
+
+      - name: Check that the used audio can be sealed (kept on the runner only)
+        env: { VAULT_KEY: "${{ secrets.VAULT_KEY }}" }
+        run: python pipeline/keep.py --no-upload
+
+      - name: Render and preview
+        working-directory: video
+        run: |
+          found=0
+          for p in out/*.json; do
+            [ -e "$p" ] || continue
+            id=$(basename "$p" .json)
+            npx remotion render src/blueprint/index.tsx BlueprintReel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
+            python ../pipeline/preview.py "out/$id.mp4" --out out/previews
+            found=1
+          done
+          [ "$found" = 1 ] || { echo "::error::no reel was built"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blueprint-dry-run
+          path: |
+            video/out/*.mp4
+            video/out/*.json
+            video/out/previews/*
+          retention-days: 3

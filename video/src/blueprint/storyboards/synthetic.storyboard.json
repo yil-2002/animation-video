@@ -1,0 +1,321 @@
+{
+ "id": "synthetic",
+ "durationS": 26.92,
+ "channel": "demo",
+ "voice": "",
+ "words": [
+  {
+   "text": "Bahorda",
+   "startMs": 200,
+   "endMs": 720,
+   "highlight": false
+  },
+  {
+   "text": "bog‘bon",
+   "startMs": 760,
+   "endMs": 1280,
+   "highlight": false
+  },
+  {
+   "text": "yerni",
+   "startMs": 1320,
+   "endMs": 1840,
+   "highlight": false
+  },
+  {
+   "text": "yumshatib",
+   "startMs": 1880,
+   "endMs": 2400,
+   "highlight": false
+  },
+  {
+   "text": "urug‘",
+   "startMs": 2440,
+   "endMs": 2960,
+   "highlight": true
+  },
+  {
+   "text": "ekadi.",
+   "startMs": 3000,
+   "endMs": 3520,
+   "highlight": false
+  },
+  {
+   "text": "Keyin",
+   "startMs": 4060,
+   "endMs": 4580,
+   "highlight": false
+  },
+  {
+   "text": "har",
+   "startMs": 4620,
+   "endMs": 5140,
+   "highlight": false
+  },
+  {
+   "text": "kuni",
+   "startMs": 5180,
+   "endMs": 5700,
+   "highlight": false
+  },
+  {
+   "text": "suv",
+   "startMs": 5740,
+   "endMs": 6260,
+   "highlight": false
+  },
+  {
+   "text": "quyib",
+   "startMs": 6300,
+   "endMs": 6820,
+   "highlight": false
+  },
+  {
+   "text": "niholni",
+   "startMs": 6860,
+   "endMs": 7380,
+   "highlight": false
+  },
+  {
+   "text": "sabr",
+   "startMs": 7420,
+   "endMs": 7940,
+   "highlight": true
+  },
+  {
+   "text": "bilan",
+   "startMs": 7980,
+   "endMs": 8500,
+   "highlight": false
+  },
+  {
+   "text": "parvarish",
+   "startMs": 8540,
+   "endMs": 9060,
+   "highlight": false
+  },
+  {
+   "text": "qiladi.",
+   "startMs": 9100,
+   "endMs": 9620,
+   "highlight": false
+  },
+  {
+   "text": "Yozda",
+   "startMs": 10160,
+   "endMs": 10680,
+   "highlight": false
+  },
+  {
+   "text": "mevalarni",
+   "startMs": 10720,
+   "endMs": 11240,
+   "highlight": true
+  },
+  {
+   "text": "bittalab",
+   "startMs": 11280,
+   "endMs": 11800,
+   "highlight": false
+  },
+  {
+   "text": "terib",
+   "startMs": 11840,
+   "endMs": 12360,
+   "highlight": false
+  },
+  {
+   "text": "savatga",
+   "startMs": 12400,
+   "endMs": 12920,
+   "highlight": false
+  },
+  {
+   "text": "soladi:",
+   "startMs": 12960,
+   "endMs": 13480,
+   "highlight": false
+  },
+  {
+   "text": "olma,",
+   "startMs": 14020,
+   "endMs": 14540,
+   "highlight": false
+  },
+  {
+   "text": "nok,",
+   "startMs": 14580,
+   "endMs": 15100,
+   "highlight": false
+  },
+  {
+   "text": "uzum,",
+   "startMs": 15140,
+   "endMs": 15660,
+   "highlight": false
+  },
+  {
+   "text": "anor,",
+   "startMs": 15700,
+   "endMs": 16220,
+   "highlight": false
+  },
+  {
+   "text": "behi.",
+   "startMs": 16260,
+   "endMs": 16780,
+   "highlight": false
+  },
+  {
+   "text": "Kechqurun",
+   "startMs": 17320,
+   "endMs": 17840,
+   "highlight": false
+  },
+  {
+   "text": "esa",
+   "startMs": 17880,
+   "endMs": 18400,
+   "highlight": false
+  },
+  {
+   "text": "choy",
+   "startMs": 18440,
+   "endMs": 18960,
+   "highlight": false
+  },
+  {
+   "text": "damlab",
+   "startMs": 19000,
+   "endMs": 19520,
+   "highlight": false
+  },
+  {
+   "text": "qo‘shnilarini",
+   "startMs": 19560,
+   "endMs": 20080,
+   "highlight": false
+  },
+  {
+   "text": "mehmonga",
+   "startMs": 20120,
+   "endMs": 20640,
+   "highlight": true
+  },
+  {
+   "text": "chaqiradi.",
+   "startMs": 20680,
+   "endMs": 21200,
+   "highlight": false
+  },
+  {
+   "text": "Shunday",
+   "startMs": 21740,
+   "endMs": 22260,
+   "highlight": false
+  },
+  {
+   "text": "qilib",
+   "startMs": 22300,
+   "endMs": 22820,
+   "highlight": false
+  },
+  {
+   "text": "bog‘",
+   "startMs": 22860,
+   "endMs": 23380,
+   "highlight": false
+  },
+  {
+   "text": "yil",
+   "startMs": 23420,
+   "endMs": 23940,
+   "highlight": false
+  },
+  {
+   "text": "sayin",
+   "startMs": 23980,
+   "endMs": 24500,
+   "highlight": false
+  },
+  {
+   "text": "yanada",
+   "startMs": 24540,
+   "endMs": 25060,
+   "highlight": false
+  },
+  {
+   "text": "obod",
+   "startMs": 25100,
+   "endMs": 25620,
+   "highlight": true
+  },
+  {
+   "text": "bo‘ladi.",
+   "startMs": 25660,
+   "endMs": 26180,
+   "highlight": false
+  }
+ ],
+ "scenes": [
+  {
+   "template": "reveal-hide",
+   "start": 0,
+   "anchors": {
+    "coverSolid": 2.4333,
+    "slide": 2.8667
+   }
+  },
+  {
+   "template": "weigh",
+   "start": {
+    "word": 6
+   },
+   "anchors": {
+    "instrumentSolid": 6.8667,
+    "backdropSolid": 8.2
+   }
+  },
+  {
+   "template": "shelf-collect",
+   "start": {
+    "word": 16
+   },
+   "anchors": {
+    "item1": 14.0333,
+    "item2": 14.6,
+    "item3": 15.1667,
+    "item4": 15.7667,
+    "item5": 16.3333
+   },
+   "objects": {
+    "item1": "lantern",
+    "item2": "scale",
+    "item4": "teapot"
+   }
+  },
+  {
+   "template": "pour",
+   "start": {
+    "word": 27
+   },
+   "anchors": {
+    "vesselSolid": 18.4333,
+    "extras": 19.6333,
+    "extrasSolid": 20.8667
+   },
+   "objects": {
+    "low_left": "ball"
+   }
+  },
+  {
+   "template": "calm-end",
+   "start": {
+    "word": 34
+   },
+   "anchors": {
+    "solid": 23.4333
+   }
+  }
+ ]
+}

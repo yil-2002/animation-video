@@ -134,7 +134,7 @@ LITE = {"words": ["Ular", "uni", "esdan chiqarishadi.", "dunyu-oxiratda", "baxt"
 
 def test_spelling_main_model_answers_in_20_s(spelling, monkeypatch, tmp_path):
     calls, _ = spelling
-    assert run.SPELL_V >= 8 and run.SPELL_MAIN_TIMEOUT_S == 20 and run.SPELL_AUDIT_MODEL == "llama-3.3-70b-versatile"
+    assert run.SPELL_V >= 8 and run.SPELL_MAIN_TIMEOUT_S == 20 and run.SPELL_AUDIT_MODEL == "openai/gpt-oss-120b"
     good = dict(LITE, words=["Ular", "uni", "qadrlashmadi.", "dunyo-yu oxiratda", "baxt", "bor."], restored=[3])
     monkeypatch.setattr(run, "_ask_spell_main", lambda p: json.dumps(good))
     with contextlib.redirect_stdout(io.StringIO()):
@@ -156,7 +156,7 @@ def test_spelling_lite_answer_is_audited_by_groq(spelling, monkeypatch, tmp_path
     with contextlib.redirect_stdout(buf):
         texts, keys = run.correct_words(W(*WS), tmp_path / "s.json")
     assert calls["lite"] and "gemini-3.5-flash" not in calls["lite"][0]
-    assert calls["groq"][0][0] == "llama-3.3-70b-versatile" and "qadrlashmadi. => esdan chiqarishadi." in calls["groq"][0][1]
+    assert calls["groq"][0][0] == "openai/gpt-oss-120b" and "qadrlashmadi. => esdan chiqarishadi." in calls["groq"][0][1]
     assert texts[2] == "qadrlashmadi." and texts[3].lower().startswith("dunyo") and keys == {4}
     assert "groq audit" in buf.getvalue()
 

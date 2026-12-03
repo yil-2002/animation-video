@@ -168,11 +168,27 @@ def _fit(units: list[dict], n: int) -> list[dict]:
     return units
 
 
-def build_film(acts: list[dict], spans: list[tuple[int, int]], videos: dict, pictures: dict) -> list[dict]:
+ACT_FX = {1: "rain", 2: "mist", 3: "glow"}
+
+
+def light_point(picture: Path) -> list[int] | None:
+    """The warmest bright spot above the ground (lantern, break in the clouds, sunrise) in 1080x1920 pixels: the
+    flicker / sunrise breathing is centred there."""
+    if not picture.is_file():
+        return None
+    a = np.asarray(Image.open(picture).convert("RGB").resize((108, 192)), dtype=np.float32)[8:134]
+    score = a[..., 0] + a[..., 1] - 1.4 * a[..., 2]
+    ys, xs = np.nonzero(score >= np.percentile(score, 99))
+    return [int(round(xs.mean() * 10)), int(round((ys.mean() + 8) * 10))]
+
+
+def build_film(acts: list[dict], spans: list[tuple[int, int]], videos: dict, pictures: dict,
+               public: Path | None = None) -> list[dict]:
     """The reel's cuts. Every act is filled with cuts of 2.2-3.8 s (aim 2.8 s): each Veo clip is split into up to 3
     cuts (wide, 1.12x crop, slow continuation - other moments of the clip), each still shot gives one cut (a re-take
     with another camera move when the act needs more). Hard cuts inside an act; a 0.35 s crossfade only where a new
-    act begins. Act 1 gets rain, acts 2-3 golden dust."""
+    act begins. Act 1 gets rain, act 2 low mist, act 3 a breathing sunrise glow; the traveler layer stands on the
+    stage shot of each act."""
     cuts: list[dict] = []
     seed = 0
     for a, (s, e) in zip(acts, spans):
@@ -194,9 +210,15 @@ def build_film(acts: list[dict], spans: list[tuple[int, int]], videos: dict, pic
             sh = u["shot"]
             end = e if k == n - 1 else round(t + ln * 1000)
             cut = {"startMs": round(t), "endMs": end, "act": a["act"], "shotType": sh.get("shot_type", "wide_establishing"),
-                   "bg": pictures.get(sh["id"], ""), "fx": "rain" if a["act"] == 1 else "dust",
+                   "bg": pictures.get(sh["id"], ""), "fx": ACT_FX.get(a["act"], "mist"),
                    "transition": "fade" if k == 0 and cuts else "cut", "seed": seed,
                    "zoom": PART_ZOOM[u["part"] % 3] if "video" in u else 1.0, "take": u["part"]}
+            if sh.get("traveler"):
+                cut["traveler"] = True
+                if cuts and cuts[-1].get("traveler"):  # crossfading two stages would show him twice (ghost)
+                    cut["transition"] = "cut"
+            if public and cut["bg"] and (at := light_point(public / cut["bg"])):
+                cut["light"] = at
             if "video" in u:
                 cut["videoSrc"] = u["video"]
                 cut["videoTrim"] = round(min(u["part"] * 2.6, max(0.0, 7.9 - ln - 0.05)), 2)
