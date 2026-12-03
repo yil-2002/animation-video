@@ -14,6 +14,7 @@ updated: 2026-12-03
 - v7 dan faqat 2 overlay qolgan (0-3 s hook sarlavha, oxiridagi send/save nudge — `video/src/overlays.tsx`). v7 uslubiga qaytilmaydi.
 
 ### `ENABLE_BG_AUDIO = False` (2026-12-02)
+- 2026-12-03: production uchun amalda; faqat yangi `blueprint_2d` modulida Foley SFX foydalanuvchi so'rovi bilan ruxsat etildi.
 - `pipeline/run.py`: musiqa, ambient, SFX yo'q — faqat ma'ruzachining toza ovozi. `HybridBasharReel` da bitta `<Audio>`.
 - Sound asset'lar o'chirilgan; test `tests/test_hybrid_plan.py` `ENABLE_BG_AUDIO is False` ni tekshiradi. Qayta yoqmang.
 
@@ -38,6 +39,58 @@ updated: 2026-12-03
 
 ## Boshqa qarorlar
 - Planner Completeness Gate tanlagan oraliqdan 1.5 s dan ortiq siljimaydi; oldingi gapga ishora qiluvchi boshlanishlar rad etiladi (`3baeafb`).
-- Veo faqat 3 sahnada (hook, act-2 action, oxirgi) — kredit tejash; qolgani Nano Banana Pro + Remotion 2.5D.
+- (2026-12-03 BEKOR QILINDI, pastga qara) Veo faqat 3 sahnada (hook, act-2 action, oxirgi) — kredit tejash; qolgani Nano Banana Pro + Remotion 2.5D.
 - Repo PUBLIC: maxfiy promptlar/config faqat `vault.enc` da (`scripts/vault.sh lock|unlock|check`). Yangi maxfiy fayl → `vault.sh` PATHS + `.gitignore` birga.
 - `memory/` public: faqat public kodda bor faktlar; vault ichidagi prompt matnlari ko'chirilmaydi.
+
+## 2026-12-03
+
+### Veo'dan voz kechildi — Vector 2.5D (Remotion)
+- Sukut bo'yicha `use_veo = False` (`USE_VEO` env ustun). Sabab: kredit sarfi va Veo klipida bosh burilishi, sharpa, zarralar.
+- Rasmlarda odam yo'q; bitta qahramon = `traveler_silhouette.png` qatlami (har rasmga chizdirish "5 xil odam" berdi).
+- Siluetli ikki kadr orasida crossfade yo'q (qo'sh sharpa). Rim light atrofni to'liq aylanmasin (halo).
+
+### Subtitr — ma'ruzachining o'z so'zi
+- Faqat imlo/tinish tuzatiladi, sinonim bilan almashtirish taqiqlanadi (prompt + `_same_stem` himoyasi), `SPELL_V 9`.
+- Sabab: zaxira model so'zlarni almashtirgan; Groq `llama-3.3-70b-versatile` 404 → audit `openai/gpt-oss-120b`.
+
+### Darslar
+- Planner transkriptda yo'q ibora raqamini o'ylab topishi mumkin → diapazon tekshiruvi (run 47097656936 `IndexError`).
+- Pauzadagi Mac worker eski cron run'ni to'xtatmaydi: eski kod "stills only" bilan aralash reel chiqardi → workflow'ni ham o'chiring.
+- `scripts/vault.sh lock-state` holat tekshiruvi EMAS (vault.enc ni qayta yozadi) — lokal ishlatilmaydi.
+
+### Motion Engine v2 vizual uslubi tasdiqlandi (2026-12-03)
+- `blueprint_2d` (`NisReel`: 7 sahna, Blueprint -> Action -> Solid) asosiy shablon uslubi sifatida foydalanuvchi tomonidan tasdiqlandi.
+- SFX spikerdan ~21-22 dB past; 600-1400 Hz tana, 3.5 kHz dan yuqori shovqin yo'q.
+- Qayta ishlangan ma'ruzaning asl audiosi saqlanmaydi (`stock.py` relizdan o'chiradi): v2 uchun manbani saqlash kerak.
+
+### v2 reel = storyboard.json (2026-12-03)
+- Model/planner faqat shablon, obyekt va so'z raqamini tanlaydi; kadrlarni kod hisoblaydi. Safe-zone y 230..1370 majburiy (obyektlarning tinch holati).
+- Audio manbasi: `processed` bo'lganda kesilgan siqilmagan klip saqlanadi (hali amalga oshirilmagan, 3-bosqich bilan).
+- Dars: so'z vaqtiga bog'langan lahza 1 ms farqdan 1 kadr siljishi mumkin (`.5` chegarasi) - baseline bilan PSNR/audio solishtir.
+
+### v2 planner (2026-12-03)
+- Yagona manba `video/src/blueprint/manifest.json` (Python va TS o'qiydi). Slot: `accept` ro'yxati + `fit` xonasi (katta obyekt kichrayadi).
+- Model faqat shablon, obyekt va so'z indekslarini beradi; vaqt/kadr/anchor kodda. Xato reja ko'pi bilan 2 marta qaytariladi, so'ng `PlanError` (zaxira reja yo'q).
+- Testlar sintetik neytral matnda (`tests/fixtures/storyboard_*`).
+
+### Slotlarda o'qilishi (2026-12-03)
+- Hech bir ruxsat etilgan obyekt katalog o'lchamining 0.7 idan kichik chizilmaydi (test). Tarozi `reveal-hide`, `part-reveal` va tor javonlardan olindi.
+
+### v2 konveyerda (2026-12-03)
+- `run.py --engine blueprint` (default `hybrid`); `cut_voice()` ikkala dvigatel uchun bir xil. `--dry-run` hech narsa yozmaydi.
+- Ishlatilgan audio: FLAC + kesish xaritasi, shifrlangan, `lecture-clips` releasida **tasodifiy nom** bilan (ID ochiqqa chiqmasin). `reel.yml` dagi alohida qadam (`pipeline/keep.py`).
+- SFX balandligi o'lchangan `voiceLufs` ga ergashadi (`mix.ts`, ref -14.3).
+
+
+### v2 planner: vaqt hisobi kodda (2026-12-03)
+- Sahna chegaralarini `storyboard.segment()` bo'ladi; model faqat shablon, obyekt, kalit so'z tanlaydi. Sabab: model davomiylikni 3 dry-run'da uddalamadi.
+- 1 marta repair, keyin xato tanlov kod bilan almashtiriladi (`::warning::`). `PlanError` run'ni to'xtatmaydi.
+- Bo'linmaydigan uzun bo'lak: `hold` (animatsiya shablon maksimumida tugab, kadr turadi).
+
+### Yakuniy yo'nalish (2026-12-03)
+- Avtomatik pipeline: `hybrid` (Vector 2.5D). `blueprint_2d` v1 faqat maxsus reellar uchun; katalog kengaymaguncha default qilinmaydi.
+- Subtitr qo'riqchisi: sinonim almashtirish bloklanadi; Whisper'ning mavjud bo'lmagan so'zlari tuzatiladi. Qaysi token so'z emasligini alohida so'rov aniqlaydi va u taklif qilingan almashtirishni ko'rmaydi. Javob bo'lmasa qattiq qoida qoladi.
+- Dars: faqat fonetik o'xshashlik bilan qo'riqlash to'g'ri tuzatishlarni ham rad etadi (dry-run 47136035467).
+- Ochiq repoga ma'ruza matni kirmaydi: branch siqib merge qilinadi, lokal zaxira push qilinmaydi.
+
