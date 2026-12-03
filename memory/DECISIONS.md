@@ -94,3 +94,10 @@ updated: 2026-12-03
 - Dars: faqat fonetik o'xshashlik bilan qo'riqlash to'g'ri tuzatishlarni ham rad etadi (dry-run 47136035467).
 - Ochiq repoga ma'ruza matni kirmaydi: branch siqib merge qilinadi, lokal zaxira push qilinmaydi.
 
+
+### Yagona dvigatel: `blueprint` (2026-12-03) — "Yakuniy yo'nalish (2026-12-03)" bekor qilindi
+- Foydalanuvchi qarori: loyiha 100% `blueprint` (Blueprint -> Action -> Solid + Foley SFX): 0 Flow krediti, Mac worker kerak emas. `hybrid` va Flow worker to'xtatildi; kod o'chirilmagan, faqat `--engine hybrid` bilan.
+- `run.py` va `reel.yml` standarti `blueprint`; bu dvigatel Flow navbatini o'qimaydi. `veo`/`prepare`/`flow` faqat `engine=hybrid`.
+- Katalogga 15 universal obyekt (`catalog/universal.ts`), har biriga `tags` — planner ma'noga qarab tanlaydi.
+- `weigh`/`pour` faqat nutqda savdo/o'lchov yoki mehmondorchilik so'zlari bo'lsa taklif qilinadi (`manifest.onlyForWords`): kod filtrlaydi, modelga ishonilmaydi.
+- Sinxron darsi: tiklangan arabcha iqtibos bir token erta tushsa, oxirgi so'zning lotincha aks-sadosi qolib, keyingi blokni oldinga suradi (`_absorb_echo`).

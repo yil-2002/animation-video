@@ -7,6 +7,12 @@ on:
     - cron: "23 7 * * *"
   workflow_dispatch:
     inputs:
+      engine:
+        description: "Dvigatel: blueprint (standart, Flow/Mac kerak emas) yoki hybrid (arxiv: Flow rasmlari, Mac worker)"
+        required: false
+        type: choice
+        default: blueprint
+        options: [blueprint, hybrid]
       url:
         description: "Ixtiyoriy: aniq YouTube ma'ruza havolasi"
         required: false
@@ -67,6 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
+      ENGINE: ${{ inputs.engine || 'blueprint' }} # schedules have no inputs
       HAS_COOKIES: ${{ secrets.YT_COOKIES != '' }}
       HAS_TG: ${{ (secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN) != '' }}
     steps:
@@ -110,7 +117,7 @@ jobs:
         run: bash scripts/pot_server.sh
 
       - name: Mac Flow worker alerts -> Telegram (the Mac has no bot token; it leaves them on the flow-jobs branch)
-        if: env.HAS_TG == 'true'
+        if: env.HAS_TG == 'true' && env.ENGINE == 'hybrid'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
@@ -176,12 +183,16 @@ jobs:
             TELEGRAM_BOT_TOKEN="$TGT" TELEGRAM_CHAT_ID="$TGC" python pipeline/tg_send.py --album video/public/clips/smoke "Kaggle sinovi: $(python -c "import json;c=json.load(open('pipeline/config.json'));print(c['kaggle_image_model'], c['kaggle_video']['model'].split('/')[-1])")" || true
             exit $rc
           fi
+          # veo / prepare / flow draw with Google Flow and the Mac: archived hybrid engine only
+          if [ "$ENGINE" != "hybrid" ] && { [ "${{ inputs.smoke }}" = "veo" ] || [ "${{ inputs.smoke }}" = "prepare" ] || [ -n "${{ inputs.flow }}" ]; }; then
+            echo "::error::smoke=veo/prepare va flow faqat engine=hybrid bilan ishlaydi"; exit 1
+          fi
           if [ "${{ inputs.smoke }}" = "keys" ]; then python scripts/check_keys.py --telegram; exit 0; fi
           if [ "${{ inputs.smoke }}" = "veo" ]; then python pipeline/veo.py --smoke || echo "::warning::veo smoke: no clip (see the Telegram report)"; exit 0; fi
           if [ "${{ inputs.smoke }}" = "telegram" ]; then exit 0; fi
-          if [ "${{ inputs.smoke }}" = "prepare" ]; then python pipeline/run.py --prepare 5; exit $?; fi
+          if [ "${{ inputs.smoke }}" = "prepare" ]; then python pipeline/run.py --engine hybrid --prepare 5; exit $?; fi
           if [ -n "${{ inputs.flow }}" ]; then
-            python pipeline/run.py --flow "${{ inputs.flow }}" | tee "$RUNNER_TEMP/flow.log"; rc=${PIPESTATUS[0]}
+            python pipeline/run.py --engine hybrid --flow "${{ inputs.flow }}" | tee "$RUNNER_TEMP/flow.log"; rc=${PIPESTATUS[0]}
             msg="Flow buyurtmasi qabul qilindi: $(grep -o '[0-9]* pictures waiting' "$RUNNER_TEMP/flow.log" | grep -o '^[0-9]*') ta rasm Mac'da chiziladi. Mac yoniq bo'lsa darhol boshlaydi."
             TELEGRAM_BOT_TOKEN="$TGT" TELEGRAM_CHAT_ID="$TGC" python pipeline/tg_send.py --text "$msg" || true
             exit $rc
@@ -191,7 +202,7 @@ jobs:
           [ -n "$AUDIO_URL" ] && args+=(--audio-url "$AUDIO_URL")
           [ -n "$AUDIO_FILE" ] && args+=(--audio-file "$AUDIO_FILE")
           [ -n "$TEST_SECONDS" ] && args+=(--test-seconds "$TEST_SECONDS")
-          python pipeline/run.py "${args[@]}"
+          python pipeline/run.py --engine "$ENGINE" "${args[@]}"
 
       - name: Save lecture cache
         if: always()
@@ -208,9 +219,13 @@ jobs:
             [ -e "$p" ] || { echo "Reel yo'q (xavfsizlik filtri bloklagan yoki ma'ruza topilmadi)"; break; }
             id=$(basename "$p" .json)
             start=$(date +%s)
-            npx remotion render HybridBasharReel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
-            echo "render: $id in $(( $(date +%s) - start ))s (HybridBasharReel, --gl=swangle)"
-            npx remotion still Cover "out/${id}_cover.jpg" --props="$p" --gl=swangle --jpeg-quality=92 || echo "cover failed"
+            if [ "$ENGINE" = "blueprint" ]; then
+              npx remotion render src/blueprint/index.tsx BlueprintReel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
+            else
+              npx remotion render HybridBasharReel "out/$id.mp4" --props="$p" --crf=20 --gl=swangle
+              npx remotion still Cover "out/${id}_cover.jpg" --props="$p" --gl=swangle --jpeg-quality=92 || echo "cover failed"
+            fi
+            echo "render: $id in $(( $(date +%s) - start ))s ($ENGINE, --gl=swangle)"
           done
 
       - name: Previews (contact sheet, cuts, gif, report)
@@ -288,7 +303,7 @@ jobs:
         run: python pipeline/keep.py
 
       - name: Queue the next reels' pictures for the Mac (Google Flow)
-        if: success() && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''
+        if: success() && env.ENGINE == 'hybrid' && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''
         continue-on-error: true
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -302,7 +317,7 @@ jobs:
           YT_COOKIES_FILE: ${{ runner.temp }}/cookies.txt
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.TELEGRAM_TOKEN || secrets.BOT_TOKEN || secrets.TG_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || secrets.TG_CHAT_ID || secrets.CHAT_ID }}
-        run: python pipeline/run.py --prepare 5
+        run: python pipeline/run.py --engine hybrid --prepare 5
 
       - name: Save lecture cache (with prepared lectures)
         if: success() && inputs.smoke == '' && inputs.flow == '' && inputs.test_seconds == ''

@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -285,6 +286,15 @@ def segment(words: list[dict], duration_s: float) -> list[tuple[int, int]]:
     return out[::-1]
 
 
+def _on_topic(template: str, text: str) -> bool:
+    """A themed template ("onlyForWords": word starts, "x$" = the whole word) needs its theme in the speech."""
+    starts = TEMPLATES[template].get("onlyForWords")
+    if not starts:
+        return True
+    said = re.findall(r"[a-z']+", re.sub("[ʻʼ‘’`]", "'", text.lower()))
+    return any(w == s[:-1] if s.endswith("$") else w.startswith(s) for w in said for s in starts)
+
+
 def allowed_templates(segments: list[tuple[int, int]], words: list[dict], duration_s: float) -> list[list[str]]:
     """Per scene the templates that fit its length; a scene longer than every template may use any and holds."""
     scenes = [{"start_word_idx": a} for a, _ in segments]
@@ -293,9 +303,10 @@ def allowed_templates(segments: list[tuple[int, int]], words: list[dict], durati
     for k in range(len(segments)):
         sec = scene_span(scenes, words, duration_s, k)[1] / FPS
         last = k == len(segments) - 1
-        names = [n for n, t in TEMPLATES.items() if (last or not t.get("lastOnly"))
+        spoken = " ".join(w["text"] for w in words[segments[k][0]: segments[k][1] + 1])
+        names = [n for n, t in TEMPLATES.items() if (last or not t.get("lastOnly")) and _on_topic(n, spoken)
                  and t["seconds"][0] <= sec and (sec <= t["seconds"][1] or sec > longest)]
-        names = names or [min((n for n, t in TEMPLATES.items() if not t.get("lastOnly")),
+        names = names or [min((n for n, t in TEMPLATES.items() if not t.get("lastOnly") and not t.get("onlyForWords")),
                               key=lambda n: TEMPLATES[n]["seconds"][0])]
         out.append(sorted(names, key=lambda n: not TEMPLATES[n].get("lastOnly")))  # a quiet ending first, if it fits
     return out
@@ -375,7 +386,8 @@ def prompt_for(source: dict) -> str:
         slots = "; ".join(f"{p['slot']} (default {p['default']}) <- {'|'.join(p['accept'])}"
                           for p in t["places"] if "slot" in p) or "no choices"
         templates.append(f"- {name}: {t['description']}. Meanings: {', '.join(t['tags'])}. Slots: {slots}")
-    catalog = "\n".join(f"- {k}: {v['label']}" for k, v in OBJECTS.items() if v["kind"] == "prop")
+    catalog = "\n".join(f"- {k}: {v['label']}" + (f" (meanings: {', '.join(v['tags'])})" if v.get("tags") else "")
+                        for k, v in OBJECTS.items() if v["kind"] == "prop")
     parts = "\n".join(f"SEGMENT {k} | allowed templates: {', '.join(allowed[k])}\n  "
                       + " ".join(f"{i}:{words[i]['text']}" for i in range(a, b + 1))
                       for k, (a, b) in enumerate(segments))
@@ -388,6 +400,10 @@ STRICT RULES
 - The speaker's words are never changed. You do not write any text.
 - Exactly one entry per segment, in order. The template must be one of that segment's allowed templates.
 - Never the same template in two neighbouring segments.
+- Choose objects whose meaning fits what that segment says; fill every slot you can, and do not repeat an object
+  in neighbouring segments. teapot, piala, cushion, ball and kite only when the speech really mentions such things.
+- "weigh" and "pour" appear in a segment's list only when its words are about trade / measuring or hosting. Never
+  force them: the universal templates (reveal-hide, pile-block, shelf-collect, part-reveal, calm-end) carry any theme.
 
 TEMPLATES
 {chr(10).join(templates)}

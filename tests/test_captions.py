@@ -99,3 +99,30 @@ def test_without_a_verdict_the_strict_guard_stands():
     run._ask_planner = lambda p, **kw: (_ for _ in ()).throw(RuntimeError("down"))
     assert run._garbled(["jazosi", "sabr"], ws, set(), set()) == set()
     assert run._guard(["sabr"], W("shukr"), garbled={0}) == ["Shukr"]  # protected key words stay
+
+
+def test_a_latin_echo_of_the_recited_quote_stays_in_the_arabic_block():
+    # the quote was placed one token early: its last word is left behind in Latin letters
+    ws = W("va", "kanu", "Yattaqun,", "taqvo", "qilgan.")
+    got = run._guard(["وَكَانُوا", "يَتَّقُونَ,", "Yattaqun,", "taqvo", "qilgan."], ws, arabic={0, 1})
+    assert got[2] == "-" and got[3].lower() == "taqvo"
+    joined = run._join_split([{"text": t, "start": w["start"], "end": w["end"]} for t, w in zip(got, ws)])
+    arabic = [w for w in joined if run.is_arabic(w["text"])]
+    assert arabic[-1]["end"] == ws[2]["end"]  # the Uzbek block starts only after the recitation
+
+
+def test_a_word_repeated_after_the_quote_is_real_speech():
+    ws = W("va", "yattakun,", "yattakun", "degani")
+    got = run._absorb_echo(["وَكَانُوا", "يَتَّقُونَ,", "yattaqun", "degani"], ws)
+    assert got[2] == "yattaqun"
+    ws = W("iyman,", "iymon", "keltirgan")
+    assert run._absorb_echo(["إِيمَان,", "iymon", "keltirgan"], ws)[1] == "iymon"
+
+
+def test_both_transcribers_get_the_religious_vocabulary():
+    for term in ("Alloh", "Paygʻambar", "Sunnat", "Qurʼon", "taqvo", "qalb", "ijobat", "jazo", "oxirat", "musulmon",
+                 "oʻlchov", "tushuncha"):
+        assert term in run.WHISPER_PROMPT, term
+    assert len(run.WHISPER_PROMPT) <= 896  # Groq refuses a longer prompt
+    src = Path(run.__file__).read_text()
+    assert "prompt=WHISPER_PROMPT" in src and "initial_prompt=WHISPER_PROMPT" in src

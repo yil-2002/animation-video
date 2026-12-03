@@ -4,6 +4,7 @@ import React from "react";
 import { BlueprintPath, Shape } from "../BlueprintPath";
 import { ellipse, line, poly, rect } from "../engine";
 import type { ObjectRef, Placement } from "./boxes.ts";
+import { UNIVERSAL } from "./universal.ts";
 
 export const LANTERN: Shape[] = [
   { d: rect(-72, -22, 144, 22, 6), fill: "#3A2616" },
@@ -160,7 +161,7 @@ export const RUG: Shape[] = [
 ];
 
 // ---------------------------------------------------------------- placing by id
-const SHAPES = { lantern: LANTERN, teapot: TEAPOT, piala: PIALA, cushion: CUSHION, ball: BALL, kite: KITE, stall: STALL, rug: RUG };
+const SHAPES = { ...UNIVERSAL, lantern: LANTERN, teapot: TEAPOT, piala: PIALA, cushion: CUSHION, ball: BALL, kite: KITE, stall: STALL, rug: RUG };
 
 export const shapesOf = (o: ObjectRef): Shape[] => {
   if (o.id === "crate") return crate(o.w ?? 0, o.h ?? 0);

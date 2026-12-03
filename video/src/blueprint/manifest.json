@@ -14,7 +14,22 @@
   "scale": {"kind": "prop", "box": [-242, 242, -342, 0], "label": "balance scale: trade, justice, accounting"},
   "stall": {"kind": "backdrop", "box": [80, 1000, 470, 1320], "label": "market stall: shop, business"},
   "window": {"kind": "scenery", "box": [300, 780, 290, 906], "label": "arched window: light"},
-  "rug": {"kind": "scenery", "box": [194, 886, 1019, 1356], "label": "prayer rug: worship, return"}
+  "rug": {"kind": "scenery", "box": [194, 886, 1019, 1356], "label": "prayer rug: worship, return"},
+  "open-book": {"kind": "prop", "box": [-152, 152, -160, 2], "label": "open book", "tags": ["knowledge", "Qur'an", "learning", "reading", "guidance"]},
+  "compass": {"kind": "prop", "box": [-124, 124, -274, 0], "label": "compass", "tags": ["direction", "right path", "sunnah", "choice", "goal"]},
+  "heart-vessel": {"kind": "prop", "box": [-144, 144, -268, 0], "label": "heart-shaped vessel full of light", "tags": ["heart", "faith", "sincerity", "love", "intention"]},
+  "shield": {"kind": "prop", "box": [-132, 132, -284, 2], "label": "shield with a star", "tags": ["protection", "taqwa", "patience", "safety", "guarding"]},
+  "hourglass": {"kind": "prop", "box": [-102, 102, -292, 0], "label": "hourglass", "tags": ["time", "life passing", "death", "hurry", "patience"]},
+  "stairs": {"kind": "prop", "box": [-152, 152, -294, 2], "label": "stairs rising to a star", "tags": ["progress", "rank", "rising", "effort", "closeness"]},
+  "seed-sprout": {"kind": "prop", "box": [-124, 126, -258, 0], "label": "sprouting seed", "tags": ["beginning", "growth", "good deed", "hope", "reward growing"]},
+  "quill-scroll": {"kind": "prop", "box": [-152, 172, -292, 0], "label": "scroll with a quill", "tags": ["record of deeds", "writing", "hadith", "accounting of deeds", "promise"]},
+  "chest": {"kind": "prop", "box": [-152, 152, -224, 0], "label": "treasure chest", "tags": ["treasure", "reward", "provision", "trust", "what is stored"]},
+  "coin-stack": {"kind": "prop", "box": [-140, 140, -146, 0], "label": "stacks of coins", "tags": ["wealth", "charity", "provision", "gain", "zakat"]},
+  "mirror": {"kind": "prop", "box": [-108, 108, -312, 0], "label": "standing mirror", "tags": ["self-reflection", "conscience", "honesty", "seeing one's faults"]},
+  "chains": {"kind": "prop", "box": [-164, 164, -134, 0], "label": "chain with a lock", "tags": ["habit", "sin", "bondage", "desire", "being stuck"]},
+  "arch-gate": {"kind": "prop", "box": [-144, 144, -308, 0], "label": "arched gate opening to light", "tags": ["opportunity", "repentance", "paradise", "mercy", "entrance"]},
+  "dark-cloud": {"kind": "prop", "box": [-168, 168, -202, 0], "label": "dark rain cloud", "tags": ["hardship", "trial", "sadness", "consequence", "punishment"]},
+  "tasbih": {"kind": "prop", "box": [-112, 112, -264, 0], "label": "prayer beads", "tags": ["remembrance", "dhikr", "du'a", "gratitude", "worship"]}
  },
  "templates": {
   "reveal-hide": {
@@ -24,12 +39,12 @@
    "seconds": [3, 6],
    "anchors": [{"name": "coverSolid", "action": [0.45, 0.65]}, {"name": "slide", "after": "coverSolid", "plus": 0.11}],
    "places": [
-    {"slot": "subject", "x": 700, "y": 1198, "s": 1.35, "default": "lantern", "accept": ["lantern", "teapot"], "fit": [280, 370]},
+    {"slot": "subject", "x": 700, "y": 1198, "s": 1.35, "default": "lantern", "accept": ["lantern", "teapot", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [280, 370]},
     {"obj": "crate", "x": 668, "y": 1248, "s": 1, "crate": [340, 440]}
    ]
   },
   "weigh": {
-   "description": "a market stall and a balance scale, coins fall into one pan",
+   "description": "a market stall and a balance scale, coins fall into one pan - ONLY for speech that is directly about trade, money or measuring",
    "tags": ["trade", "work", "money", "measure", "justice"],
    "refFrames": 190,
    "seconds": [4, 8],
@@ -37,10 +52,11 @@
    "places": [
     {"obj": "stall", "x": 0, "y": 0, "s": 1},
     {"obj": "scale", "x": 540, "y": 1132, "s": 1.15}
-   ]
+   ],
+   "onlyForWords": ["savdo", "tijorat", "tarozi", "o'lchov", "o'lcha", "bozor", "do'kon", "narx", "sotuv", "sotib", "xaridor", "daromad", "pul$", "puli", "pulni", "pulga", "puldan", "pullar"]
   },
   "pour": {
-   "description": "tea is poured into three bowls on a low table, then more comforts appear around",
+   "description": "tea is poured into three bowls on a low table, then more comforts appear around - ONLY for speech that is directly about hosting guests or sharing a meal",
    "tags": ["company", "friends", "ease", "pleasure", "hospitality"],
    "refFrames": 138,
    "seconds": [3.5, 7],
@@ -53,7 +69,8 @@
     {"slot": "low_left", "x": 230, "y": 1330, "s": 1, "default": "cushion", "accept": ["cushion", "ball", "crate"], "fit": [290, 170], "crate": [220, 160]},
     {"slot": "low_right", "x": 860, "y": 1330, "s": 0.85, "default": "ball", "accept": ["ball", "cushion", "crate", "piala"], "fit": [250, 170], "crate": [200, 150]},
     {"slot": "high", "x": 210, "y": 720, "s": 1.05, "default": "kite", "accept": ["kite"], "fit": [180, 280]}
-   ]
+   ],
+   "onlyForWords": ["mehmon", "mezbon", "ziyofat", "dasturxon", "choy$", "choyni", "choyga", "choyxona", "ulfat", "ulpat"]
   },
   "pile-block": {
    "description": "things pile up in front of an arched window and block its light",
@@ -66,8 +83,8 @@
     {"obj": "crate", "x": 420, "y": 1236, "s": 1, "crate": [300, 250]},
     {"obj": "crate", "x": 735, "y": 1240, "s": 1, "crate": [280, 270]},
     {"obj": "crate", "x": 435, "y": 986, "s": 1, "crate": [270, 220]},
-    {"slot": "top_right", "x": 790, "y": 970, "s": 1, "default": "teapot", "accept": ["teapot", "lantern", "cushion", "ball", "piala", "scale"], "fit": [380, 300]},
-    {"slot": "top_left", "x": 435, "y": 766, "s": 1, "default": "crate", "accept": ["crate", "lantern", "teapot", "cushion", "ball", "piala"], "fit": [270, 220], "crate": [230, 200]}
+    {"slot": "top_right", "x": 790, "y": 970, "s": 1, "default": "chest", "accept": ["teapot", "lantern", "cushion", "ball", "piala", "scale", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [380, 300]},
+    {"slot": "top_left", "x": 435, "y": 766, "s": 1, "default": "crate", "accept": ["crate", "lantern", "teapot", "cushion", "ball", "piala", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [270, 220], "crate": [230, 200]}
    ]
   },
   "shelf-collect": {
@@ -77,13 +94,11 @@
    "seconds": [4, 8],
    "anchors": [{"name": "item1", "item": 0}, {"name": "item2", "item": 1}, {"name": "item3", "item": 2}, {"name": "item4", "item": 3}, {"name": "item5", "item": 4}],
    "places": [
-    {"slot": "item1", "x": 330, "y": 720, "s": 0.8, "default": "scale", "accept": ["lantern", "teapot", "scale", "cushion", "ball", "kite", "crate", "piala"], "fit": [400, 300], "group": 0, "crate": [220, 180]},
-    {"slot": "item2", "x": 760, "y": 720, "s": 0.9, "default": "teapot", "accept": ["lantern", "teapot", "scale", "cushion", "ball", "kite", "crate", "piala"], "fit": [345, 300], "group": 1, "crate": [220, 180]},
-    {"slot": "item2_side", "x": 905, "y": 720, "s": 0.7, "default": "piala", "accept": ["piala"], "fit": [100, 80], "group": 1},
-    {"slot": "item3", "x": 330, "y": 1022, "s": 0.95, "default": "kite", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala"], "fit": [300, 265], "group": 2, "crate": [220, 180]},
-    {"slot": "item4", "x": 750, "y": 1030, "s": 1.1, "default": "cushion", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala"], "fit": [330, 265], "group": 3, "crate": [220, 180]},
-    {"slot": "item5", "x": 400, "y": 1330, "s": 1, "default": "ball", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala"], "fit": [270, 250], "group": 4, "crate": [200, 170]},
-    {"slot": "item5_side", "x": 700, "y": 1330, "s": 1, "default": "crate", "accept": ["crate", "lantern", "piala", "cushion"], "fit": [220, 250], "group": 4, "crate": [190, 150]}
+    {"slot": "item1", "x": 330, "y": 720, "s": 0.8, "default": "open-book", "accept": ["lantern", "teapot", "scale", "cushion", "ball", "kite", "crate", "piala", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [400, 300], "group": 0, "crate": [220, 180]},
+    {"slot": "item2", "x": 760, "y": 720, "s": 0.9, "default": "compass", "accept": ["lantern", "teapot", "scale", "cushion", "ball", "kite", "crate", "piala", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [345, 300], "group": 1, "crate": [220, 180]},
+    {"slot": "item3", "x": 330, "y": 1022, "s": 0.95, "default": "hourglass", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [300, 265], "group": 2, "crate": [220, 180]},
+    {"slot": "item4", "x": 750, "y": 1030, "s": 1.1, "default": "heart-vessel", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [330, 265], "group": 3, "crate": [220, 180]},
+    {"slot": "item5", "x": 540, "y": 1330, "s": 1, "default": "tasbih", "accept": ["lantern", "teapot", "cushion", "ball", "kite", "crate", "piala", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [270, 250], "group": 4, "crate": [200, 170]}
    ]
   },
   "part-reveal": {
@@ -93,11 +108,11 @@
    "seconds": [2.5, 5],
    "anchors": [{"name": "part", "action": [0.28, 0.5]}, {"name": "solid", "after": "part", "plus": 0.3}],
    "places": [
-    {"slot": "subject", "x": 540, "y": 1198, "s": 1.55, "default": "lantern", "accept": ["lantern", "teapot"], "fit": [290, 425]},
+    {"slot": "subject", "x": 540, "y": 1198, "s": 1.55, "default": "lantern", "accept": ["lantern", "teapot", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "arch-gate", "tasbih"], "fit": [290, 425]},
     {"obj": "crate", "x": 420, "y": 1262, "s": 1, "crate": [280, 330]},
-    {"slot": "left_top", "x": 400, "y": 930, "s": 0.85, "default": "teapot", "accept": ["teapot", "cushion", "ball", "piala", "lantern"], "fit": [320, 240]},
+    {"slot": "left_top", "x": 400, "y": 930, "s": 0.85, "default": "open-book", "accept": ["teapot", "cushion", "ball", "piala", "lantern", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [320, 240]},
     {"obj": "crate", "x": 670, "y": 1268, "s": 1, "crate": [280, 290]},
-    {"slot": "right_top", "x": 680, "y": 978, "s": 0.95, "default": "cushion", "accept": ["cushion", "ball", "piala", "lantern"], "fit": [275, 240]}
+    {"slot": "right_top", "x": 680, "y": 978, "s": 0.95, "default": "coin-stack", "accept": ["cushion", "ball", "piala", "lantern", "open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll", "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"], "fit": [275, 240]}
    ]
   },
   "calm-end": {

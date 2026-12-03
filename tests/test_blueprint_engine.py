@@ -58,7 +58,7 @@ def pipeline(tmp_path, monkeypatch):
     import flow_queue
     import veo
 
-    seen = {"made": [], "persist": [], "pick": []}
+    seen = {"made": [], "persist": [], "pick": [], "queue": []}
     beats = [{"i": i, "start": i * 3.0, "end": i * 3.0 + 2.8, "text": "a."} for i in range(4)]
     clip = {"start_i": 0, "end_i": 3, "beats": [{"i": i} for i in range(4)]}
     monkeypatch.setattr(run, "WORK", tmp_path / "work")
@@ -66,7 +66,7 @@ def pipeline(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "safe_lecture", lambda v, d, **k: seen["persist"].append(k["persist"]) or (d, []))
     monkeypatch.setattr(run, "pick_video", lambda skip, **k: seen["pick"].append(k) or {"id": "syn", "url": "u"})
     monkeypatch.setattr(run, "make_beats", lambda words: beats)
-    monkeypatch.setattr(run, "plan", lambda b, d: {"clips": [dict(clip)]})
+    monkeypatch.setattr(run, "plan", lambda b, d, queue=True: seen["queue"].append(queue) or {"clips": [dict(clip)]})
     monkeypatch.setattr(run, "add_hook", lambda c, b, d: c)
     monkeypatch.setattr(run, "_complete_span", lambda a, z, b: (a, z))
     monkeypatch.setattr(run, "cut_voice", lambda *a: "cut")
@@ -95,17 +95,31 @@ def test_a_blueprint_production_run_marks_the_lecture_processed(pipeline):
     assert json.loads(run.STATE.read_text()) == ["syn"]
 
 
-@pytest.mark.parametrize("args", [("--dry-run",), ("--engine", "blueprint", "--prepare", "2"),
-                                  ("--engine", "blueprint", "--flow", "1")])
+@pytest.mark.parametrize("args", [("--engine", "hybrid", "--dry-run"), ("--prepare", "2"), ("--flow", "1")])
 def test_flags_that_do_not_fit_the_engine_are_refused(pipeline, args):
     with pytest.raises(SystemExit):
         pipeline(*args)
 
 
-def test_the_default_engine_is_hybrid(pipeline, monkeypatch):
+def test_the_default_engine_is_blueprint_and_never_touches_the_queue(pipeline):
+    seen = pipeline()
+    assert seen["made"] == ["cut"] and seen["queue"] == [False]
+    assert seen["pick"] == [{"pictures": False, "persist": True}]
+
+
+def test_the_archived_hybrid_engine_is_still_selectable(pipeline, monkeypatch):
     monkeypatch.setattr(run, "pick_video", lambda skip: {"id": "syn", "url": "u"})  # called as before: no flags
     with pytest.raises(AssertionError, match="generate"):
-        pipeline()
+        pipeline("--engine", "hybrid")
+
+
+def test_the_reel_workflow_runs_hybrid_steps_only_when_asked():
+    text = (ROOT / ".github" / "workflows" / "reel.yml").read_text()
+    assert "ENGINE: ${{ inputs.engine || 'blueprint' }}" in text and '--engine "$ENGINE"' in text
+    assert "src/blueprint/index.tsx BlueprintReel" in text
+    for step in ("Mac Flow worker alerts", "Queue the next reels' pictures for the Mac"):
+        body = text[text.index(step):]
+        assert "env.ENGINE == 'hybrid'" in body[:body.index("run:")], step
 
 
 def test_the_used_span_is_kept_as_sealed_flac(tmp_path, monkeypatch):

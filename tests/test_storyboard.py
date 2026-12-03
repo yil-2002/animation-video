@@ -287,3 +287,25 @@ def test_typescript_lays_out_exactly_like_python():
         assert [q[0] for q in py] == [q[0] for q in ts], (name, objects)
         for a, b in zip(py, ts, strict=True):
             assert a[1:] == pytest.approx(b[1:]), (name, objects, a, b)
+
+
+def test_weigh_and_pour_are_offered_only_for_their_own_topic():
+    def offered(text):
+        words = [{"text": t, "startMs": i * 600, "endMs": i * 600 + 500} for i, t in enumerate(text.split())]
+        segs = sbm.segment(words, len(words) * 0.6)
+        return {n for names in sbm.allowed_templates(segs, words, len(words) * 0.6) for n in names}
+
+    plain = "Qalb pok bo'lsa duo ijobat bo'ladi. Pulpa sabr qiling. Alloh sizni ko'radi va eshitadi doimo shunday."
+    assert not offered(plain + " " + plain) & {"weigh", "pour"}
+    assert "weigh" in offered("Savdogar tarozida o‘lchaganda xaridorni aldamasin. " * 4)
+    assert "pour" in offered("Uyingizga mehmon kelsa dasturxon yozib choy quying. " * 4)
+    for name in ("reveal-hide", "pile-block", "shelf-collect", "part-reveal", "calm-end"):
+        assert not sbm.TEMPLATES[name].get("onlyForWords"), name
+
+
+def test_every_universal_object_can_be_placed_and_has_a_meaning():
+    new = ["open-book", "compass", "heart-vessel", "shield", "hourglass", "stairs", "seed-sprout", "quill-scroll",
+           "chest", "coin-stack", "mirror", "chains", "arch-gate", "dark-cloud", "tasbih"]
+    accepted = {a for t in sbm.TEMPLATES.values() for p in t["places"] for a in p.get("accept", [])}
+    for k in new:
+        assert sbm.OBJECTS[k]["tags"] and k in accepted, k

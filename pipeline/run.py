@@ -191,7 +191,9 @@ def transcribe(audio: Path, d: Path) -> list[dict]:
 WHISPER_PROMPT = ("Oʻzbek tilidagi diniy-maʼrifiy maʼruza. Eng yomon odam kim? Oranglardagi eng yomon odaminglar, "
                   "ichinglardagi, haligi odam. Odamlar uning yomonligidan xavotirda turadi. Xohlamaymiz, lekin "
                   "yaxshi muomala qilishga majburmiz. Asarlarda keltiriladi. Alloh taolo Qurʼonda aytadi: rizq, "
-                  "tavakkul, sabr, shukr, neʼmat, iymon, duo. Rasululloh sollallohu alayhi vasallam aytdilar.")
+                  "tavakkul, sabr, shukr, neʼmat, iymon, duo. Rasululloh sollallohu alayhi vasallam aytdilar. "
+                  "Alloh, Paygʻambar, Sunnat, Qurʼon, iymon, taqvo, qalb, duo, ijobat, gunoh, jazo, savob, "
+                  "oxirat, dunyo, musulmon, oʻlchov, tushuncha.")
 
 
 def transcribe_groq(audio: Path, d: Path) -> list[dict]:
@@ -216,7 +218,8 @@ def transcribe_local(audio: Path) -> list[dict]:
     from faster_whisper import WhisperModel
 
     m = WhisperModel(CFG["local_whisper_model"], device="cpu", compute_type="int8")
-    segs, _ = m.transcribe(str(audio), language=CFG["language"], word_timestamps=True, vad_filter=True)
+    segs, _ = m.transcribe(str(audio), language=CFG["language"], word_timestamps=True, vad_filter=True,
+                           initial_prompt=WHISPER_PROMPT)
     return [{"text": w.word.strip(), "start": w.start, "end": w.end} for s in segs for w in s.words]
 
 
@@ -632,6 +635,36 @@ def _known_arabic(texts: list[str], ws: list[dict], quiet: bool = False) -> list
     return out
 
 
+_AR_LATIN = dict(zip("ابتثجحخدذرزسشصضطظعغفقكلمنهويةىأإآؤئء",
+                     ["a", "b", "t", "s", "j", "h", "x", "d", "z", "r", "z", "s", "sh", "s", "d", "t", "z", "", "g", "f",
+                      "q", "k", "l", "m", "n", "h", "v", "y", "t", "a", "a", "i", "a", "u", "i", ""]))
+
+
+def _arabic_sound(word: str) -> str:
+    """Consonant skeleton of an Arabic word, comparable with _sound() of Whisper's Latin phonetics."""
+    w = re.sub("\u064f\u0648(?![\u064b-\u0652])", "u", word)  # damma + waw: a long u, not a consonant
+    w = re.sub("\u0650\u064a(?![\u064b-\u0652])", "i", w)  # kasra + ya: a long i
+    return _sound("".join(_AR_LATIN.get(c, c if c in "ui" else "") for c in w))[0]
+
+
+def _absorb_echo(texts: list[str], ws: list[dict]) -> list[str]:
+    """A restored quote placed one token early leaves its last word behind in Latin letters ("... يَتَّقُونَ
+    Yattaqun"): the next caption block would start while the recitation is still going. Such a token is hidden and
+    its time stays with the Arabic word. A repeat said after the quote (the token under the Arabic already sounds
+    like it) is real speech and stays."""
+    import difflib
+
+    out = list(texts)
+    for k in range(1, len(out)):
+        if not is_arabic(out[k - 1]) or is_arabic(out[k]) or out[k] == "-" or _protected(ws[k]["text"]):
+            continue
+        last = _arabic_sound(out[k - 1].split()[-1])
+        sim = lambda w: difflib.SequenceMatcher(None, _sound(w)[0], last).ratio()  # noqa: E731
+        if len(last) >= 3 and sim(ws[k]["text"]) >= 0.75 and sim(ws[k]["text"]) > sim(ws[k - 1]["text"]):
+            out[k] = "-"
+    return out
+
+
 def _protected(old: str) -> bool:
     """A key word Whisper heard correctly (also suffixed): never open to replacement."""
     b = old.lower().translate(_APOS)
@@ -684,7 +717,7 @@ def _guard(raw: list[str], ws: list[dict], restored: set[int] = frozenset(),
     for a, b in zip(raw, fixed):
         if a != b:
             print(f"spelling: kept '{b}' (not '{a}')", flush=True)
-    fixed = _known_arabic(_clitics(_bigrams(fixed, ws)), ws)
+    fixed = _absorb_echo(_known_arabic(_clitics(_bigrams(fixed, ws)), ws), ws)
     return _sentence_case([t if t == "-" else _fix_token(t) for t in fixed])
 
 
@@ -1805,13 +1838,13 @@ def pick_window(beats: list[dict], d: Path) -> tuple[int, int] | None:
     return (good[0]["start_i"], good[0]["end_i"]) if good else None
 
 
-def plan(beats: list[dict], d: Path) -> dict:
+def plan(beats: list[dict], d: Path, queue: bool = True) -> dict:
     out = d / "plan.json"
     if out.exists() and ((old := json.loads(out.read_text())).get("style_v", 1) < STYLE_V
                          or not all(c.get("scenes") for c in old.get("clips", [{}]))):
         out.unlink()  # planned in an older look (v7 phrase-by-phrase pictures): v8 plans scenes from scratch
         print("plan: cached plan is in the old style – planning again", flush=True)
-    if not out.exists():
+    if queue and not out.exists():
         try:
             import flow_queue
 
@@ -3379,16 +3412,16 @@ def main() -> None:
                     help="plan the next N stocked lectures and queue their pictures for the Mac (Google Flow)")
     ap.add_argument("--flow", type=int, default=0,
                     help="on-demand Flow batch: queue N reels' pictures and order the Mac to draw them now")
-    ap.add_argument("--engine", choices=["hybrid", "blueprint"], default="hybrid",
-                    help="blueprint: Motion Engine v2 (code-drawn, no pictures, no Flow / Veo credits)")
+    ap.add_argument("--engine", choices=["blueprint", "hybrid"], default="blueprint",
+                    help="blueprint (default): code-drawn, no pictures / Flow / Mac worker / Veo; hybrid: archived")
     ap.add_argument("--dry-run", action="store_true",
                     help="blueprint only: build the reel but record nothing (processed, blocked, queue)")
     a = ap.parse_args()
     blueprint_engine = a.engine == "blueprint"
     if a.dry_run and not blueprint_engine:
-        ap.error("--dry-run needs --engine blueprint (the hybrid engine queues and draws pictures)")
+        ap.error("--dry-run needs the blueprint engine (the hybrid engine queues and draws pictures)")
     if blueprint_engine and (a.flow or a.prepare):
-        ap.error("--flow / --prepare draw pictures: they belong to the hybrid engine")
+        ap.error("--flow / --prepare draw pictures: they need --engine hybrid")
     record = not (a.test_seconds or a.dry_run)  # may this run write processed / blocked / queue state
     if a.flow:
         import flow_queue
@@ -3451,7 +3484,7 @@ def main() -> None:
     (d / "beats.json").write_text(json.dumps(beats, ensure_ascii=False, indent=1))
     if a.test_seconds and (d / "plan.json").exists():
         (d / "plan.json").unlink()
-    p = plan(beats, d)
+    p = plan(beats, d, queue=not blueprint_engine)
     for n, clip in enumerate(p["clips"], 1):
         clip = add_hook(clip, beats, d)  # test cuts too: the 0-3 s headline is what we test
         ca, cz = _complete_span(clip["start_i"], clip["end_i"], beats)  # the hook's cut passes the gate too

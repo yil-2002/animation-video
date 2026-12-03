@@ -100,7 +100,8 @@ def main() -> None:
         if cover.exists():  # as a document too, so Instagram gets the full-quality file
             call("sendPhoto", "-F", f"chat_id={cid}", "-F", f"photo=@{cover}", "-F", "caption=Setka uchun muqova")
             call("sendDocument", "-F", f"chat_id={cid}", "-F", f"document=@{cover}")
-        head = f"{video.stem} · Hybrid Bashar 2.5D (style v{meta.get('style_v', '?')})"
+        head = (f"{video.stem} · Blueprint" if meta.get("composition") == "BlueprintReel"
+                else f"{video.stem} · Hybrid Bashar 2.5D (style v{meta.get('style_v', '?')})")
         if meta.get("shot_mix"):
             head += f"\nSahnalar: {meta['shot_mix']}"
         cap = (head + "\n\n" + meta.get("caption", "")
