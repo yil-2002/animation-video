@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 import run
 
 
@@ -126,3 +128,50 @@ def test_both_transcribers_get_the_religious_vocabulary():
     assert len(run.WHISPER_PROMPT) <= 896  # Groq refuses a longer prompt
     src = Path(run.__file__).read_text()
     assert "prompt=WHISPER_PROMPT" in src and "initial_prompt=WHISPER_PROMPT" in src
+
+
+# ---- regressions from dry run 47152117461
+def timed(*items):
+    return [{"text": t, "start": s, "end": e} for t, s, e in items]
+
+
+def test_the_clip_never_opens_on_the_tail_of_the_previous_sentence():
+    ws = timed(("ishni", 9.0, 9.6), ("tugatdi.", 9.6, 9.9), ("Bugun", 9.9, 10.6), ("havo", 10.6, 10.7))
+    texts = [w["text"] for w in ws]
+    assert run._skip_leftover(texts, ws, 1) == 2
+    clean = timed(("tamom.", 5.0, 5.5), ("Qarang.", 7.0, 7.4), ("Bu", 7.5, 7.8), ("gap", 7.8, 8.0))
+    assert run._skip_leftover([w["text"] for w in clean], clean, 1) == 1  # a real short sentence after a pause
+
+
+@pytest.mark.parametrize("bad,good", [("ʻozini", "oʻzini"), ("'ozini", "oʻzini"), ("ʻylab", "oʻylab"),
+                                      ("'ylab", "oʻylab"), ("‘Ylab,", "Oʻylab,"), ("ʻururlanmang", "gʻururlanmang"),
+                                      ("bo‘lsa", "boʻlsa"), ("g'ayrat", "gʻayrat"), ("maʼruza", "maʼruza"),
+                                      ("'sabr'", "'sabr'")])
+def test_a_lost_letter_before_the_apostrophe_is_restored(bad, good):
+    assert run._fix_token(bad) == good
+
+
+def test_a_word_cannot_jump_across_the_clip():
+    ws = timed(("katta", 2.7, 2.9), ("daraxtlar.", 3.0, 4.2), ("Bahor", 4.4, 4.9), ("kelib", 4.9, 5.2),
+               ("gullar", 5.4, 5.9), ("ochildi,", 5.9, 7.2), ("qushlar", 17.0, 17.3), ("uchdi,", 17.3, 19.6),
+               ("tamom.", 20.2, 20.5), ("Keyin", 20.5, 20.7), ("biz", 20.8, 21.4), ("qaytdik.", 21.8, 22.6))
+    raw = [w["text"] for w in ws]
+    raw[1], raw[8] = "bir", "daraxtlar."  # the model moved the word 17 s later and called everything restored
+    got = run._guard(raw, ws, restored=set(range(12)))
+    assert got[8].lower() == "tamom."
+    assert "daraxtlar." not in got[2:]
+
+
+def test_a_bulk_restored_claim_is_ignored():
+    assert run._credible_restored(set(range(56)), 73) == set()
+    assert run._credible_restored({3, 4}, 73) == {3, 4}
+
+
+def test_one_word_returned_twice_on_the_same_audio_is_shown_once():
+    beats = [{"words": [{"text": "daraxt", "startMs": 10520, "endMs": 11100}]},
+             {"words": [{"text": "daraxt,", "startMs": 10514, "endMs": 11354},
+                        {"text": "juda", "startMs": 11400, "endMs": 11600},
+                        {"text": "juda", "startMs": 11620, "endMs": 11900}]}]
+    assert run._drop_double_tokens(beats) == 1
+    words = [w for b in beats for w in b["words"]]
+    assert [w["text"] for w in words] == ["daraxt,", "juda", "juda"] and words[0]["endMs"] == 11354

@@ -23,3 +23,4 @@ Obsidian vault: shu `memory/` papkasini oching. Yangi sessiya: avval [[STATE]], 
 
 ## Qoida
 Bu fayllarga **hech qachon** API kalit, token, cookie, parol yozilmaydi (repo PUBLIC). Faqat kalit nomi yoki `<set>`.
+- [[RUNS/2026-12-03-blueprint-dryrun-47152117461]] — yangi katalog dry-run

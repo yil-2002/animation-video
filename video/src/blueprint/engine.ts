@@ -1,4 +1,4 @@
-// Motion Engine v2 (blueprint_2d): palette and frame-deterministic timing. Rules: .claude/skills/bashar-motion-director.
+// Motion Engine v2 (blueprint_2d): palette and frame-deterministic timing. Rules: .claude/skills/bashar-director.
 import { Easing, interpolate, spring } from "remotion";
 
 export const W = 1080;
@@ -19,9 +19,9 @@ export const C = {
 
 export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-/** 0..1 between two local frames, eased */
+/** 0..1 between two local frames, eased (a word that comes early still gives a one-frame ramp, never an error) */
 export const ramp = (frame: number, from: number, to: number, easing = Easing.inOut(Easing.cubic)): number =>
-  interpolate(frame, [from, to], [0, 1], { ...clamp, easing });
+  interpolate(frame, [from, Math.max(to, from + 1)], [0, 1], { ...clamp, easing });
 
 /** a settle with a small overshoot, starting at local frame `at` */
 export const pop = (frame: number, at: number, damping = 12): number =>

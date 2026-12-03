@@ -1,5 +1,6 @@
 // Layer 2: lamp glow with a soft flicker, a window's volumetric light cone and slow dust that only shows in light.
 import React from "react";
+import { noise2D } from "@remotion/noise";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { H, W, rnd } from "./engine";
 
@@ -12,8 +13,8 @@ const Dust: React.FC<{ x: number; y: number; w: number; h: number; count: number
     <>
       {Array.from({ length: count }, (_, i) => {
         const k = seed * 100 + i;
-        const px = x + rnd(k) * w + 14 * Math.sin(frame / (38 + 30 * rnd(k + 1)) + 6 * rnd(k + 2));
-        const py = y + ((rnd(k + 3) * h + frame * (0.12 + 0.2 * rnd(k + 4))) % h);
+        const px = x + rnd(k) * w + 22 * noise2D(`dx${k}`, frame / 90, 0);
+        const py = y + ((rnd(k + 3) * h + frame * (0.12 + 0.2 * rnd(k + 4))) % h) + 8 * noise2D(`dy${k}`, 0, frame / 70);
         const edge = Math.sin(Math.PI * ((py - y) / h)); // fades in and out, never pops
         return <circle key={i} cx={px} cy={py} r={1 + 1.6 * rnd(k + 5)} fill="#FFE3B0" opacity={0.34 * edge * (0.5 + 0.5 * rnd(k + 6))} />;
       })}
@@ -45,7 +46,7 @@ export const SceneLighting: React.FC<{ lamps?: Lamp[]; cones?: Cone[]; dust?: nu
           </linearGradient>
         </defs>
         {lamps.map((l, i) => {
-          const f = (l.flicker ?? 0) * Math.sin(frame / 2.3 + i) * Math.sin(frame / 7.1);
+          const f = (l.flicker ?? 0) * noise2D(`lamp${seed}-${i}`, frame / 6, 0) + 0.025 * noise2D(`air${seed}-${i}`, frame / 45, 0);
           return <circle key={i} cx={l.x} cy={l.y} r={l.r * swell} fill={`url(#lamp-${seed})`} opacity={((l.power ?? 0.6) + f) * swell} />;
         })}
         {cones.map((c, i) => {

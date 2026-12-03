@@ -101,3 +101,12 @@ updated: 2026-12-03
 - Katalogga 15 universal obyekt (`catalog/universal.ts`), har biriga `tags` — planner ma'noga qarab tanlaydi.
 - `weigh`/`pour` faqat nutqda savdo/o'lchov yoki mehmondorchilik so'zlari bo'lsa taklif qilinadi (`manifest.onlyForWords`): kod filtrlaydi, modelga ishonilmaydi.
 - Sinxron darsi: tiklangan arabcha iqtibos bir token erta tushsa, oxirgi so'zning lotincha aks-sadosi qolib, keyingi blokni oldinga suradi (`_absorb_echo`).
+
+### Individual Blueprint Motion Studio (2026-12-03) — shablon + katalog asosiy yo'l emas
+- Foydalanuvchi qarori: har ma'ruzaga noldan noyob sahnalar va obyektlar. Asosiy yo'l `/make-reel`; sahnalar `video/src/reels/<slug>/`.
+- Avtomatik konveyer (`run.py`/`reel.yml`, shablonli `blueprint`) kodda qoldi, `reel.yml` o'chiq.
+- Subtitr matni foydalanuvchi tasdiqlamaguncha render bo'lmaydi (`studio.py` matn hash'ini tekshiradi).
+- Reel papkalari git'ga kirmaydi (ma'ruza matni; repo ochiq). Faqat sun'iy `demo`.
+- QA: `qa_grid.mjs` (sahna boshiga 20/55/90 %, bitta varaq) + `check_svg_bounds.mjs`; bu `ffmpeg` da `drawtext` yo'q.
+- Subtitr darslari (dry-run 47152117461): model clip'ning katta qismini "restored" desa, qo'riqchi amalda o'chadi — endi bunday da'vo e'tiborga olinmaydi; so'z 4 s dan uzoqqa ko'chirilmaydi; qayta tartiblash faqat qisqa bo'lakda; ustma-ust tushgan takror token bitta; kesish oldingi gap qoldig'idan boshlanmaydi; so'z boshidagi apostrof — yo'qolgan "oʻ/gʻ".
+- Sababi to'liq isbotlanmagan (Whisper xom tokenlari saqlanmagan edi); endi spelling keshiga yoziladi.

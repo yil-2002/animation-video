@@ -388,10 +388,31 @@ _GLUED = re.compile(r"^(agar|lekin|chunki|ammo|demak|hatto|balki|yoki|ham|endi)"
                     r"(sizlar|siz|bizlar|biz|men|sen|ular|u|bu|shu)(\W*)$", re.I)
 
 
+_GH_STEMS = ("urur", "am", "azab", "aflat", "iybat", "ayrat", "oya", "alaba")  # gʻurur, gʻam, gʻazab ...
+
+
+def _fix_apostrophe(t: str) -> str:
+    """No Uzbek word starts with an apostrophe: "ʻozini" / "'ylab" lost (or swapped) the letter of oʻ / gʻ. The
+    other look-alike marks after o and g become the proper ʻ ("bo‘lsa" -> "boʻlsa")."""
+    m = re.match(r"^([(«\"]*)[ʻʼ'‘’`´]+([^\W\d_]{2,}.*)$", t, re.S)
+    if m and not re.search(r"['‘’`]\W*$", m.group(2)):  # a word in single quotes stays as it is
+        pre, rest = m.group(1), m.group(2)
+        low = rest.lower()
+        if low.startswith(_GH_STEMS):
+            head, tail = "gʻ", rest
+        else:
+            head, tail = "oʻ", rest[1:] if low.startswith("o") else rest
+        if rest[0].isupper():
+            head, tail = head[0].upper() + head[1:], tail.lower()
+        t = pre + head + tail
+    return re.sub(r"(?<=[OoGg])['‘’`´](?=[^\W\d_])", "ʻ", t)
+
+
 def _fix_token(t: str) -> str:
     """Deterministic last pass on one caption token: known mishearings, glued words, missing space after . ! ?"""
     if is_arabic(t):
         return t.replace("~", "").strip()
+    t = _fix_apostrophe(t)
     core = re.match(r"^(\W*)(.*?)(\W*)$", t, re.S)
     pre, word, post = core.group(1), core.group(2), core.group(3)
     low = word.lower()
@@ -559,7 +580,7 @@ def _reorder_ok(k: int, raw: list[str], ws: list[dict], restored: set[int]) -> b
         if (o in _VOCAB or any(len(v) >= 4 and o.startswith(v) for v in _VOCAB)) \
                 and not any(x.startswith(o[:4]) for x in new):
             return False
-    return b > a
+    return 0 < b - a < 8  # a re-ordering is local: never a licence to move words across the clip
 
 
 def _bigrams(texts: list[str], ws: list[dict]) -> list[str]:
@@ -671,10 +692,37 @@ def _protected(old: str) -> bool:
     return b in _VOCAB or any(len(v) >= 4 and b.startswith(v) for v in _VOCAB)
 
 
+TELEPORT_S, TELEPORT_NEAR = 4.0, 2  # a word heard this far away may not be written here
+
+
+def _teleported(new: str, k: int, ws: list[dict]) -> bool:
+    """The "correction" is a word Whisper heard somewhere else in the clip (seconds away), not at this time: moving
+    it here would show it long after (or before) it is spoken."""
+    import difflib
+
+    norm = lambda t: t.lower().translate(_APOS).replace(" ", "")  # noqa: E731
+    sim = lambda x, y: difflib.SequenceMatcher(None, x, y).ratio()  # noqa: E731
+    a = norm(new)
+    near = range(max(0, k - TELEPORT_NEAR), min(len(ws), k + TELEPORT_NEAR + 1))
+    if len(a) < 5 or "start" not in ws[k] or sim(a, norm(ws[k]["text"])) >= 0.5 \
+            or any(sim(a, norm(ws[j]["text"])) >= 0.6 for j in near):
+        return False
+    return any(abs(w["start"] - ws[k]["start"]) > TELEPORT_S and sim(a, norm(w["text"])) >= 0.85
+               for j, w in enumerate(ws) if j not in near)
+
+
+def _credible_restored(restored: set[int], n: int) -> set[int]:
+    """Restorations are exceptions. A model that calls a large part of the clip "restored" is only switching the
+    guard off, so none of its claims are taken."""
+    return set() if len(restored) > max(6, n // 3) else set(restored)
+
+
 def _checked(raw: list[str], ws: list[dict], restored: set[int], arabic: set[int], garbled: set[int]) -> list[str]:
     """Each correction accepted, or Whisper's own token where it would swap one real word for another."""
+    restored = _credible_restored(restored, len(ws))
     return [a if is_arabic(a) or a == "-"
-            or (k in garbled and not _protected(w["text"]))  # Whisper wrote a non-word: any restoration is fine
+            else w["text"] if _teleported(a, k, ws)
+            else a if (k in garbled and not _protected(w["text"]))  # Whisper wrote a non-word: any restoration is fine
             or (k in restored and (_restored_ok(a, w["text"]) or _reorder_ok(k, raw, ws, restored)))
             else _faithful(a, w["text"])
             for k, (a, w) in enumerate(zip(raw, ws))]
@@ -917,7 +965,8 @@ def correct_words(ws: list[dict], cache: Path, ref: str = "") -> tuple[list[str]
           flush=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
     print(f"spelling: {sum(is_arabic(t) for t in fixed)} Arabic words restored", flush=True)
-    cache.write_text(json.dumps({"raw": raw, "keys": sorted(keys), "restored": sorted(restored),
+    cache.write_text(json.dumps({"whisper": [w["text"] for w in ws], "raw": raw, "keys": sorted(keys),
+                                 "restored": sorted(restored),
                                  "arabic": sorted(arabic), "garbled": sorted(garbled),
                                  "first": ws[0]["start"], "v": SPELL_V},
                                 ensure_ascii=False))
@@ -3025,8 +3074,40 @@ class VoiceCut:
     t1: float
 
 
+def _skip_leftover(texts: list[str], ws: list[dict], i: int) -> int:
+    """Index to start the clip at: when one of the first two words only ends the previous sentence ("... tugatdi.
+    Bugun ..."), the word after it. texts / ws cover the whole lecture, i is the first word of the clip."""
+    for k in range(i, min(i + 2, len(ws) - 1)):
+        if not _SENT_END.search(texts[k].strip()):
+            continue
+        prev = i - 1
+        runs_on = prev >= 0 and (not _SENT_END.search(texts[prev].strip()) or ws[i]["start"] - ws[prev]["end"] < 0.25)
+        return k + 1 if runs_on or texts[i].lstrip("«\"(")[:1].islower() else i
+    return i
+
+
+def _drop_double_tokens(out_beats: list[dict]) -> int:
+    """Whisper sometimes returns one spoken word twice with overlapping times ("daraxt daraxt,"): one caption word
+    stays. A real repetition is spoken one after the other, so its times do not overlap."""
+    norm = lambda t: re.sub(r"\W", "", t.lower().translate(_APOS))  # noqa: E731
+    prev, dropped = None, 0
+    for b in out_beats:
+        kept = []
+        for w in b["words"]:
+            if prev is not None and norm(w["text"]) == norm(prev["text"]):
+                overlap = min(prev["endMs"], w["endMs"]) - max(prev["startMs"], w["startMs"])
+                if overlap > 0.5 * max(1, min(prev["endMs"] - prev["startMs"], w["endMs"] - w["startMs"])):
+                    prev["text"], prev["endMs"] = w["text"], max(prev["endMs"], w["endMs"])  # keep its punctuation
+                    dropped += 1
+                    continue
+            kept.append(w)
+            prev = w
+        b["words"] = kept
+    return dropped
+
+
 def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
-              assets: dict[int, str] | None = None) -> VoiceCut:
+              assets: dict[int, str] | None = None, spelling: bool = True) -> VoiceCut:
     """Cut the clip out of the lecture (sentence edges, pauses removed, cleaned to -14 LUFS) and time its words."""
     b0, b1 = beats[clip["start_i"]], beats[clip["end_i"]]
 
@@ -3055,7 +3136,8 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
     outro = CFG.get("outro_s", 0)  # 0: no brand card – the reel ends on the last picture + CTA and loops
     # word-for-word spelling fix of the whole clip (covers the cold-open too: it lies inside the clip)
     w_first = b0["w0"]
-    got = correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json", reference_text(v["id"]))
+    got = (correct_words(words[w_first: b1["w1"] + 1], WORK / v["id"] / f"spelling_{n}.json", reference_text(v["id"]))
+           if spelling else None)  # the studio's words are already proofread
     spell = (got[0], got[1], w_first) if got else None
     # start on a sentence start, word-exact: Whisper often leaves out the full stop between phrases, so the first
     # phrase can open with the tail of the previous sentence ("tavakkulihi. Agar sizlar..."). Within the first
@@ -3074,6 +3156,17 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
                     t0 = max(t0, words[k - 1]["end"] + 0.03)
                     print(f"clip: start moved to '{t}' (sentence start)", flush=True)
                     break
+
+    # never open on the tail of the previous sentence
+    if not clip.get("cold_open"):
+        texts = [w["text"] for w in words]
+        if spell:
+            texts[spell[2]: spell[2] + len(spell[0])] = spell[0]
+        first = next((k for k in range(b0["w0"], b1["w1"] + 1) if words[k]["start"] >= word_start), b0["w0"])
+        if (k := _skip_leftover(texts, words, first)) > first:
+            word_start = words[k]["start"] - 0.03
+            t0 = max(t0, words[k - 1]["end"] + 0.03)
+            print(f"clip: leftover of the previous sentence cut ({k - first} words)", flush=True)
 
     # blocks of the lecture played in order: [cold-open teaser] + the clip itself
     blocks = []
@@ -3155,6 +3248,9 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
         snap_word_starts(mp3, 0.0, dur, out_beats)
     except Exception as e:  # noqa: BLE001 – Whisper timings are still fine
         print("snap skipped:", e, flush=True)
+    if dropped := _drop_double_tokens(out_beats):
+        print(f"captions: {dropped} doubled tokens removed", flush=True)
+    out_beats = [b for b in out_beats if b["words"]]
     # what keep.py seals after a successful run: the lecture span this reel was cut from
     (mp3.parent / "cut.json").write_text(json.dumps(
         {"vid": v["id"], "clip_id": clip_id, "t0": t0, "t1": t1, "pieces": pieces,

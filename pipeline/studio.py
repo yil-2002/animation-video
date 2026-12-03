@@ -1,0 +1,190 @@
+"""The deterministic half of /make-reel (Individual Blueprint Motion Studio). No model is called here: Claude
+proofreads the words and writes the scenes; this script transcribes, cuts the voice, guards the approval and renders.
+
+    studio.py transcribe <audio file | lecture id> --slug S [--model large-v3] [--start s --end s]
+    studio.py cut S --from W --to W [--fixes fixes.json] [--key 3,17]
+    studio.py text S --fixes fixes.json          correct words of reel.json (approval is withdrawn)
+    studio.py approve S                          only after the user confirmed the shown text
+    studio.py render S
+
+fixes.json: {"12": "oʻzini", "13": "-"}  ("-" joins the token to the one before). `transcribe` / `cut` number the
+tokens of the lecture, `text` the words of reel.json. Everything with lecture text stays in git-ignored folders.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import policy
+import run
+
+REELS = run.ROOT / "video" / "src" / "reels"
+STUDIO = run.WORK / "studio"
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+
+
+def check_slug(slug: str) -> str:
+    if not SLUG.match(slug) or slug == "demo":
+        sys.exit('slug: small letters, digits and "-" (not "demo")')
+    return slug
+
+
+def approval_hash(reel: dict) -> str:
+    return hashlib.sha256(json.dumps([w["text"] for w in reel["words"]], ensure_ascii=False).encode()).hexdigest()
+
+
+def is_approved(reel: dict) -> bool:
+    return reel.get("approved") == approval_hash(reel)
+
+
+def apply_fixes(words: list[dict], fixes: dict[str, str]) -> list[dict]:
+    """Token texts replaced by number; timestamps stay where the transcription put them."""
+    out = [dict(w) for w in words]
+    for key, text in fixes.items():
+        k = int(key)
+        if not 0 <= k < len(out) or not str(text).strip():
+            sys.exit(f"fixes: token {key} does not exist or its text is empty")
+        out[k]["text"] = str(text).strip()
+    for w in out:
+        if w["text"] != "-":
+            w["text"] = run._fix_apostrophe(w["text"])
+    return out
+
+
+def clip_beats(words: list[dict], first: int, last: int) -> list[dict]:
+    """Phrases of words[first..last] only, still pointing into the whole lecture."""
+    beats = run.make_beats(words[first: last + 1])
+    return [dict(b, w0=b["w0"] + first, w1=b["w1"] + first) for b in beats]
+
+
+def numbered(words: list[str], per_line: int = 8) -> str:
+    return "\n".join("  ".join(f"{k}:{words[k]}" for k in range(i, min(i + per_line, len(words))))
+                     for i in range(0, len(words), per_line))
+
+
+def transcribe(a: argparse.Namespace) -> None:
+    d = STUDIO / check_slug(a.slug)
+    d.mkdir(parents=True, exist_ok=True)
+    src = Path(a.source)
+    if not src.is_file():
+        if policy.is_blocked(a.source):
+            sys.exit("this lecture is on the blocked list")
+        src = run.WORK / a.source / "audio.mp3"
+        if not src.is_file():
+            sys.exit(f"no audio at {src} - fetch the stock first: python pipeline/stock.py pull 1")
+    audio = d / "audio.mp3"
+    span = (["-ss", str(a.start)] if a.start else []) + (["-to", str(a.end)] if a.end else [])
+    run.sh("ffmpeg", "-y", "-loglevel", "error", *span, "-i", str(src), "-vn", "-ac", "1", "-b:a", "96k", str(audio))
+    (d / "words.json").unlink(missing_ok=True)
+    if os.environ.get("GROQ_API_KEY"):
+        words = run.transcribe_groq(audio, d)
+    else:
+        run.CFG["local_whisper_model"] = a.model or run.CFG["local_whisper_model"]
+        words = run.transcribe_local(audio)
+    (d / "words.json").write_text(json.dumps(words, ensure_ascii=False))
+    for b in run.make_beats(words):
+        print(f"[{b['start']:7.2f}] " + "  ".join(f"{k}:{words[k]['text']}" for k in range(b["w0"], b["w1"] + 1)))
+    print(f"studio: {len(words)} tokens -> {d / 'words.json'}")
+
+
+def cut(a: argparse.Namespace) -> None:
+    slug = check_slug(a.slug)
+    d = STUDIO / slug
+    words = json.loads((d / "words.json").read_text())
+    words = apply_fixes(words, json.loads(Path(a.fixes).read_text()) if a.fixes else {})
+    if not 0 <= a.first < a.last < len(words):
+        sys.exit(f"--from / --to must lie in 0..{len(words) - 1}")
+    for k in (int(x) for x in (a.key or "").split(",") if x):
+        words[k]["key"] = True
+    beats = clip_beats(words, a.first, a.last)
+    clip = {"start_i": 0, "end_i": len(beats) - 1, "beats": [{"i": b["i"]} for b in beats]}
+    run.WORK.joinpath(slug).mkdir(parents=True, exist_ok=True)
+    voice_cut = run.cut_voice({"id": slug}, d / "audio.mp3", words, beats, clip, 1, spelling=False)
+    shown = [{k: w[k] for k in ("text", "startMs", "endMs", "highlight")}
+             for b in voice_cut.out_beats for w in b["words"]]
+    voice = f"clips/{voice_cut.clip_id}/voice.mp3"
+    mp3 = run.PUBLIC / voice
+    total = max(voice_cut.dur + voice_cut.outro, shown[-1]["endMs"] / 1000 + 1.6)
+    run.end_on_silence(mp3, shown[-1]["endMs"] / 1000, total)
+    reel = {"slug": slug, "durationS": round(total, 3), "channel": run.CFG.get("handle", "").lstrip("@"),
+            "voice": voice, "voiceLufs": run._lufs(mp3), "words": shown, "scenes": [{"startWord": 0}]}
+    out = REELS / slug
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "reel.json").write_text(json.dumps(reel, ensure_ascii=False, indent=1))
+    show(reel)
+
+
+def show(reel: dict) -> None:
+    print(f"\nSUBTITR ({reel['durationS']:.1f} s, {reel['voiceLufs']} LUFS):")
+    print(" ".join(w["text"] for w in reel["words"]))
+    print("\n" + numbered([w["text"] for w in reel["words"]]))
+
+
+def load(slug: str) -> tuple[Path, dict]:
+    path = REELS / check_slug(slug) / "reel.json"
+    return path, json.loads(path.read_text())
+
+
+def text(a: argparse.Namespace) -> None:
+    path, reel = load(a.slug)
+    reel["words"] = apply_fixes(reel["words"], json.loads(Path(a.fixes).read_text()))
+    reel["words"] = [w for w in reel["words"] if w["text"] != "-"]
+    reel.pop("approved", None)
+    path.write_text(json.dumps(reel, ensure_ascii=False, indent=1))
+    show(reel)
+
+
+def approve(a: argparse.Namespace) -> None:
+    path, reel = load(a.slug)
+    reel["approved"] = approval_hash(reel)
+    path.write_text(json.dumps(reel, ensure_ascii=False, indent=1))
+    print("studio: subtitle text approved")
+
+
+def render(a: argparse.Namespace) -> None:
+    _, reel = load(a.slug)
+    if not is_approved(reel):
+        sys.exit("studio: the subtitle text is not approved (or changed since) - show it to the user first")
+    if not (REELS / a.slug / "index.tsx").is_file():
+        sys.exit(f"studio: write the scenes and {REELS / a.slug / 'index.tsx'} first")
+    video = run.ROOT / "video"
+    subprocess.run(["node", "scripts/check_svg_bounds.mjs", f"src/reels/{a.slug}"], cwd=video, check=True)
+    subprocess.run(["npx", "tsc", "--noEmit"], cwd=video, check=True)
+    # x264 "veryfast" at CRF 18 and the Metal GL backend: quick on Apple Silicon (hardware encoding ignores CRF)
+    subprocess.run(["npx", "remotion", "render", "src/studio/index.tsx", a.slug, f"out/{a.slug}.mp4", "--crf=18",
+                    "--x264-preset=veryfast", "--gl=angle"], cwd=video, check=True)
+    print(f"studio: {video / 'out' / (a.slug + '.mp4')}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+    t = sub.add_parser("transcribe")
+    t.add_argument("source")
+    t.add_argument("--slug", required=True)
+    t.add_argument("--model")
+    t.add_argument("--start", type=float)
+    t.add_argument("--end", type=float)
+    c = sub.add_parser("cut")
+    c.add_argument("slug")
+    c.add_argument("--from", dest="first", type=int, required=True)
+    c.add_argument("--to", dest="last", type=int, required=True)
+    c.add_argument("--fixes")
+    c.add_argument("--key")
+    x = sub.add_parser("text")
+    x.add_argument("slug")
+    x.add_argument("--fixes", required=True)
+    for name in ("approve", "render"):
+        sub.add_parser(name).add_argument("slug")
+    a = ap.parse_args(argv)
+    {"transcribe": transcribe, "cut": cut, "text": text, "approve": approve, "render": render}[a.command](a)
+
+
+if __name__ == "__main__":
+    main()

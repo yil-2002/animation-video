@@ -1,0 +1,17 @@
+{
+  "slug": "demo",
+  "durationS": 7.5,
+  "channel": "demo",
+  "voice": "",
+  "words": [
+    { "text": "Bu", "startMs": 200, "endMs": 450 },
+    { "text": "studiya", "startMs": 450, "endMs": 1100 },
+    { "text": "uchun", "startMs": 1100, "endMs": 1500 },
+    { "text": "namuna", "startMs": 1500, "endMs": 2200, "highlight": true },
+    { "text": "matn.", "startMs": 2200, "endMs": 2900 },
+    { "text": "Chiziq", "startMs": 3600, "endMs": 4200 },
+    { "text": "yorugʻlikka", "startMs": 4200, "endMs": 5200, "highlight": true },
+    { "text": "aylanadi.", "startMs": 5200, "endMs": 6200 }
+  ],
+  "scenes": [{ "startWord": 0 }, { "startWord": 5 }]
+}

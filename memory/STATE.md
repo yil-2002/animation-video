@@ -8,32 +8,30 @@ Bog'liq: [[DECISIONS]], [[STYLE_DNA]], [[INDEX]].
 
 ## Repo
 - `~/siroat-flow/animation-video` (GitHub `yil-2002/animation-video`, **PUBLIC**), branch `main`.
-- Lokal `main` `origin/main` (`2e2dd54`) dan oldinda, **push qilinmagan**: `cf5be74`, `7e6a527` va "blueprint default" commit'i.
+- Lokal commit'lar **push qilinmagan** (`cf5be74` dan "motion studio" commit'igacha); `origin/main` da yangi `stock` commit'i bor.
 - Commit'ga qo'shilmaydi: `hybrid_25d/make_source.py`, `hybrid_25d/prepare_demo.py`, `memory/.obsidian/`.
 - Lokal (push qilinmaydi, ma'ruza matni bor): `feat/blueprint-engine`, `backup/blueprint-engine-presquash`, `work/storyboard/nis.private.storyboard.json`.
-- Tekshiruv: `pytest` 167, `npm test` 13, `tsc`, `actionlint`, `vault.sh check` toza.
+- Tekshiruv: `pytest` 185, `npm test` 16, `tsc`, `vault.sh check` toza.
 
-## Pipeline
-- **Yagona dvigatel `blueprint`** (`run.py` va `reel.yml` standarti): kod chizadi, 0 Flow krediti, Mac worker'siz.
-- `hybrid` arxivda: faqat `--engine hybrid` / `reel.yml` `engine=hybrid`.
-- Katalog: 15 universal obyekt + eskilari; `weigh`/`pour` faqat mavzusi mos bo'lsa. Kontakt-varaq: `cd video && npx remotion still src/blueprint/index.tsx CatalogSheet out/catalog.png`.
-- Subtitr: Whisper prompti (Groq + lokal) boyitildi; arabcha aks-sado tokeni arabcha blokda qoladi.
+## Arxitektura: Individual Blueprint Motion Studio
+- `/make-reel <audio_yoki_id>`: `pipeline/studio.py` → majburiy matn tasdig'i → `scene-coder` (parallel) → `qa_grid` + `visual-qa` → render.
+- SDK `video/src/blueprint/`, studiya `video/src/studio/`, reel papkalari `video/src/reels/` (git'da faqat `demo`).
+- Skills: `bashar-director`, `svg-craft`, `foley-audio`. Hook: `.claude/hooks/check_reel.py` (yangi sessiyada ishlaydi).
+- Avtomatik shablonli konveyer saqlangan, ishlatilmaydi.
 
 ## Production TO'XTATILGAN
-- `reel.yml`: `disabled_manually`. Mac `com.siroat.flowworker`: disabled (endi kerak emas). `acc1` Flow krediti: 1020.
-- `stock.yml` jadval bo'yicha ishlayveradi (push'dan oldin `git fetch`).
-- `flow-jobs` dagi sinov ishi o'chirildi.
+- `reel.yml`: `disabled_manually`. Mac `com.siroat.flowworker`: disabled. `acc1` Flow krediti: 1020. `stock.yml` ishlaydi.
 
 ## Ochiq muammolar
-- Yangi katalog va Whisper prompti hali real Gemini/Groq run'ida sinalmagan (kesh bo'lsa eski transkript ishlatiladi).
-- `blueprint` da muqova (cover) va hook sarlavhasi yo'q.
-- `reveal-hide` / `part-reveal` / `pile-block` dagi yashik (crate) har mavzuda bir xil.
-- Project CLAUDE.md jadvali eskirgan (`HybridBasharReel`, Veo).
+- `/make-reel` hali real ma'ruzada sinalmagan (faqat sun'iy ovozda: kesish, tasdiq, render).
+- Lokalda `GROQ_API_KEY` `<missing>`: transkripsiya faster-whisper `large-v3` (birinchi marta ~3 GB, sekin).
+- Lokalda ma'ruza audiosi yo'q: id bilan ishlatishdan oldin `python pipeline/stock.py pull 1`.
+- `vtracer` binari yo'q (kerak bo'lsa `uv run --with vtracer`).
 
 ## Kalitlar (faqat nom)
 - `GEMINI_API_KEYS`, `GROQ_API_KEY`, Kaggle, `VAULT_KEY`, Telegram token: GitHub secret `<set>`; lokalda Gemini/Groq `<missing>`.
 
 ## Keyingi 3 ta aniq vazifa
-1. Foydalanuvchi katalogni tasdiqlasa: bitta toza `blueprint` dry-run (`dryrun/blueprint`), so'ng artifact va branch'ni o'chirish.
-2. Dry-run videosi tasdiqlansa: `main` ni push qilish.
-3. Alohida buyruq bilan: `gh workflow enable reel.yml`.
+1. Yangi sessiyada `/make-reel` ni bitta real ma'ruzada sinash va videoni foydalanuvchi baholashi.
+2. Tasdiqlansa: lokal commit'larni `origin/main` ustiga bitta qilib siqish (zaxira branch; tarixda ma'ruza ID va so'zlari tekshiriladi), push.
+3. Alohida buyruq bilan: `reel.yml` taqdiri (o'chiq qoladi yoki qayta yoqiladi).

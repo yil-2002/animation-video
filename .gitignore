@@ -22,3 +22,7 @@ video/public/test/
 # Obsidian: ochiq tablar / workspace holati
 .obsidian/workspace*.json
 memory/.obsidian/workspace*.json
+
+# studio reels hold the lecture's own words: local only (the repo is public). "demo" has synthetic text.
+/video/src/reels/*/
+!/video/src/reels/demo/
