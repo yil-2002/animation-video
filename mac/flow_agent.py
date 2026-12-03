@@ -200,8 +200,23 @@ async def open_project(page, pid: str) -> list[dict]:
     return parse_media(body)
 
 
+async def ensure_agent(page) -> None:
+    """Flow UI 2026-12-03: the chat opens as a plain prompt box; "Flow Agent" is a toggle (off by default, may reset
+    on a reload). Without it there is no "Agent settings" and a numbered batch is drawn as one prompt."""
+    toggle = page.get_by_role("button", name="Flow Agent", exact=True)
+    if await toggle.count() and await toggle.last.get_attribute("aria-pressed") == "false":
+        await toggle.last.click()
+        await page.wait_for_timeout(1500)
+        if await toggle.last.get_attribute("aria-pressed") == "false":
+            raise RuntimeError("Flow Agent mode did not switch on")
+
+
 async def set_agent_settings(page) -> None:
-    await page.get_by_role("button", name="Settings").last.click()
+    await ensure_agent(page)
+    button = page.get_by_role("button", name="Agent settings", exact=True)
+    if not await button.count():  # older UI: one settings button
+        button = page.get_by_role("button", name="Settings")
+    await button.last.click()
     await page.get_by_text("Never", exact=True).click()
     sub = page.get_by_text("Image defaults", exact=True)
     if await sub.count():
@@ -292,6 +307,7 @@ PROFILE = ""
 
 async def send_and_wait(page, message: str, expect: int) -> int:
     """Send one Agent message, wait until `expect` new tiles appear (or the batch stalls). Returns new tiles."""
+    await ensure_agent(page)
     before = set(await page.evaluate(TILE_IDS))
     box = page.locator("div[role=textbox][contenteditable=true]").last
     await box.click()
