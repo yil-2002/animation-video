@@ -1,0 +1,534 @@
+{
+ "audioSrc": "clips/nis-QXcKpNU_1/voice.mp3",
+ "durationMs": 36401,
+ "brand": "siroat_eshigi",
+ "scenes": [
+  {
+   "startMs": 0,
+   "endMs": 2933,
+   "act": 1,
+   "shotType": "wide_establishing",
+   "bg": "clips/nis-QXcKpNU_1/b10000.jpg",
+   "fx": "rain",
+   "transition": "cut",
+   "seed": 0,
+   "zoom": 1.0,
+   "take": 0
+  },
+  {
+   "startMs": 2933,
+   "endMs": 5366,
+   "act": 1,
+   "shotType": "macro_detail",
+   "bg": "clips/nis-QXcKpNU_1/b10001.jpg",
+   "fx": "rain",
+   "transition": "cut",
+   "seed": 1,
+   "zoom": 1.0,
+   "take": 0
+  },
+  {
+   "startMs": 5366,
+   "endMs": 8299,
+   "act": 1,
+   "shotType": "wide_establishing",
+   "bg": "clips/nis-QXcKpNU_1/b10000.jpg",
+   "fx": "rain",
+   "transition": "cut",
+   "seed": 2,
+   "zoom": 1.0,
+   "take": 1
+  },
+  {
+   "startMs": 8299,
+   "endMs": 10732,
+   "act": 1,
+   "shotType": "macro_detail",
+   "bg": "clips/nis-QXcKpNU_1/b10001.jpg",
+   "fx": "rain",
+   "transition": "cut",
+   "seed": 3,
+   "zoom": 1.0,
+   "take": 1
+  },
+  {
+   "startMs": 10732,
+   "endMs": 13665,
+   "act": 1,
+   "shotType": "wide_establishing",
+   "bg": "clips/nis-QXcKpNU_1/b10000.jpg",
+   "fx": "rain",
+   "transition": "cut",
+   "seed": 4,
+   "zoom": 1.0,
+   "take": 2
+  },
+  {
+   "startMs": 13665,
+   "endMs": 16099,
+   "act": 1,
+   "shotType": "macro_detail",
+   "bg": "clips/nis-QXcKpNU_1/b10001.jpg",
+   "fx": "rain",
+   "transition": "cut",
+   "seed": 5,
+   "zoom": 1.0,
+   "take": 2
+  },
+  {
+   "startMs": 16099,
+   "endMs": 18667,
+   "act": 2,
+   "shotType": "side_profile_rim",
+   "bg": "clips/nis-QXcKpNU_1/b10002.jpg",
+   "fx": "dust",
+   "transition": "fade",
+   "seed": 6,
+   "zoom": 1.0,
+   "take": 0
+  },
+  {
+   "startMs": 18667,
+   "endMs": 21735,
+   "act": 2,
+   "shotType": "low_angle_footsteps",
+   "bg": "clips/nis-QXcKpNU_1/b10003.jpg",
+   "fx": "dust",
+   "transition": "cut",
+   "seed": 7,
+   "zoom": 1.0,
+   "take": 0
+  },
+  {
+   "startMs": 21735,
+   "endMs": 24554,
+   "act": 2,
+   "shotType": "side_profile_rim",
+   "bg": "clips/nis-QXcKpNU_1/b10002.jpg",
+   "fx": "dust",
+   "transition": "cut",
+   "seed": 8,
+   "zoom": 1.0,
+   "take": 1
+  },
+  {
+   "startMs": 24554,
+   "endMs": 27378,
+   "act": 3,
+   "shotType": "over_shoulder_horizon",
+   "bg": "clips/nis-QXcKpNU_1/b10004.jpg",
+   "fx": "dust",
+   "transition": "fade",
+   "seed": 9,
+   "zoom": 1.0,
+   "take": 0
+  },
+  {
+   "startMs": 27378,
+   "endMs": 29702,
+   "act": 3,
+   "shotType": "wide_establishing",
+   "bg": "clips/nis-QXcKpNU_1/b10005.jpg",
+   "fx": "dust",
+   "transition": "cut",
+   "seed": 10,
+   "zoom": 1.0,
+   "take": 0
+  },
+  {
+   "startMs": 29702,
+   "endMs": 32526,
+   "act": 3,
+   "shotType": "over_shoulder_horizon",
+   "bg": "clips/nis-QXcKpNU_1/b10004.jpg",
+   "fx": "dust",
+   "transition": "cut",
+   "seed": 11,
+   "zoom": 1.0,
+   "take": 1
+  },
+  {
+   "startMs": 32526,
+   "endMs": 36401,
+   "act": 3,
+   "shotType": "wide_establishing",
+   "bg": "clips/nis-QXcKpNU_1/b10005.jpg",
+   "fx": "dust",
+   "transition": "cut",
+   "seed": 12,
+   "zoom": 1.0,
+   "take": 1
+  }
+ ],
+ "words": [
+  {
+   "text": "Yaʼni,",
+   "startMs": 180,
+   "endMs": 500,
+   "highlight": false
+  },
+  {
+   "text": "bitta",
+   "startMs": 500,
+   "endMs": 760,
+   "highlight": false
+  },
+  {
+   "text": "narsa",
+   "startMs": 760,
+   "endMs": 1180,
+   "highlight": false
+  },
+  {
+   "text": "ikkinchi",
+   "startMs": 1180,
+   "endMs": 1760,
+   "highlight": false
+  },
+  {
+   "text": "narsani",
+   "startMs": 1760,
+   "endMs": 2060,
+   "highlight": false
+  },
+  {
+   "text": "unuttirib",
+   "startMs": 2060,
+   "endMs": 2400,
+   "highlight": false
+  },
+  {
+   "text": "qoʻyadi.",
+   "startMs": 2400,
+   "endMs": 2999,
+   "highlight": false
+  },
+  {
+   "text": "Bir",
+   "startMs": 2999,
+   "endMs": 3159,
+   "highlight": false
+  },
+  {
+   "text": "narsa,",
+   "startMs": 3159,
+   "endMs": 3799,
+   "highlight": false
+  },
+  {
+   "text": "boshqa",
+   "startMs": 3799,
+   "endMs": 3919,
+   "highlight": false
+  },
+  {
+   "text": "narsani",
+   "startMs": 3919,
+   "endMs": 4219,
+   "highlight": false
+  },
+  {
+   "text": "unuttirib",
+   "startMs": 4219,
+   "endMs": 4599,
+   "highlight": false
+  },
+  {
+   "text": "qoʻyadi.",
+   "startMs": 4599,
+   "endMs": 4959,
+   "highlight": false
+  },
+  {
+   "text": "Shuning",
+   "startMs": 5079,
+   "endMs": 5622,
+   "highlight": false
+  },
+  {
+   "text": "uchun,",
+   "startMs": 5622,
+   "endMs": 6449,
+   "highlight": false
+  },
+  {
+   "text": "siz",
+   "startMs": 6449,
+   "endMs": 6709,
+   "highlight": false
+  },
+  {
+   "text": "musulmon",
+   "startMs": 6709,
+   "endMs": 7249,
+   "highlight": true
+  },
+  {
+   "text": "sifatida",
+   "startMs": 7249,
+   "endMs": 7849,
+   "highlight": false
+  },
+  {
+   "text": "savdoyingiz,",
+   "startMs": 7849,
+   "endMs": 9569,
+   "highlight": false
+  },
+  {
+   "text": "doʻkoningiz,",
+   "startMs": 9569,
+   "endMs": 11409,
+   "highlight": false
+  },
+  {
+   "text": "suhbatlaringiz,",
+   "startMs": 11409,
+   "endMs": 12829,
+   "highlight": false
+  },
+  {
+   "text": "kayf",
+   "startMs": 12829,
+   "endMs": 13049,
+   "highlight": false
+  },
+  {
+   "text": "safoyingiz,",
+   "startMs": 13049,
+   "endMs": 13789,
+   "highlight": false
+  },
+  {
+   "text": "xullas",
+   "startMs": 13789,
+   "endMs": 14169,
+   "highlight": false
+  },
+  {
+   "text": "qaysidir",
+   "startMs": 14169,
+   "endMs": 15069,
+   "highlight": false
+  },
+  {
+   "text": "narsalaringiz,",
+   "startMs": 15069,
+   "endMs": 15909,
+   "highlight": false
+  },
+  {
+   "text": "sizni",
+   "startMs": 16190,
+   "endMs": 16869,
+   "highlight": false
+  },
+  {
+   "text": "Alloh",
+   "startMs": 16869,
+   "endMs": 17809,
+   "highlight": false
+  },
+  {
+   "text": "kuzatib",
+   "startMs": 17809,
+   "endMs": 18109,
+   "highlight": false
+  },
+  {
+   "text": "turganligidan",
+   "startMs": 18109,
+   "endMs": 19089,
+   "highlight": false
+  },
+  {
+   "text": "unutdirib",
+   "startMs": 19089,
+   "endMs": 19649,
+   "highlight": false
+  },
+  {
+   "text": "qoʻygan",
+   "startMs": 19649,
+   "endMs": 19929,
+   "highlight": false
+  },
+  {
+   "text": "boʻlsa,",
+   "startMs": 19929,
+   "endMs": 21309,
+   "highlight": false
+  },
+  {
+   "text": "bu",
+   "startMs": 21309,
+   "endMs": 21529,
+   "highlight": false
+  },
+  {
+   "text": "siz",
+   "startMs": 21529,
+   "endMs": 21849,
+   "highlight": false
+  },
+  {
+   "text": "uchun",
+   "startMs": 21849,
+   "endMs": 22169,
+   "highlight": false
+  },
+  {
+   "text": "xavfli",
+   "startMs": 22169,
+   "endMs": 22669,
+   "highlight": false
+  },
+  {
+   "text": "holat.",
+   "startMs": 22669,
+   "endMs": 23229,
+   "highlight": false
+  },
+  {
+   "text": "Qaytaramiz,",
+   "startMs": 23369,
+   "endMs": 24604,
+   "highlight": false
+  },
+  {
+   "text": "savdoyingiz,",
+   "startMs": 24604,
+   "endMs": 25464,
+   "highlight": false
+  },
+  {
+   "text": "suhbatlaringiz,",
+   "startMs": 25464,
+   "endMs": 26404,
+   "highlight": false
+  },
+  {
+   "text": "kayf-safoyingiz,",
+   "startMs": 26404,
+   "endMs": 27284,
+   "highlight": false
+  },
+  {
+   "text": "huzur",
+   "startMs": 27284,
+   "endMs": 27564,
+   "highlight": false
+  },
+  {
+   "text": "halovatingiz,",
+   "startMs": 27564,
+   "endMs": 28704,
+   "highlight": false
+  },
+  {
+   "text": "hobbilaringiz.",
+   "startMs": 28704,
+   "endMs": 29704,
+   "highlight": false
+  },
+  {
+   "text": "Alloh",
+   "startMs": 29950,
+   "endMs": 30321,
+   "highlight": false
+  },
+  {
+   "text": "sizni",
+   "startMs": 30321,
+   "endMs": 30561,
+   "highlight": false
+  },
+  {
+   "text": "kuzatib",
+   "startMs": 30561,
+   "endMs": 30841,
+   "highlight": false
+  },
+  {
+   "text": "turganligini",
+   "startMs": 30841,
+   "endMs": 31481,
+   "highlight": false
+  },
+  {
+   "text": "esdan",
+   "startMs": 31481,
+   "endMs": 31741,
+   "highlight": false
+  },
+  {
+   "text": "chiqar",
+   "startMs": 31741,
+   "endMs": 32021,
+   "highlight": false
+  },
+  {
+   "text": "yuborib",
+   "startMs": 32021,
+   "endMs": 32261,
+   "highlight": false
+  },
+  {
+   "text": "qoʻydimi?",
+   "startMs": 32261,
+   "endMs": 32681,
+   "highlight": false
+  },
+  {
+   "text": "Bu,",
+   "startMs": 32681,
+   "endMs": 33641,
+   "highlight": false
+  },
+  {
+   "text": "juda",
+   "startMs": 33641,
+   "endMs": 33881,
+   "highlight": false
+  },
+  {
+   "text": "ham",
+   "startMs": 33881,
+   "endMs": 34054,
+   "highlight": false
+  },
+  {
+   "text": "xavfli",
+   "startMs": 34054,
+   "endMs": 34401,
+   "highlight": false
+  },
+  {
+   "text": "holat.",
+   "startMs": 34401,
+   "endMs": 34801,
+   "highlight": false
+  }
+ ],
+ "hook": {
+  "text": "Dunyo tashvishlari Allohni unutdirib qo'ygan bo'lsa?",
+  "ms": 3000
+ },
+ "cover": {
+  "title": "Dunyoviy ishlar chalg'itganda",
+  "speaker": "Abdulloh domla"
+ },
+ "_meta": {
+  "source": "https://www.youtube.com/watch?v=nis-QXcKpNU",
+  "t0": 162.36,
+  "t1": 201.43,
+  "title": "Dunyo tashvishlari Allohni unutdirib qo'ygan bo'lsa?",
+  "caption": "Dunyo ishlariga bunchalik berilib ketishimiz o'zi oxiratimizni unutishga olib kelayotganini sezmay qolyapmiz.\nIshlarimiz, rizqimiz va huzur-halovatimiz deb yura turib, eng muhim Zotni esdan chiqarib qo'yish eng katta xavfdir.\nShu gapga muhtoj insonga yuboring. O'zingiz uchun saqlab qo'ying.\n#abdullohdomla #dunyotashvishlari #ogohlantirish #oxirat #islomiyvideolar",
+  "cold_open": [],
+  "hook_frame": false,
+  "shot_mix": "journey_walk:1,dua_light:1,parallax_contemplation:1",
+  "cover_style": "scene0",
+  "style_v": 9,
+  "composition": "HybridBasharReel"
+ }
+}
