@@ -23,8 +23,9 @@ Bog'liq: [[DECISIONS]], [[STYLE_DNA]], [[INDEX]].
 - `stock.yml` jadval bo'yicha ishlayveradi.
 
 ## Ochiq muammolar
-- Yangi subtitr qo'riqchisi (so'z tekshiruvi) faqat testda sinalgan, haqiqiy model bilan hali emas.
-- `flow_agent` Flow sozlamasida "Never" tugmasini topmadi.
+- Hybrid dry-run 47141435439 (2026-12-03): video chiqdi, 0 kredit; subtitrda ayrim xatolar qoldi (asosiy Gemini 503). Bitta kadr rasmi QA `style` bilan 2 marta rad etilgan.
+- `flow-jobs` da sinov ishi `<id>_1` qoldi: keyingi production run uni qayta ishlatadi.
+- ~~`flow_agent` "Never" xatosi~~ tuzatildi (`cf5be74`, lokal): Flow'da "Flow Agent" tugmasi sukut bo'yicha o'chiq edi.
 - `gemini-3.5-flash` tez-tez 503; zaxira bitta: `gemini-3.5-flash-lite`, so'ng Groq.
 - `hybrid_25d/bashar_demo.py` sahnalari yangi sxemaga o'tkazilmagan; CLAUDE.md jadvali eskirgan (Veo/STYLE_V 9).
 
@@ -32,6 +33,6 @@ Bog'liq: [[DECISIONS]], [[STYLE_DNA]], [[INDEX]].
 - `GEMINI_API_KEYS`, `GROQ_API_KEY`, Kaggle, `VAULT_KEY`, Telegram token: GitHub secret `<set>`; lokalda Gemini/Groq `<missing>`.
 
 ## Keyingi 3 ta aniq vazifa
-1. Birinchi hybrid test run'da (foydalanuvchi ruxsati bilan) logdagi `rejected tokens are not Uzbek words` qatorini va subtitrni tinglab tekshirish.
-2. `flow_agent` "Never" tugmasi xatosini bitta rasm bilan qayta sinab tuzatish.
-3. Test videoni foydalanuvchi tasdiqlagach `reel.yml` va Mac worker'ni yoqish.
+1. Foydalanuvchi dry-run videosini ko'rib tasdiqlasa: `main` ni push qilish (`cf5be74` + shu qayd) va ishni yopish.
+2. Tasdiqdan keyin (alohida buyruq bilan): `reel.yml` va Mac worker'ni yoqish.
+3. Subtitrdagi qolgan xatolar: Whisper tokenlari va yakuniy matnni logga yozib, qaysi bosqich o'tkazib yuborganini aniqlash.
