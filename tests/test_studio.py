@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -34,7 +35,10 @@ def test_render_is_refused_until_the_exact_text_is_approved(tmp_path, monkeypatc
     assert studio.is_approved(json.loads(path.read_text()))
     fixes = tmp_path / "f.json"
     fixes.write_text('{"1": "uch"}')
-    studio.main(["text", "sinov", "--fixes", str(fixes)])  # any change withdraws the approval
+    studio.main(["text", "sinov", "--fixes", str(fixes)])  # automatic mode: the new text is approved at once
+    assert studio.is_approved(json.loads(path.read_text()))
+    path.write_text(json.dumps({**json.loads(path.read_text()), "review": True}))
+    studio.main(["text", "sinov", "--fixes", str(fixes)])  # --review reels: any change withdraws the approval
     assert not studio.is_approved(json.loads(path.read_text()))
 
 
@@ -57,6 +61,9 @@ def test_cut_keeps_the_key_flags_for_the_captions():
     assert bool(got[1].get("key"))
 
 
+POST = {"title": "Sinov sarlavha", "caption": "Olma matni.\n#olma #daraxt #bog #meva"}
+
+
 def ready_reel(tmp_path, monkeypatch):
     monkeypatch.setattr(studio, "REELS", tmp_path / "reels")
     monkeypatch.setattr(studio, "ENV_FILE", tmp_path / ".env")
@@ -68,6 +75,9 @@ def ready_reel(tmp_path, monkeypatch):
     reel["approved"] = studio.approval_hash(reel)
     (d / "reel.json").write_text(json.dumps(reel))
     (d / "index.tsx").write_text("")
+    (d / "Cover.tsx").write_text("")
+    (d / "post.json").write_text(json.dumps(POST))
+    monkeypatch.setattr(studio.run, "ROOT", tmp_path)
     calls = []
 
     def fake(cmd, **kw):
@@ -96,7 +106,9 @@ def test_render_sends_the_video_unless_told_not_to(tmp_path, monkeypatch, capsys
     assert not sends(calls)
     studio.main(["render", "sinov"])
     [(cmd, kw)] = sends(calls)
-    assert cmd[2] == "--video" and cmd[3].endswith("sinov.mp4")
+    assert cmd[2] == "--package"
+    assert [Path(c).name for c in cmd[3:6]] == ["sinov.mp4", "cover.png", "caption.txt"]
+    assert Path(cmd[5]).read_text().strip() == POST["caption"]
     assert kw["env"]["TELEGRAM_BOT_TOKEN"] == "sun-iy" and "OTHER" not in kw["env"]
     assert "sun-iy" not in " ".join(map(str, cmd)) + capsys.readouterr().out
 
@@ -108,3 +120,29 @@ def test_a_failed_upload_does_not_fail_the_render(tmp_path, monkeypatch, capsys)
         cmd, 1 if any("tg_send.py" in str(c) for c in cmd) else 0))
     studio.main(["render", "sinov"])
     assert "yuborilmadi" in capsys.readouterr().out
+
+
+def test_dash_join_keeps_the_screen_time_and_the_keyword():
+    ws = [{"text": "olma", "endMs": 300, "highlight": False}, {"text": "-", "endMs": 700, "highlight": True}]
+    assert studio.join_dashes(ws) == [{"text": "olma", "endMs": 700, "highlight": True}]
+
+
+def test_automatic_approval_unless_review_is_asked():
+    reel = {"words": [{"text": "olma"}]}
+    assert studio.is_approved(studio.stamp(dict(reel)))
+    assert not studio.is_approved(studio.stamp({**reel, "review": True}))
+
+
+@pytest.mark.parametrize("post", [
+    None,
+    {**POST, "title": "Bitta"},
+    {**POST, "title": "juda ham uzun sarlavha bu"},
+    {**POST, "caption": "Xeshtegsiz matn"},
+])
+def test_render_needs_a_valid_post(tmp_path, monkeypatch, post):
+    calls = ready_reel(tmp_path, monkeypatch)
+    path = tmp_path / "reels" / "sinov" / "post.json"
+    path.unlink() if post is None else path.write_text(json.dumps(post))
+    with pytest.raises(SystemExit):
+        studio.main(["render", "sinov"])
+    assert not calls

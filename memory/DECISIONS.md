@@ -114,3 +114,8 @@ updated: 2026-12-03
 ### Reel Telegram'ga avtomatik (2026-12-03)
 - Foydalanuvchi qarori: har `studio.py render` tayyor MP4 ni mavjud `tg_send.py` orqali yuboradi; `--no-send` ixtiyoriy; yuborish xatosi renderni yiqitmaydi.
 - Bot token `curl` ga stdin (`-K -`) orqali beriladi, buyruq qatorida ko'rinmaydi.
+
+### To'liq avtomatik /make-reel (2026-12-04)
+- Foydalanuvchi qarori: matn tasdig'ida to'xtash yo'q, `--review` ixtiyoriy. Avvalgi "majburiy tasdiq" qarori shu bilan almashdi.
+- Xavfsizlik o'rniga: oyat/hadis/hukm so'zlari noaniq bo'lsa boshqa parcha tanlanadi; ma'ruzachi aytmagan manba qo'shilmaydi; shubhali so'zlar hisobotda.
+- Zanjir oxiri doim: muqova, Instagram izohi, Telegram'ga uchalasi.

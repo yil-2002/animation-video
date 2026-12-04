@@ -4,6 +4,8 @@ argument-hint: <audio file | lecture id> [slug]
 ---
 Make a one-off reel from: $ARGUMENTS
 
+Fully automatic: never stop to ask for approval, run every step to the Telegram delivery. Only if the arguments
+contain `--review`, add `--review` to `cut`, show the text and end the turn until the user confirms (then `approve`).
 Rules: answer in Uzbek, short. 0 Flow credits, no push, `reel.yml` stays off. Reel folders and lecture text never
 enter git, memory or commit messages. Slug: neutral (`reel-YYYYMMDD-n`), never the lecture id or its words.
 `PY="uv run --no-project --with-requirements pipeline/requirements.txt --with faster-whisper --with av<16 python pipeline/studio.py"`
@@ -12,20 +14,22 @@ enter git, memory or commit messages. Slug: neutral (`reel-YYYYMMDD-n`), never t
 
 ## 1. Words and cut
 1. `$PY transcribe <source> --slug <slug>` - numbered tokens.
-2. Choose one self-contained passage (30-60 s, starts and ends on a full sentence).
+2. Choose one self-contained passage (30-45 s, full sentences) not used before, whose first 2 s already carry a strong
+   question, claim or feeling.
 3. Proofread its tokens: Uzbek Latin with oʻ gʻ ʼ, punctuation, recited Arabic in Arabic script. Spelling only -
-   never another word; where unsure keep the token and list it as a question. Write `{index: text}` to
-   `work/studio/<slug>/fixes.json` (`"-"` joins a token to the one before).
-4. `$PY cut <slug> --from W --to W --fixes work/studio/<slug>/fixes.json --key i,j`
+   never another word; where unsure keep the token. Write `{index: text}` to `work/studio/<slug>/fixes.json`
+   (`"-"` joins a token to the one before).
+4. `$PY cut <slug> --from W --to W --fixes work/studio/<slug>/fixes.json --key i,j` (the text is approved at once).
 
-## 2. MANDATORY STOP
-Show the full subtitle text and the doubtful tokens (about a 10-second read), ask "Matn to'g'rimi?" and **end the
-turn**. No scene work before the user answers. Corrections: `$PY text <slug> --fixes <file>` (numbers of the shown
-list), show again. Only after a clear yes: `$PY approve <slug>`. Never approve on your own.
+## 2. Text safety (replaces the old mandatory stop)
+Nobody reads the text before it is rendered. So: if the wording of a recited ayah or hadith, or of a ruling, is
+uncertain, do not guess - pick another passage. Never add a source or attribution the speaker did not say, also not
+in the cover title or caption. List every doubtful token in the final report. `--review` reels only: show the full
+text and the doubtful tokens, ask "Matn to'g'rimi?" and end the turn.
 
 ## 3. Scenes
-1. Load the skill `bashar-director`. Plan from zero: scenes of 3-5 s on sentence edges; per scene words, idea,
-   metaphor, action, solid result, Foley.
+1. Load the skill `bashar-director`. Plan from zero: movement on the very first frame (hook), a new micro-story every
+   2.5-4 s on sentence edges; per scene words, idea, metaphor, action, solid result, Foley.
 2. Set `scenes: [{"startWord": n}, ...]` in `video/src/reels/<slug>/reel.json` (first is 0).
 3. Run one `scene-coder` agent per scene in parallel (this command is the user's request for subagents). Give each
    the slug, number, word range, its row of the plan and the neighbours' compositions. No lecture text beyond its words.
@@ -33,12 +37,19 @@ list), show again. Only after a clear yes: `$PY approve <slug>`. Never approve o
 
 ## 4. QA
 `cd video && npx tsc --noEmit && node scripts/check_svg_bounds.mjs src/reels/<slug> && node scripts/qa_grid.mjs <slug>`,
-then the `visual-qa` agent on `video/out/qa/<slug>/qa_grid.png`. Fix, render the grid again; at most 2 rounds, then
-report what is left.
+then the `visual-qa` agent on `video/out/qa/<slug>/qa_grid.png`. Fix and render the grid again until it answers OK
+(at most 3 rounds; if defects remain, deliver and name them in the report).
 
-## 5. Final
-`$PY render <slug>` (1080x1920, 30 fps, CRF 18; refuses an unapproved text). The finished MP4 is then sent to
-Telegram by `pipeline/tg_send.py` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` from the environment or `.env`; never read
-the values yourself). `--no-send` skips it, e.g. when the user wants to look first. A missing key or failed upload only
-warns: say so in the report. Never resend on your own. Give the absolute path of `video/out/<slug>.mp4`, the duration
-and anything still doubtful.
+## 5. Post
+1. `video/src/reels/<slug>/post.json`: `{"title": "...", "caption": "..."}`. Title 2-4 words. Caption in Uzbek, short:
+   1 strong hook line, 2-3 lines of takeaway, 1 question that invites saving or sharing, 4-5 precise hashtags.
+2. `video/src/reels/<slug>/Cover.tsx`: default-exported static component, the reel's strongest symbol as full-frame
+   art (no `useCurrentFrame` animation needed, no text); symbol inside x 100..980, y 760..1360 so the title above it
+   and the profile-grid square (y 420..1500) stay clean. Check the still before delivering.
+
+## 6. Render and deliver
+`$PY render <slug>`: video (1080x1920, 30 fps, CRF 18), `video/out/<slug>/cover.png`, `caption.txt`, then all three
+to Telegram through `pipeline/tg_send.py` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` from the environment or `.env`;
+never read the values yourself). `--no-send` skips sending. A missing key or failed upload only warns: say so in the
+report. Never resend a delivered package on your own. Check duration, loudness (~-14 LUFS) and give the absolute
+paths, the Telegram result and the doubtful tokens.

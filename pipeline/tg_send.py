@@ -69,6 +69,21 @@ def main() -> None:
         for v in sorted(d.rglob("*.mp4")):
             call("sendVideo", "-F", f"chat_id={cid}", "-F", f"video=@{small_copy(v)}", "-F", f"caption={v.name}")
         return
+    if len(sys.argv) > 4 and sys.argv[1] == "--package":  # video, cover.png, caption.txt (+ a line for the video)
+        video, cover, text = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]).read_text().strip()
+        label = sys.argv[5] if len(sys.argv) > 5 else video.stem
+        sent = {
+            "video": call("sendVideo", "-F", f"chat_id={cid}", "-F", f"video=@{small_copy(video)}",
+                          "--form-string", f"caption={label}", "-F", "supports_streaming=true"),
+            # as a document too: Telegram recompresses photos, Instagram wants the full-quality file
+            "cover": call("sendPhoto", "-F", f"chat_id={cid}", "-F", f"photo=@{cover}"),
+            "cover_file": call("sendDocument", "-F", f"chat_id={cid}", "-F", f"document=@{cover}"),
+            "caption": call("sendMessage", "-F", f"chat_id={cid}", "--form-string", f"text={text}"),
+        }
+        print("telegram: " + " ".join(f"{k}={bool(r.get('ok'))}" for k, r in sent.items()), flush=True)
+        if not all(r.get("ok") for r in sent.values()):
+            sys.exit(1)
+        return
     if len(sys.argv) > 2 and sys.argv[1] == "--video":
         v = Path(sys.argv[2])
         cap = sys.argv[3] if len(sys.argv) > 3 else "Sinov: oxirgi reel"

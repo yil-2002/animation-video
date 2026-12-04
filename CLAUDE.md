@@ -10,13 +10,13 @@ Javoblar o'zbek tilida, qisqa.
 3. Ziddiyat bo'lsa kod va `git log` haqiqat, `STATE.md` ni tuzat.
 
 ## Asosiy yo'l
-`/make-reel <audio_yoki_id>` — kesish, **majburiy matn tasdig'i**, noyob sahnalar (`scene-coder`), QA, render.
+`/make-reel <audio_yoki_id>` — kesish, noyob sahnalar (`scene-coder`), QA, muqova + izoh, render, Telegram. To'xtashsiz; qo'lda tasdiq faqat `--review`.
 Dizayn qoidalari faqat kerak bo'lganda: skill `bashar-director`, `svg-craft`, `foley-audio`.
 
 ## Tuzilma
 | Yo'l | Nima |
 |---|---|
-| `pipeline/studio.py` | `transcribe` / `cut` / `text` / `approve` / `render` |
+| `pipeline/studio.py` | `transcribe` / `cut` / `text` / `approve` / `render` (video + cover + izoh → Telegram) |
 | `video/src/studio/` | studiya entry, `Reel`, sahna shartnomasi (`types.ts`) |
 | `video/src/reels/<slug>/` | bitta reel sahnalari (git'da yo'q; `demo` — sun'iy namuna) |
 | `video/src/blueprint/` | SDK: `BlueprintPath`, `SceneLighting`, `BasharSubtitles`, `FoleyTrack`; arxiv shablonlar |

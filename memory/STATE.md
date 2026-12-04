@@ -1,6 +1,6 @@
 ---
 tags: [state]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 # STATE — hozirgi holat
 
@@ -8,34 +8,33 @@ Bog'liq: [[DECISIONS]], [[STYLE_DNA]], [[INDEX]].
 
 ## Repo
 - `~/siroat-flow/animation-video` (GitHub `yil-2002/animation-video`, **PUBLIC**), branch `main`.
-- Lokal commit'lar **push qilinmagan** (`cf5be74` dan "keyword + Telegram" commit'igacha, 5 ta); `origin/main` da yangi `stock` commit'i bor.
+- Lokal commit'lar **push qilinmagan** (`cf5be74` dan "fully automatic" commit'igacha, 6 ta); `origin/main` da bitta `stock` commit'i bor.
 - Commit'ga qo'shilmaydi: `hybrid_25d/make_source.py`, `hybrid_25d/prepare_demo.py`, `memory/.obsidian/`.
 - Lokal (push qilinmaydi, ma'ruza matni bor): `feat/blueprint-engine`, `backup/blueprint-engine-presquash`, `work/storyboard/nis.private.storyboard.json`.
-- Tekshiruv: `pytest tests` 189, `npm test` 16, `tsc`, `vault.sh check` toza. `mac/` testlari alohida: 7 tasi yiqiladi (`KeyError: acc2` va assert; bu sessiyada tegilmagan).
+- Tekshiruv: `pytest tests` 195, `npm test` 16, `tsc`, `vault.sh check` toza. `mac/` testlari alohida: 7 tasi yiqiladi (`KeyError: acc2` va assert; bu sessiyada tegilmagan).
 
 ## Arxitektura: Individual Blueprint Motion Studio
-- `/make-reel <audio_yoki_id>`: `pipeline/studio.py` → majburiy matn tasdig'i → `scene-coder` (parallel) → `qa_grid` + `visual-qa` → render.
+- `/make-reel <audio_yoki_id>` **to'xtashsiz**: transcribe → cut (matn avtomatik tasdiq) → `scene-coder` → `qa_grid` + `visual-qa` → `post.json` + `Cover.tsx` → render → Telegram (video, `cover.png`, izoh). Qo'lda tasdiq faqat `--review`.
+- `studio.py render`: `video/out/<slug>.mp4`, `video/out/<slug>/{cover.png,caption.txt}`; `--no-send` = yubormaslik; yuborish xatosi faqat ogohlantiradi.
+- Muqova: `studio/CoverFrame.tsx` (sarlavha, `@siroat_eshigi`, markaziy 1080×1080) + reel'ning `Cover.tsx` ramzi.
 - SDK `video/src/blueprint/`, studiya `video/src/studio/`, reel papkalari `video/src/reels/` (git'da faqat `demo`).
-- Skills: `bashar-director`, `svg-craft`, `foley-audio`. Hook: `.claude/hooks/check_reel.py` (yangi sessiyada ishlaydi).
-- `studio.py render` tayyor MP4 ni `pipeline/tg_send.py` bilan Telegram'ga yuboradi (`--no-send` = yubormaslik; xato bo'lsa faqat ogohlantiradi).
-- Birinchi real reel `reel-20261203-1` (40 s, 12 sahna, lokal `video/out/`, Telegram'ga yuborilmagan); foydalanuvchi bahosi hali yo'q.
-- `cut --key` xatosi tuzatildi. Lokal Whisper uchun `--with av<16`.
-- Avtomatik shablonli konveyer saqlangan, ishlatilmaydi.
+- Skills: `bashar-director`, `svg-craft`, `foley-audio`. Hook: `.claude/hooks/check_reel.py`.
+- Lokal Whisper uchun `--with av<16`. Avtomatik shablonli konveyer saqlangan, ishlatilmaydi.
+- Reel'lar: `reel-20261203-1` (yuborilmagan), `reel-20261204-1` (2026-12-04 Telegram'ga to'liq paket yuborildi). Foydalanuvchi bahosi hali yo'q.
 
 ## Production TO'XTATILGAN
 - `reel.yml`: `disabled_manually`. Mac `com.siroat.flowworker`: disabled. `acc1` Flow krediti: 1020. `stock.yml` ishlaydi.
 
 ## Ochiq muammolar
-- Lokal `TELEGRAM_CHAT_ID` yaroqsiz (`getChat` ok=false); token ishlaydi (`getMe` ok). Tuzatilmaguncha yuborish ishlamaydi.
-- Lokal `faster-whisper` o'zbekcha matnni ko'p buzadi: qo'lda tuzatish ko'p, `GROQ_API_KEY` bo'lsa yaxshiroq.
-- Lokalda `GROQ_API_KEY` `<missing>`: transkripsiya faster-whisper `large-v3` (birinchi marta ~3 GB, sekin).
-- Yangi ma'ruza uchun avval `python pipeline/stock.py pull 1`.
+- Matnni endi hech kim renderdan oldin o'qimaydi; lokal `faster-whisper` o'zbekchani ko'p buzadi. `GROQ_API_KEY` lokalda yo'q.
+- Telegram lokalda ishlaydi; GitHub secret `TELEGRAM_CHAT_ID` ga tegilmagan. `tg_send.py` ning stdin-token o'zgarishi CI'da sinalmagan.
+- Yangi ma'ruza uchun `python pipeline/stock.py pull N` (N = allaqachon olinganlar + 1).
 - `vtracer` binari yo'q (kerak bo'lsa `uv run --with vtracer`).
 
 ## Kalitlar (faqat nom)
-- `GEMINI_API_KEYS`, `GROQ_API_KEY`, Kaggle, `VAULT_KEY`, Telegram token: GitHub secret `<set>`; lokalda Gemini/Groq `<missing>`, Telegram token va chat_id `.env` da `<set>` (chat_id qiymati noto'g'ri).
+- `GEMINI_API_KEYS`, `GROQ_API_KEY`, Kaggle, `VAULT_KEY`, Telegram token: GitHub secret `<set>`; lokalda Gemini/Groq `<missing>`, Telegram token va chat_id `.env` da `<set>`.
 
 ## Keyingi 3 ta aniq vazifa
-1. Telegram: botga `/start` (yoki kanalga admin qilib post), so'ng `TELEGRAM_CHAT_ID` ni to'g'rilash va `getChat` ok.
-2. Foydalanuvchi `reel-20261203-1` ni baholaydi; tasdiqlansa lokal commit'larni `origin/main` ustiga bitta qilib siqish (zaxira branch; tarixda ma'ruza ID va so'zlari tekshiriladi), push.
-3. Alohida buyruq bilan: `reel.yml` taqdiri (o'chiq qoladi yoki qayta yoqiladi).
+1. Foydalanuvchi `reel-20261204-1` paketini Telegram'da tekshiradi (matn, muqova, izoh).
+2. `GROQ_API_KEY` ni lokal `.env` ga qo'shish (transkripsiya sifati avtomatik rejim uchun muhim).
+3. Buyruq bilan: lokal commit'larni `origin/main` ustiga bitta qilib siqish (zaxira branch; tarixda ma'ruza ID va so'zlari tekshiriladi), push.

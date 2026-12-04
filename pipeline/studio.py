@@ -1,11 +1,15 @@
 """The deterministic half of /make-reel (Individual Blueprint Motion Studio). No model is called here: Claude
-proofreads the words and writes the scenes; this script transcribes, cuts the voice, guards the approval and renders.
+proofreads the words and writes the scenes; this script transcribes, cuts the voice, approves the text, renders and
+delivers.
 
     studio.py transcribe <audio file | lecture id> --slug S [--model large-v3] [--start s --end s]
-    studio.py cut S --from W --to W [--fixes fixes.json] [--key 3,17]
-    studio.py text S --fixes fixes.json          correct words of reel.json (approval is withdrawn)
-    studio.py approve S                          only after the user confirmed the shown text
-    studio.py render S [--no-send]               the finished MP4 also goes to Telegram (pipeline/tg_send.py)
+    studio.py cut S --from W --to W [--fixes fixes.json] [--key 3,17] [--review]
+    studio.py text S --fixes fixes.json          correct words of reel.json
+    studio.py approve S                          only needed after `cut --review`
+    studio.py render S [--no-send]               video + cover.png + caption.txt, then all three to Telegram
+
+The text is approved automatically; `cut --review` keeps it unapproved until `approve`. `render` needs
+reels/<slug>/post.json {"title": 2-4 words, "caption": the Instagram text} and Cover.tsx.
 
 fixes.json: {"12": "oʻzini", "13": "-"}  ("-" joins the token to the one before). `transcribe` / `cut` number the
 tokens of the lecture, `text` the words of reel.json. Everything with lecture text stays in git-ignored folders.
@@ -59,10 +63,30 @@ def apply_fixes(words: list[dict], fixes: dict[str, str]) -> list[dict]:
     return out
 
 
+def join_dashes(words: list[dict]) -> list[dict]:
+    """A "-" token disappears; the word before it stays on screen for its time too."""
+    out: list[dict] = []
+    for w in words:
+        if w["text"] != "-":
+            out.append(w)
+        elif out:
+            out[-1]["endMs"] = w.get("endMs", out[-1].get("endMs"))
+            out[-1]["highlight"] = bool(out[-1].get("highlight") or w.get("highlight"))
+    return out
+
+
 def clip_beats(words: list[dict], first: int, last: int) -> list[dict]:
     """Phrases of words[first..last] only, still pointing into the whole lecture."""
     beats = run.make_beats(words[first: last + 1])
     return [dict(b, w0=b["w0"] + first, w1=b["w1"] + first) for b in beats]
+
+
+def stamp(reel: dict) -> dict:
+    """Automatic mode approves the text itself; a reel cut with --review waits for `approve`."""
+    reel.pop("approved", None)
+    if not reel.get("review"):
+        reel["approved"] = approval_hash(reel)
+    return reel
 
 
 def numbered(words: list[str], per_line: int = 8) -> str:
@@ -116,6 +140,9 @@ def cut(a: argparse.Namespace) -> None:
     run.end_on_silence(mp3, shown[-1]["endMs"] / 1000, total)
     reel = {"slug": slug, "durationS": round(total, 3), "channel": run.CFG.get("handle", "").lstrip("@"),
             "voice": voice, "voiceLufs": run._lufs(mp3), "words": shown, "scenes": [{"startWord": 0}]}
+    if a.review:
+        reel["review"] = True
+    stamp(reel)
     out = REELS / slug
     out.mkdir(parents=True, exist_ok=True)
     (out / "reel.json").write_text(json.dumps(reel, ensure_ascii=False, indent=1))
@@ -136,8 +163,8 @@ def load(slug: str) -> tuple[Path, dict]:
 def text(a: argparse.Namespace) -> None:
     path, reel = load(a.slug)
     reel["words"] = apply_fixes(reel["words"], json.loads(Path(a.fixes).read_text()))
-    reel["words"] = [w for w in reel["words"] if w["text"] != "-"]
-    reel.pop("approved", None)
+    reel["words"] = join_dashes(reel["words"])
+    stamp(reel)
     path.write_text(json.dumps(reel, ensure_ascii=False, indent=1))
     show(reel)
 
@@ -161,30 +188,47 @@ def telegram_env() -> dict[str, str]:
     return {n: v for n, v in found.items() if v}
 
 
-def send_telegram(video: Path, caption: str) -> bool:
+def load_post(slug: str) -> dict:
+    """The cover title and the Instagram caption, checked before any rendering starts."""
+    d = REELS / slug
+    if not (d / "post.json").is_file() or not (d / "Cover.tsx").is_file():
+        sys.exit(f"studio: write {d / 'post.json'} and {d / 'Cover.tsx'} first")
+    post = json.loads((d / "post.json").read_text())
+    title, caption = str(post.get("title", "")).strip(), str(post.get("caption", "")).strip()
+    if not 2 <= len(title.split()) <= 4:
+        sys.exit("studio: post.json title must be 2-4 words")
+    if not caption or len(caption) > 2200 or not 4 <= len(re.findall(r"#\w+", caption)) <= 5:
+        sys.exit("studio: post.json caption: 1..2200 characters with 4-5 hashtags")
+    return {"title": title, "caption": caption}
+
+
+def send_telegram(video: Path, cover: Path, caption_file: Path, label: str) -> bool:
     """Best effort: the render is already done, so a missing key or a failed upload only warns."""
     env = telegram_env()
     if "TELEGRAM_BOT_TOKEN" not in env:
         print("studio: OGOHLANTIRISH - Telegram'ga yuborilmadi: TELEGRAM_BOT_TOKEN <missing> (muhit yoki .env)")
         return False
     try:
-        r = subprocess.run([sys.executable, str(run.ROOT / "pipeline" / "tg_send.py"), "--video", str(video), caption],
+        r = subprocess.run([sys.executable, str(run.ROOT / "pipeline" / "tg_send.py"), "--package", str(video), str(cover),
+                            str(caption_file), label],
                            env={**os.environ, **env}, timeout=600)
         ok = r.returncode == 0
     except (OSError, subprocess.SubprocessError) as e:
         print(f"studio: telegram: {type(e).__name__}")  # no message: it could quote the command's environment
         ok = False
     if not ok:
-        print("studio: OGOHLANTIRISH - Telegram'ga yuborilmadi (TELEGRAM_CHAT_ID va botni tekshiring); video tayyor")
+        print("studio: OGOHLANTIRISH - Telegram'ga to'liq yuborilmadi (TELEGRAM_CHAT_ID va botni tekshiring); "
+              "fayllar tayyor")
     return ok
 
 
 def render(a: argparse.Namespace) -> None:
     _, reel = load(a.slug)
     if not is_approved(reel):
-        sys.exit("studio: the subtitle text is not approved (or changed since) - show it to the user first")
+        sys.exit("studio: the subtitle text is not approved (--review, or reel.json edited since): `approve` it first")
     if not (REELS / a.slug / "index.tsx").is_file():
         sys.exit(f"studio: write the scenes and {REELS / a.slug / 'index.tsx'} first")
+    post = load_post(a.slug)
     video = run.ROOT / "video"
     subprocess.run(["node", "scripts/check_svg_bounds.mjs", f"src/reels/{a.slug}"], cwd=video, check=True)
     subprocess.run(["npx", "tsc", "--noEmit"], cwd=video, check=True)
@@ -192,9 +236,15 @@ def render(a: argparse.Namespace) -> None:
     subprocess.run(["npx", "remotion", "render", "src/studio/index.tsx", a.slug, f"out/{a.slug}.mp4", "--crf=18",
                     "--x264-preset=veryfast", "--gl=angle"], cwd=video, check=True)
     out = video / "out" / f"{a.slug}.mp4"
-    print(f"studio: {out}")
+    extra = video / "out" / a.slug
+    extra.mkdir(parents=True, exist_ok=True)
+    cover, caption_file = extra / "cover.png", extra / "caption.txt"
+    subprocess.run(["npx", "remotion", "still", "src/studio/index.tsx", f"cover-{a.slug}", str(cover), "--gl=angle"],
+                   cwd=video, check=True)
+    caption_file.write_text(post["caption"] + "\n")
+    print(f"studio: {out}\nstudio: {cover}\nstudio: {caption_file}")
     if not a.no_send:
-        send_telegram(out, f"{a.slug} · {reel['durationS']:.0f} s · ko'rib chiqish uchun")
+        send_telegram(out, cover, caption_file, f"{a.slug} · {reel['durationS']:.0f} s · ko'rib chiqing")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -212,6 +262,7 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--to", dest="last", type=int, required=True)
     c.add_argument("--fixes")
     c.add_argument("--key")
+    c.add_argument("--review", action="store_true", help="stop for a manual text check before `render`")
     x = sub.add_parser("text")
     x.add_argument("slug")
     x.add_argument("--fixes", required=True)

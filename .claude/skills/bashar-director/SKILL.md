@@ -28,7 +28,7 @@ description: Direct a one-off bashar.uz-style Reel - a unique visual metaphor an
 - No Arabic-looking scribble, invented script, religious signs on objects, or currency marks.
 - At most one human figure, a faceless silhouette seen from behind.
 - Frame-deterministic: `useCurrentFrame`, `spring`, `interpolate`, seeded `rnd` / `noise2D`.
-- Captions are the speaker's own words (spelling only, never a synonym) and need the user's approval.
+- Captions are the speaker's own words (spelling only, never a synonym). Approval is automatic unless the user asks for `--review`.
 - Voice at -14 LUFS, Foley only, no music.
 - Lecture text, ids and reel folders never enter git (the repo is public).
 
