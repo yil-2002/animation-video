@@ -6,12 +6,12 @@ import { Item } from "../catalog/shapes";
 import { C, ramp, rect } from "../engine";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 138);
   const { vesselSolid: v, extras: e, extrasSolid: s } = t.anchors;
-  return { draw: [b(3), b(30)], pour: [b(34), b(84)], solid: [v, v + 16], extra: [e, e + 30], extraSolid: [s, s + 14], length: b(50) };
+  return { draw: opening(t, [b(3), b(30)]), pour: [b(34), b(84)], solid: [v, v + 16], extra: [e, e + 30], extraSolid: [s, s + 14], length: b(50) };
 };
 
 const Scene: React.FC<SceneProps> = ({ t, places: [pot, a, b, c, low, right, high], seed }) => {

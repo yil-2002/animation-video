@@ -5,12 +5,23 @@ description: Direct a one-off bashar.uz-style Reel - a unique visual metaphor an
 # Bashar director
 
 ## Individual work, every time
-- Every lecture gets its own world. One metaphor per sentence (3-5 s), readable without sound.
+- Every lecture gets its own world. One metaphor every 2.5-3.5 s, readable without sound.
+- 0-second hook: the first frame already moves and the strongest sentence is already being said.
+- No picture rests longer than 3.5 s: a new action or metaphor every 2.5-3.5 s. (The shared camera also reframes,
+  but it does not replace the action.)
+- Brand frame (arch on top, `@siroat_eshigi` below, emerald-night grade) and captions are added by the renderer;
+  never draw your own.
 - Never reuse an object, layout or choreography from an earlier reel, `video/src/blueprint/catalog/`,
   `video/src/blueprint/templates/` or `video/src/reels/demo/` (they show the API, not what to draw).
-- Neighbouring scenes differ in composition, camera feel and the kind of action (grows, fills, opens, weighs,
+- Different worlds differ in composition, camera feel and the kind of action (grows, fills, opens, weighs,
   unties, climbs, scatters, gathers ...).
 - Scene plan first, one row per scene: words | idea | metaphor | action | solid result | Foley.
+
+## Hook and story
+- Frame 0 shows a concrete situation with intrigue: faceless figure(s) already doing something the first sentence
+  is about. Never an empty room or a lone prop.
+- Tell it in one world: 2-3 neighbouring scenes continue the same place and characters (the camera moves closer,
+  something changes) before the story moves on.
 
 ## Blueprint -> Action -> Solid
 1. The goal object draws itself as a thin warm-cream line (`BlueprintPath`, glowing tip).
@@ -24,9 +35,10 @@ description: Direct a one-off bashar.uz-style Reel - a unique visual metaphor an
 - Safe zone x 60..1020, y 230..1370; captions own everything below.
 
 ## Hard rules
-- Never depict Allah, Prophets, companions or angels - only light and symbols. No faces.
+- Never depict Allah, Prophets, companions or angels - only light and symbols.
+- Ordinary people are allowed, several if the situation needs them: stylised flat figures with NO face features
+  (no eyes, nose or mouth), seen from the side, from behind or half turned.
 - No Arabic-looking scribble, invented script, religious signs on objects, or currency marks.
-- At most one human figure, a faceless silhouette seen from behind.
 - Frame-deterministic: `useCurrentFrame`, `spring`, `interpolate`, seeded `rnd` / `noise2D`.
 - Captions are the speaker's own words (spelling only, never a synonym). Approval is automatic unless the user asks for `--review`.
 - Voice at -14 LUFS, Foley only, no music.

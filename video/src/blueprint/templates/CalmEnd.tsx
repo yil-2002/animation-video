@@ -4,12 +4,12 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { Item, Window, quad } from "../catalog/shapes";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 113);
   const { solid } = t.anchors;
-  return { draw: [b(2), b(34)], light: [b(14), b(56)], solid: [solid, solid + 18] };
+  return { draw: opening(t, [b(2), b(34)]), light: [b(14), b(56)], solid: [solid, solid + 18] };
 };
 
 const Scene: React.FC<SceneProps> = ({ t, places: [window, rug], seed }) => {
@@ -19,7 +19,7 @@ const Scene: React.FC<SceneProps> = ({ t, places: [window, rug], seed }) => {
   const solid = lin(f, k.solid[0], k.solid[1]);
   return (
     <AbsoluteFill>
-      <Room floor={990} wall={["#1C1510", "#5A412C"]} ground="#3A2A1C" push={[1, 1.04]}>
+      <Room floor={990} wall={["#071A1C", "#17464A"]} ground="#2C2219" push={[1, 1.04]}>
         <g transform={`translate(${window.x} ${window.y}) scale(${window.s})`}>
           <Window light={0.35 + 0.65 * light} draw={1} solid={1} />
         </g>

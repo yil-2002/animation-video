@@ -12,9 +12,12 @@ contract only - never copy its art.
 
 The task gives: slug, scene number, word range, metaphor, action, solid result, Foley, palette notes.
 
+Picture: people only as faceless figures (side, back or half turned). In a shared world keep the place and
+characters of your neighbours exactly as the plan describes them.
+
 Contract: `const scene: SceneModule = { Component, foley }; export default scene;`
 - `Component({ frames, at, seed })`: animate within 0..frames; key moments come from `at(wordIndex)`, never from
-  guessed numbers. The picture rests (never empty) until the scene ends.
+  guessed numbers. Something keeps happening until the scene ends: a new action at least every 3 s, nothing at rest longer than 3.5 s.
 - All art is new for this scene, inside the file. Literal path strings; safe zone x 60..1020, y 230..1370.
 
 Before answering: `cd video && npx tsc --noEmit 2>&1 | grep SceneNN` is empty and

@@ -6,11 +6,11 @@ import { Item } from "../catalog/shapes";
 import { C, pop, rect } from "../engine";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 196);
-  return { draw: [b(4), b(34)], words: [1, 2, 3, 4, 5].map((n) => t.anchors[`item${n}`]) };
+  return { draw: opening(t, [b(4), b(34)]), words: [1, 2, 3, 4, 5].map((n) => t.anchors[`item${n}`]) };
 };
 
 const Scene: React.FC<SceneProps> = ({ t, places, seed }) => {

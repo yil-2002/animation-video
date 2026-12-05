@@ -14,6 +14,8 @@ export type Template = { Scene: React.FC<SceneProps>; sfx: (t: Timed) => Sfx[] }
 // A held scene (longer than the template's maximum) keeps the beats of the maximum and then rests.
 export const scaler = (t: Timed, refFrames: number) => (v: number): number =>
   Math.round((v * Math.min(t.frames, TEMPLATES[t.template].seconds[1] * FPS)) / refFrames);
+// 0-second hook: the reel's very first drawing is already under way on frame 0
+export const opening = (t: Timed, [from, to]: number[]): number[] => [t.index ? from : from - 24, to];
 export const lin = (f: number, from: number, to: number) => ramp(f, from, to, Easing.linear);
 export const ease = (f: number, from: number, to: number) => ramp(f, from, to);
 

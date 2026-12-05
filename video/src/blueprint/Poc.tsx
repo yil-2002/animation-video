@@ -51,7 +51,7 @@ export const BlueprintPoc: React.FC = () => (
         </React.Fragment>
       ))}
     </TransitionSeries>
-    <BasharSubtitles cues={CUES} channel="siroat_eshigi" />
+    <BasharSubtitles cues={CUES} />
     <Audio src={sound("ambient_bed")} />
     {SFX.map(([name, at, volume = 1, frames], i) => (
       <Sequence key={i} from={at} durationInFrames={frames}>

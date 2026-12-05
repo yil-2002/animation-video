@@ -6,12 +6,12 @@ import { Item } from "../catalog/shapes";
 import { C, ramp } from "../engine";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 190);
   const { instrumentSolid: i, backdropSolid: d } = t.anchors;
-  return { draw: [b(4), b(56)], coins: [b(50), b(64), b(74)], instrument: [i, i + 16], backdrop: [d, d + 18], sway: [b(80), b(90)] };
+  return { draw: opening(t, [b(4), b(56)]), coins: [b(50), b(64), b(74)], instrument: [i, i + 16], backdrop: [d, d + 18], sway: [b(80), b(90)] };
 };
 
 const Scene: React.FC<SceneProps> = ({ t, places: [backdrop, scale], seed }) => {

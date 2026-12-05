@@ -14,8 +14,9 @@ enter git, memory or commit messages. Slug: neutral (`reel-YYYYMMDD-n`), never t
 
 ## 1. Words and cut
 1. `$PY transcribe <source> --slug <slug>` - numbered tokens.
-2. Choose one self-contained passage (30-45 s, full sentences) not used before, whose first 2 s already carry a strong
-   question, claim or feeling.
+2. Choose one self-contained passage (30-45 s, full sentences) not used before. Its FIRST sentence is the strongest
+   question, claim or fact (0-second hook): `--from` is that sentence's first word, never a greeting, a lead-in or a
+   filler. `cut` trims the silence before it.
 3. Proofread its tokens: Uzbek Latin with oʻ gʻ ʼ, punctuation, recited Arabic in Arabic script. Spelling only -
    never another word; where unsure keep the token. Write `{index: text}` to `work/studio/<slug>/fixes.json`
    (`"-"` joins a token to the one before).
@@ -28,8 +29,10 @@ in the cover title or caption. List every doubtful token in the final report. `-
 text and the doubtful tokens, ask "Matn to'g'rimi?" and end the turn.
 
 ## 3. Scenes
-1. Load the skill `bashar-director`. Plan from zero: movement on the very first frame (hook), a new micro-story every
-   2.5-4 s on sentence edges; per scene words, idea, metaphor, action, solid result, Foley.
+1. Load the skill `bashar-director`. Plan from zero: movement on the very first frame (hook), a new micro-story or metaphor every
+   2.5-3.5 s on sentence edges, nothing at rest longer than 3.5 s.
+   Frame 0: faceless figure(s) in a clear, intriguing situation. 2-3 neighbouring scenes share one world (same place
+   and characters); give each scene-coder that shared design; per scene words, idea, metaphor, action, solid result, Foley.
 2. Set `scenes: [{"startWord": n}, ...]` in `video/src/reels/<slug>/reel.json` (first is 0).
 3. Run one `scene-coder` agent per scene in parallel (this command is the user's request for subagents). Give each
    the slug, number, word range, its row of the plan and the neighbours' compositions. No lecture text beyond its words.

@@ -7,10 +7,12 @@ import { AbsoluteFill, Sequence, interpolate, staticFile, useCurrentFrame } from
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { BasharSubtitles } from "./BasharSubtitles";
+import { Camera } from "./Camera";
+import { accents } from "./foley.ts";
 import { useCues } from "./useCues";
 import { clamp } from "./engine";
 import { sfxGain, voiceGain } from "./mix.ts";
-import { FADE, Storyboard, problems, timeline, totalFrames } from "./storyboard.ts";
+import { FADE, FPS, Storyboard, problems, timeline, totalFrames } from "./storyboard.ts";
 import { REGISTRY } from "./templates";
 import { layoutOf } from "./templates/meta.ts";
 
@@ -22,12 +24,11 @@ export const BlueprintReel: React.FC<Storyboard> = (sb) => {
   const scenes = timeline(sb);
   const total = totalFrames(sb);
   const black = interpolate(frame, [total - 16, total - 1], [0, 0.85], clamp);
-  const sounds = [
-    ...scenes.flatMap((t) => REGISTRY[t.template].sfx(t).map((s) => ({ ...s, at: t.from + s.at }))),
-    ...scenes.slice(1).map((t) => ({ name: "whoosh_transition", at: t.from - 8, volume: 0.5, frames: undefined })),
-  ];
+  const marked = scenes.flatMap((t) => REGISTRY[t.template].sfx(t).map((s) => ({ ...s, at: t.from + s.at })));
+  const sounds = accents(marked, (s) => s.at, (s) => s.name, FPS);
   return (
     <AbsoluteFill style={{ backgroundColor: "#071A1C" }}>
+      <Camera sceneStarts={scenes.map((t) => t.from)} total={total} words={sb.words}>
       <TransitionSeries>
         {scenes.map((t, i) => {
           const { Scene } = REGISTRY[t.template];
@@ -41,7 +42,8 @@ export const BlueprintReel: React.FC<Storyboard> = (sb) => {
           );
         })}
       </TransitionSeries>
-      <BasharSubtitles cues={cues} channel={sb.channel} />
+      </Camera>
+      <BasharSubtitles cues={cues} />
       <AbsoluteFill style={{ background: "#000", opacity: black }} />
       {sb.voice ? <Audio src={staticFile(sb.voice)} /> : null}
       <Audio src={staticFile("blueprint/sfx/ambient_bed.wav")} volume={voiceGain(sb.voiceLufs)} />

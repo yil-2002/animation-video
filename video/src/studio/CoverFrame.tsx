@@ -5,8 +5,9 @@ import { AbsoluteFill } from "remotion";
 import { ArchLogo } from "../hybrid/Brand";
 import { sans } from "../theme"; // loads Inter and Amiri
 import { C } from "../blueprint/engine";
+import { SIGNATURE } from "../blueprint/safezone.ts";
 
-export const CoverFrame: React.FC<{ title: string; handle: string; Art: React.FC }> = ({ title, handle, Art }) => (
+export const CoverFrame: React.FC<{ title: string; Art: React.FC }> = ({ title, Art }) => (
   <AbsoluteFill style={{ backgroundColor: C.night }}>
     <Art />
     <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(2,8,9,0.82) 20%, rgba(2,8,9,0) 40%, rgba(2,8,9,0) 68%, rgba(2,8,9,0.85) 76%)" }} />
@@ -22,7 +23,7 @@ export const CoverFrame: React.FC<{ title: string; handle: string; Art: React.FC
       position: "absolute", top: 1420, left: 0, right: 0, textAlign: "center", fontFamily: sans, fontWeight: 500,
       fontSize: 34, letterSpacing: "0.04em", color: C.warm,
     }}>
-      {"@" + handle.replace(/^@/, "").toLowerCase()}
+      {SIGNATURE}
     </div>
   </AbsoluteFill>
 );

@@ -131,7 +131,7 @@ def cut(a: argparse.Namespace) -> None:
     beats = clip_beats(words, a.first, a.last)
     clip = {"start_i": 0, "end_i": len(beats) - 1, "beats": [{"i": b["i"]} for b in beats]}
     run.WORK.joinpath(slug).mkdir(parents=True, exist_ok=True)
-    voice_cut = run.cut_voice({"id": slug}, d / "audio.mp3", words, beats, clip, 1, spelling=False)
+    voice_cut = run.cut_voice({"id": slug}, d / "audio.mp3", words, beats, clip, 1, spelling=False, hook=True)
     shown = [{k: w[k] for k in ("text", "startMs", "endMs", "highlight")}
              for b in voice_cut.out_beats for w in b["words"]]
     voice = f"clips/{voice_cut.clip_id}/voice.mp3"

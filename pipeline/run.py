@@ -2820,6 +2820,13 @@ IBORALAR:
 """
 
 
+ZERO_HOOK_RULE = """
+0-SONIYA QOIDASI (qat'iy): video aynan eng kuchli jumla, savol yoki faktning birinchi so'zidan boshlanadi. Salom,
+muqaddima, "xo'sh", "endi", "bugun gaplashamiz" kabi kirish bilan boshlanadigan start_i tanlama. Eng kuchli jumla
+parcha o'rtasida bo'lsa, uni "cold_open" qilib boshiga chiqar.
+"""
+
+
 _SENT_END = re.compile(r"[.!?…]+[»\"')]*$")
 _NAME = re.compile(r"(Alloh|Rasul|Qurʼon|Qur'on|Muhammad|Paygʻambar|Payg'ambar|Iso|Muso|Ibrohim|Odam)", re.I)
 # a reel never ends on a word that announces more ("... demak." is the start of the conclusion)
@@ -2883,7 +2890,7 @@ def _fit_range(beats: list[dict], s: int, e: int, lo: float, hi: float, e_max: i
     return s, new
 
 
-def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
+def add_hook(clip: dict, beats: list[dict], d: Path, zero_hook: bool = False) -> dict:
     """Cheap second pass over an already planned clip (pictures may already be drawn): pick the strongest
     sub-range, a cold-open teaser and an on-screen hook title. Cached in the clip; failures keep the clip as is."""
     if "hook" not in clip:
@@ -2891,7 +2898,8 @@ def add_hook(clip: dict, beats: list[dict], d: Path) -> dict:
                           for b in beats[clip["start_i"]: clip["end_i"] + 1])
         try:
             h = _loads_lenient(_ask_planner(HOOK_PROMPT.format(
-                speaker=CFG["speaker"], min_s=CFG.get("reel_min_s", 30), max_s=CFG.get("reel_max_s", 50), lines=lines)))
+                speaker=CFG["speaker"], min_s=CFG.get("reel_min_s", 30), max_s=CFG.get("reel_max_s", 50), lines=lines)
+                + (ZERO_HOOK_RULE if zero_hook else "")))
             clip["hook"] = h if isinstance(h, dict) else {}
         except Exception as e:  # noqa: BLE001
             print("hook pass failed, clip kept as planned:", str(e)[:120], flush=True)
@@ -3108,7 +3116,7 @@ def _drop_double_tokens(out_beats: list[dict]) -> int:
 
 
 def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
-              assets: dict[int, str] | None = None, spelling: bool = True) -> VoiceCut:
+              assets: dict[int, str] | None = None, spelling: bool = True, hook: bool = False) -> VoiceCut:
     """Cut the clip out of the lecture (sentence edges, pauses removed, cleaned to -14 LUFS) and time its words."""
     b0, b1 = beats[clip["start_i"]], beats[clip["end_i"]]
 
@@ -3234,7 +3242,7 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
                      f"afade=t=out:st={max(0, ln - d_f):.3f}:d={d_f}[p{j}]")
     graph.append("".join(f"[p{j}]" for j in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1,"
                  + (VOICE_CLEAN + "," if CFG.get("voice_clean", True) else "")
-                 + f"afade=t=in:d=0.08,afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
+                 + f"afade=t=in:d={0.012 if hook else 0.08},afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
                  # apad with pad_dur=0 pads forever: only when there is an outro
                  + (f",apad=pad_dur={outro:.2f}[out]" if outro > 0 else "[out]"))
     voice = mp3.with_suffix(".voice.wav")
@@ -3252,11 +3260,35 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
     if dropped := _drop_double_tokens(out_beats):
         print(f"captions: {dropped} doubled tokens removed", flush=True)
     out_beats = [b for b in out_beats if b["words"]]
+    if hook and out_beats and (lead := trim_lead(mp3, out_beats)):
+        dur -= lead
+        pieces[0] = [pieces[0][0] + lead, pieces[0][1]]
     # what keep.py seals after a successful run: the lecture span this reel was cut from
     (mp3.parent / "cut.json").write_text(json.dumps(
         {"vid": v["id"], "clip_id": clip_id, "t0": t0, "t1": t1, "pieces": pieces,
          "words": [w for b in out_beats for w in b["words"]]}, ensure_ascii=False))
     return VoiceCut(clip_id, out_beats, plan_by_i, pieces, dur, outro, t0, t1)
+
+
+HOOK_LEAD_MS = 60  # story reels: the first word is heard from the very first frame
+
+
+def trim_lead(mp3: Path, out_beats: list[dict]) -> float:
+    """Cut everything before the first word (but a breath of HOOK_LEAD_MS) and move all times with it.
+    Returns the seconds cut."""
+    lead = out_beats[0]["words"][0]["startMs"] - HOOK_LEAD_MS
+    if lead <= 0:
+        return 0.0
+    tmp = mp3.with_suffix(".lead.mp3")
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-af",
+       f"atrim=start={lead / 1000:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012", "-c:a", "libmp3lame", "-q:a", "2",
+       str(tmp))
+    tmp.replace(mp3)
+    for b in out_beats:
+        for item in (b, *b["words"]):
+            for key in ("startMs", "endMs"):
+                item[key] = max(0, item[key] - lead)
+    return lead / 1000
 
 
 def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: dict, n: int,
@@ -3583,7 +3615,7 @@ def main() -> None:
         (d / "plan.json").unlink()
     p = plan(beats, d, queue=not blueprint_engine)
     for n, clip in enumerate(p["clips"], 1):
-        clip = add_hook(clip, beats, d)  # test cuts too: the 0-3 s headline is what we test
+        clip = add_hook(clip, beats, d, zero_hook=blueprint_engine)  # test cuts too: the 0-3 s headline is what we test
         ca, cz = _complete_span(clip["start_i"], clip["end_i"], beats)  # the hook's cut passes the gate too
         if (ca, cz) != (clip["start_i"], clip["end_i"]):
             print(f"hook: completeness gate {clip['start_i']}-{clip['end_i']} -> {ca}-{cz}", flush=True)
@@ -3600,7 +3632,7 @@ def main() -> None:
         if blueprint_engine:  # drawn by code: no pictures, no Veo, no credits
             import blueprint
 
-            blueprint.make(v, cut_voice(v, audio, words, beats, clip, n), clip, _ask_planner, end_on_silence,
+            blueprint.make(v, cut_voice(v, audio, words, beats, clip, n, hook=True), clip, _ask_planner, end_on_silence,
                            out=OUT, public=PUBLIC, handle=CFG.get("handle", "siroat_eshigi"), lufs=_lufs)
             if a.test_seconds:
                 break

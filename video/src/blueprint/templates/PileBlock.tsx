@@ -6,12 +6,12 @@ import { Item, Window } from "../catalog/shapes";
 import { pop } from "../engine";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 219);
   const { light, dark } = t.anchors;
-  return { window: [b(4), b(40)], light: [light, light + 24], rise: [76, 96, 114, 134, 152].map(b), dark: [dark, dark + 18] };
+  return { window: opening(t, [b(4), b(40)]), light: [light, light + 24], rise: [76, 96, 114, 134, 152].map(b), dark: [dark, dark + 18] };
 };
 
 const Scene: React.FC<SceneProps> = ({ t, places: [, ...items], seed }) => {
@@ -23,7 +23,7 @@ const Scene: React.FC<SceneProps> = ({ t, places: [, ...items], seed }) => {
   const glow = light * (1 - 0.65 * covered - 0.2 * dark);
   return (
     <AbsoluteFill>
-      <Room floor={1170} wall={["#1C1510", "#4A3726"]} ground="#33251A">
+      <Room floor={1170} wall={["#071A1C", "#17464A"]} ground="#2C2219">
         <Window light={glow} draw={ease(f, k.window[0], k.window[1])} solid={lin(f, k.light[0], k.light[1])} />
         {items.map((p, i) => {
           const at = k.rise[i];

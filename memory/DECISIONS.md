@@ -119,3 +119,6 @@ updated: 2026-12-03
 - Foydalanuvchi qarori: matn tasdig'ida to'xtash yo'q, `--review` ixtiyoriy. Avvalgi "majburiy tasdiq" qarori shu bilan almashdi.
 - Xavfsizlik o'rniga: oyat/hadis/hukm so'zlari noaniq bo'lsa boshqa parcha tanlanadi; ma'ruzachi aytmagan manba qo'shilmaydi; shubhali so'zlar hisobotda.
 - Zanjir oxiri doim: muqova, Instagram izohi, Telegram'ga uchalasi.
+- 2026-12-05: yuz chizgilarisiz (ko'z/burun/og'izsiz) bir nechta stilizatsiyalangan personaj ruxsat etildi (yon, orqa,
+  yarim burilgan). "Bitta orqadan siluet" qoidasini bekor qiladi (studio/blueprint uchun).
+- 2026-12-05: "zumrad-tong" och ko'rinishi va 1 qatorli subtitr sinaldi va rad etildi; to'q zumrad-tun + 2 qatorli aktiv-so'z qoladi.

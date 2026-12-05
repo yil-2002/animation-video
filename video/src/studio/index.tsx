@@ -23,8 +23,7 @@ const covers = coverFiles.keys().filter((k) => k.endsWith("/Cover.tsx")).flatMap
   const post = `./${slug}/post.json`;
   if (!coverFiles.keys().includes(post)) return [];
   const { title } = coverFiles(post) as { title: string };
-  const handle = reels.find((r) => r.data.slug === slug)?.data.channel ?? "siroat_eshigi";
-  return [{ slug, title, handle, Art: (coverFiles(k) as { default: React.FC }).default }];
+  return [{ slug, title, Art: (coverFiles(k) as { default: React.FC }).default }];
 });
 
 const Root: React.FC = () => (
@@ -33,8 +32,8 @@ const Root: React.FC = () => (
       <Composition key={data.slug} id={data.slug} component={() => <Reel data={data} scenes={scenes} />} fps={FPS}
         width={W} height={H} durationInFrames={totalFrames(data)} />
     ))}
-    {covers.map(({ slug, title, handle, Art }) => (
-      <Composition key={`cover-${slug}`} id={`cover-${slug}`} component={() => <CoverFrame title={title} handle={handle} Art={Art} />}
+    {covers.map(({ slug, title, Art }) => (
+      <Composition key={`cover-${slug}`} id={`cover-${slug}`} component={() => <CoverFrame title={title} Art={Art} />}
         fps={FPS} width={W} height={H} durationInFrames={1} />
     ))}
     <Composition id="QaLabel" component={QaLabel} fps={FPS} width={360} height={40} durationInFrames={1}

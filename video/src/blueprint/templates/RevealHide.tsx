@@ -6,13 +6,13 @@ import { Item } from "../catalog/shapes";
 import { C } from "../engine";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Shadow, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Shadow, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 152);
   const { coverSolid, slide } = t.anchors;
   return {
-    subject: [b(4), b(40)], lit: [b(40), b(56)], cover: [b(56), b(86)],
+    subject: opening(t, [b(4), b(40)]), lit: [b(40), b(56)], cover: [b(56), b(86)],
     coverSolid: [coverSolid, coverSolid + 14], slide: [slide, slide + b(32)], draw: b(32),
   };
 };

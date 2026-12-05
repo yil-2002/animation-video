@@ -6,12 +6,12 @@ import { Item } from "../catalog/shapes";
 import { C } from "../engine";
 import { SceneLighting } from "../SceneLighting";
 import type { Timed } from "../storyboard.ts";
-import { Room, SceneProps, Shadow, Template, ease, lin, scaler } from "./shared";
+import { opening, Room, SceneProps, Shadow, Template, ease, lin, scaler } from "./shared";
 
 const beats = (t: Timed) => {
   const b = scaler(t, 85);
   const { part, solid } = t.anchors;
-  return { subject: [b(2), b(26)], part: [part - 4, solid + 6], solid: [solid, solid + 14] };
+  return { subject: opening(t, [b(2), b(26)]), part: [part - 4, solid + 6], solid: [solid, solid + 14] };
 };
 
 const Scene: React.FC<SceneProps> = ({ t, places: [subject, l1, l2, r1, r2], seed }) => {

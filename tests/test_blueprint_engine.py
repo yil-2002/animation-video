@@ -67,9 +67,9 @@ def pipeline(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "pick_video", lambda skip, **k: seen["pick"].append(k) or {"id": "syn", "url": "u"})
     monkeypatch.setattr(run, "make_beats", lambda words: beats)
     monkeypatch.setattr(run, "plan", lambda b, d, queue=True: seen["queue"].append(queue) or {"clips": [dict(clip)]})
-    monkeypatch.setattr(run, "add_hook", lambda c, b, d: c)
+    monkeypatch.setattr(run, "add_hook", lambda c, b, d, **k: c)
     monkeypatch.setattr(run, "_complete_span", lambda a, z, b: (a, z))
-    monkeypatch.setattr(run, "cut_voice", lambda *a: "cut")
+    monkeypatch.setattr(run, "cut_voice", lambda *a, **k: "cut")
     monkeypatch.setattr(blueprint, "make", lambda v, cut, *a, **k: seen["made"].append(cut))
     for module, name in ((run, "generate"), (run, "build_props"), (veo, "animate"), (veo, "animate_shots"),
                          (flow_queue, "mark_used"), (flow_queue, "purge_old_style")):

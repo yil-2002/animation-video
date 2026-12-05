@@ -22,6 +22,16 @@ Bog'liq: [[DECISIONS]], [[STYLE_DNA]], [[INDEX]].
 - Lokal Whisper uchun `--with av<16`. Avtomatik shablonli konveyer saqlangan, ishlatilmaydi.
 - Reel'lar: `reel-20261203-1` (yuborilmagan), `reel-20261204-1` (2026-12-04 Telegram'ga to'liq paket yuborildi). Foydalanuvchi bahosi hali yo'q.
 
+## Tasbeh (zikr) generatori (2026-12-05, commit 5d814aa, push qilinmagan)
+- `cd video && node scripts/tasbeh.mjs --zikr ... --count 33 --tempo 0.95 --theme rainy_night` → `out/tasbeh/*.mp4` (1080x1920, 60fps, -14 LUFS, musiqasiz). Kod: `video/src/tasbeh/`, `scripts/tasbeh*.mjs`, `tests/tasbeh.test.mts`.
+- Sinov: astagfirulloh 33, rainy_night, 34 s, 27 s da render. Foydalanuvchi bahosi kutilmoqda.
+
+## Hikoyaviy reel viral standarti (2026-12-05, commit qilingan, push yo'q)
+- 0-soniya hook: `cut_voice(hook=True)` + `trim_lead` (1-so'z 60 ms da); blueprint rejasiga `ZERO_HOOK_RULE`; shablonlarda `opening()`.
+- Kamera: silliq push/pan, har <=3.5 s yangi nishon (`rhythm.ts`, `Camera.tsx`). SFX: `accents` (>=1 s, `whoosh` yo'q).
+- Ko'rinish: to'q zumrad-tun; 2 qatorli aktiv-so'z subtitr (Y~1440), imzo `@siroat_eshigi` (`BrandFrame.tsx`).
+- Qoidalar: yuzsiz personajlar, 0-kadrda vaziyat, 2-3 sahna bitta olamda. Och "tong" varianti rad etildi (`work/backup/dawn/`).
+
 ## Production TO'XTATILGAN
 - `reel.yml`: `disabled_manually`. Mac `com.siroat.flowworker`: disabled. `acc1` Flow krediti: 1020. `stock.yml` ishlaydi.
 
