@@ -4,8 +4,9 @@ argument-hint: <audio file | lecture id> [slug]
 ---
 Make a one-off reel from: $ARGUMENTS
 
-Fully automatic: never stop to ask for approval, run every step to the Telegram delivery. Only if the arguments
-contain `--review`, add `--review` to `cut`, show the text and end the turn until the user confirms (then `approve`).
+Fully automatic: never stop to ask for approval, run every step to the Telegram delivery - as long as the audio
+check (`verify`) approves the text. Only if the arguments contain `--review`, skip `verify`, show the text and end the
+turn until the user confirms (then `approve`).
 Rules: answer in Uzbek, short. 0 Flow credits, no push, `reel.yml` stays off. Reel folders and lecture text never
 enter git, memory or commit messages. Slug: neutral (`reel-YYYYMMDD-n`), never the lecture id or its words.
 `PY="uv run --no-project --with-requirements pipeline/requirements.txt --with faster-whisper --with av<16 python pipeline/studio.py"`
@@ -20,13 +21,17 @@ enter git, memory or commit messages. Slug: neutral (`reel-YYYYMMDD-n`), never t
 3. Proofread its tokens: Uzbek Latin with oʻ gʻ ʼ, punctuation, recited Arabic in Arabic script. Spelling only -
    never another word; where unsure keep the token. Write `{index: text}` to `work/studio/<slug>/fixes.json`
    (`"-"` joins a token to the one before).
-4. `$PY cut <slug> --from W --to W --fixes work/studio/<slug>/fixes.json --key i,j` (the text is approved at once).
+4. `$PY cut <slug> --from W --to W --fixes work/studio/<slug>/fixes.json --key i,j --review` (never approved here).
+5. `$PY verify <slug>` - Gemini hears the cut voice, fixes the spelling and approves the text when its confidence is
+   90 or more, it has no doubts and no change was refused as a rewrite (report: `work/studio/<slug>/verify.json`).
 
-## 2. Text safety (replaces the old mandatory stop)
-Nobody reads the text before it is rendered. So: if the wording of a recited ayah or hadith, or of a ruling, is
-uncertain, do not guess - pick another passage. Never add a source or attribution the speaker did not say, also not
-in the cover title or caption. List every doubtful token in the final report. `--review` reels only: show the full
-text and the doubtful tokens, ask "Matn to'g'rimi?" and end the turn.
+## 2. Text safety
+Nobody reads a verified text before it is rendered. `verify` exits 2 (NOT approved) on low confidence, doubts, a
+refused change, or fails without a Gemini key: then never `approve` yourself - show the text with the doubtful and
+refused tokens, ask "Matn to'g'rimi?" and end the turn. If the wording of a recited ayah or hadith, or of a ruling,
+is uncertain, do not guess - pick another passage. Never add a source or attribution the speaker did not say, also not
+in the cover title or caption. Scene start words are set after `verify` (it can join tokens). List the confidence,
+the fixes and every doubtful token in the final report.
 
 ## 3. Scenes
 1. Load the skill `bashar-director`. Plan from zero: movement on the very first frame (hook), a new micro-story or metaphor every

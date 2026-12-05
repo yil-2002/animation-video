@@ -25,8 +25,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import keypool
 import policy
 import run
+import verify
 
 REELS = run.ROOT / "video" / "src" / "reels"
 ENV_FILE = run.ROOT / ".env"
@@ -188,6 +190,44 @@ def telegram_env() -> dict[str, str]:
     return {n: v for n, v in found.items() if v}
 
 
+def gemini_pool():
+    """The Gemini keys for the audio check, from the environment or else from .env (only those names). Never printed."""
+    found = {}
+    for line in ENV_FILE.read_text().splitlines() if ENV_FILE.is_file() else []:
+        name, sep, value = line.strip().removeprefix("export ").partition("=")
+        if sep and name in keypool.ENV_NAMES:
+            found[name] = value
+    found.update({n: os.environ[n] for n in keypool.ENV_NAMES if os.environ.get(n, "").strip()})
+    return keypool.GeminiKeyPool(keypool.collect_keys(found))
+
+
+def check(a: argparse.Namespace) -> None:
+    """Gemini hears the cut voice and corrects the spelling; a safe, confident answer approves the text."""
+    path, reel = load(a.slug)
+    pool = gemini_pool()
+    if not pool:
+        sys.exit("studio: verify: GEMINI_API_KEY <missing> (environment or .env) - the text stays unapproved")
+    models = [run.CFG["gemini_text_model"], *keypool.MODEL_FALLBACKS]
+    reel.pop("approved", None)
+    got = verify.verify_transcript(run.PUBLIC / reel["voice"], [w["text"] for w in reel["words"]],
+                                   verify.gemini_asker(pool, models))
+    for word, text in zip(reel["words"], got["words"]):
+        word["text"] = text if text == "-" else run._fix_apostrophe(text)
+    reel["words"] = join_dashes(reel["words"])
+    if got["auto"]:
+        reel["approved"] = approval_hash(reel)
+    path.write_text(json.dumps(reel, ensure_ascii=False, indent=1))
+    report = STUDIO / a.slug / "verify.json"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(got, ensure_ascii=False, indent=1))
+    show(reel)
+    print(f"studio: verify: confidence {got['confidence']}, {len(got['fixes'])} fixes, "
+          f"{len(got['rejected'])} refused, {len(got['doubts'])} doubts -> "
+          f"{'APPROVED' if got['auto'] else 'NOT approved'} ({report})")
+    if not got["auto"]:
+        sys.exit(2)
+
+
 def load_post(slug: str) -> dict:
     """The cover title and the Instagram caption, checked before any rendering starts."""
     d = REELS / slug
@@ -267,11 +307,12 @@ def main(argv: list[str] | None = None) -> None:
     x.add_argument("slug")
     x.add_argument("--fixes", required=True)
     sub.add_parser("approve").add_argument("slug")
+    sub.add_parser("verify").add_argument("slug")
     r = sub.add_parser("render")
     r.add_argument("slug")
     r.add_argument("--no-send", action="store_true", help="do not send the finished video to Telegram")
     a = ap.parse_args(argv)
-    {"transcribe": transcribe, "cut": cut, "text": text, "approve": approve, "render": render}[a.command](a)
+    {"transcribe": transcribe, "cut": cut, "text": text, "approve": approve, "verify": check, "render": render}[a.command](a)
 
 
 if __name__ == "__main__":
