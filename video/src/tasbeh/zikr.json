@@ -1,0 +1,7 @@
+{
+  "astagfirulloh": { "arabic": "أَسْتَغْفِرُ اللَّهَ", "latin": "Astagʻfirulloh", "meaning": "Allohdan magʻfirat soʻrayman", "arabicSize": 148, "tempo": 0.95 },
+  "subhanalloh": { "arabic": "سُبْحَانَ اللَّهِ", "latin": "Subhanalloh", "meaning": "Alloh barcha nuqsonlardan pokdir", "arabicSize": 156, "tempo": 0.95 },
+  "alhamdulillah": { "arabic": "الْحَمْدُ لِلَّهِ", "latin": "Alhamdulillah", "meaning": "Barcha hamdlar Allohga xosdir", "arabicSize": 156, "tempo": 0.95 },
+  "allohu_akbar": { "arabic": "اللَّهُ أَكْبَرُ", "latin": "Allohu akbar", "meaning": "Alloh buyukdir", "arabicSize": 156, "tempo": 0.95 },
+  "salovat": { "arabic": "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ\nوَعَلَىٰ آلِ مُحَمَّدٍ", "latin": "Allohumma solli ʼalaa Muhammad\nva ʼalaa aali Muhammad", "meaning": "Allohim, Muhammadga va u zotning\noilalariga salavot yoʻllagin", "arabicSize": 84, "tempo": 3.4 }
+}
