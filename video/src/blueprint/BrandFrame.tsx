@@ -5,7 +5,8 @@ import { ArchLogo } from "../hybrid/Brand";
 import { sans } from "../theme";
 import { SIGNATURE } from "./safezone.ts";
 
-export const BrandFrame: React.FC = () => (
+// static: memo keeps it from being rebuilt on every caption frame
+export const BrandFrame: React.FC = React.memo(() => (
   <>
     <AbsoluteFill style={{
       pointerEvents: "none",
@@ -19,4 +20,4 @@ export const BrandFrame: React.FC = () => (
       {SIGNATURE}
     </div>
   </>
-);
+));

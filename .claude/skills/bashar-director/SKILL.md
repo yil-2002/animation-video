@@ -28,6 +28,13 @@ description: Direct a one-off bashar.uz-style Reel - a unique visual metaphor an
 2. The action happens - it must visibly reach the goal object.
 3. On the key word a soft flash turns it solid; it settles with `spring()`.
 
+## Motion between and inside scenes
+- Hand over, don't swap: in a shared world the next scene starts from the previous outline (`handover` / `morph` in
+  `video/src/lib/motionPaths.ts`, built on `@remotion/paths`); lines draw themselves (`drawStroke`, `BlueprintPath`).
+  The scene plan names, per cut, which shape turns into which.
+- Faceless figures stay alive: `breathe`, `headTurn`, `gesture` from `video/src/lib/characterMotion.ts` - small,
+  eased, never all figures in the same rhythm.
+
 ## Look
 - Palette: night `#071A1C`, emerald `#0D2B2E`, wood `#2C2219`, warm `#E5A56B`, cream `#F4E3C1`
   (shades between them are fine; gold `#F2C97D` for light).

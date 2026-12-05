@@ -15,6 +15,13 @@ The task gives: slug, scene number, word range, metaphor, action, solid result, 
 Picture: people only as faceless figures (side, back or half turned). In a shared world keep the place and
 characters of your neighbours exactly as the plan describes them.
 
+Motion helpers (required in new scenes, import from `../../lib/`):
+- `motionPaths.ts`: lines draw with `drawStroke` (or `BlueprintPath`), a shape that changes uses `morph` / `morphChain`;
+  where your neighbour's object continues, open with `handover(theirOutline, yourOutline, frame)` instead of a hard
+  swap (ask for the outline in the task; one subpath, same direction).
+- `characterMotion.ts`: every figure on screen has `breathe` (its own seed); heads move with `headTurn`, hands with
+  `gesture` timed to `at(word)`. No figure stands frozen.
+
 Contract: `const scene: SceneModule = { Component, foley }; export default scene;`
 - `Component({ frames, at, seed })`: animate within 0..frames; key moments come from `at(wordIndex)`, never from
   guessed numbers. Something keeps happening until the scene ends: a new action at least every 3 s, nothing at rest longer than 3.5 s.

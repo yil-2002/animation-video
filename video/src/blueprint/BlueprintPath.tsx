@@ -1,9 +1,9 @@
 // The signature mechanic, Blueprint -> Solid: every shape is first drawn as a thin warm-cream line (evolvePath),
 // then a short flash of light turns the drawing into the flat-colour object. Put it inside an <svg>.
 import React from "react";
-import { evolvePath, getLength, getPointAtLength, interpolatePath } from "@remotion/paths";
 import { C, clamp } from "./engine";
 import { interpolate } from "remotion";
+import { drawStroke, pointAt, morph as morphPath } from "../lib/motionPaths.ts";
 
 export type Shape = {
   d: string;
@@ -30,12 +30,12 @@ export const BlueprintPath: React.FC<{
     <g style={{ filter: flash > 0.02 ? `drop-shadow(0 0 ${6 + 26 * flash}px rgba(255,226,166,${0.9 * flash}))` : undefined }}>
       {shapes.map((shape, i) => {
         const s = shape.morphTo && morph > 0
-          ? { ...shape, d: interpolatePath(Math.min(1, morph), shape.d, shape.morphTo) }
+          ? { ...shape, d: morphPath(shape.d, shape.morphTo, morph) }
           : shape;
         const start = n > 1 ? (i / (n - 1)) * stagger : 0;
         const p = interpolate(draw, [start, start + (1 - stagger)], [0, 1], clamp);
-        const dash = p > 0 ? evolvePath(p, s.d) : null;
-        const head = tip && p > 0.01 && p < 0.99 ? getPointAtLength(s.d, p * getLength(s.d)) : null;
+        const dash = p > 0 ? drawStroke(s.d, p) : null;
+        const head = tip && p > 0.01 && p < 0.99 ? pointAt(s.d, p) : null;
         return (
           <React.Fragment key={i}>
             {fill > 0 ? (

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import functools
 import json
 import os
 import re
@@ -2662,6 +2663,64 @@ def voice_envelope(audio: Path, t0: float, dur: float):
     return np.sqrt((x[: n * 160].reshape(n, 160) ** 2).mean(axis=1) + 1e-9)
 
 
+# Real speech edges from the 10 ms energy envelope (Whisper's first start / last end can be hundreds of ms off).
+EDGE_REL = 0.08  # a frame is voice above 8 % of the speaker's loud level (about -22 dB)
+QUIET_FRAMES = 20  # 0.2 s of quiet ends the speech (a stop consonant closes for less)
+LATE_S = 0.35  # a pause found later than this after Whisper's end means the speaker went on: not this word
+
+
+def onset_frame(rms, thr: float) -> int | None:
+    """First frame of the voice: a sustained sound (60 of 120 ms), then back over its soft opening consonants."""
+    for i in range(len(rms)):
+        if rms[i] >= thr and (rms[i: i + 12] >= thr).sum() >= 6:
+            while i > 0 and (rms[max(0, i - 5): i] >= thr).any():
+                lo = max(0, i - 5)
+                i = lo + int((rms[lo: i] >= thr).argmax())
+            return i
+    return None
+
+
+def end_frames(rms, thr: float, start: int) -> tuple[int | None, int | None]:
+    """(frame the voice falls silent, from `start` on; frame the next sound begins) - None when not found."""
+    quiet = rms < thr
+    for i in range(max(0, start), len(rms) - QUIET_FRAMES + 1):
+        if quiet[i: i + QUIET_FRAMES].all():
+            nxt = next((k for k in range(i + QUIET_FRAMES, len(rms) - 2) if not quiet[k: k + 3].any()), None)
+            return i, nxt
+    return None, None
+
+
+def speech_tail(audio: Path, t0: float, word_end: float) -> tuple[float, float | None] | None:
+    """Source seconds (the last word's real end, the next sound after it); None = no pause found, trust Whisper."""
+    import numpy as np
+
+    try:
+        a = max(0.0, min(t0, word_end - 20.0))
+        rms = voice_envelope(audio, a, word_end + 1.6 - a)
+        floor, loud = np.percentile(rms, 5), np.percentile(rms, 90)
+        thr = float(max(floor * 1.6, loud * 0.05))
+        end, nxt = end_frames(rms, thr, int((word_end - 0.1 - a) * 100))
+    except Exception as e:  # noqa: BLE001 – Whisper's end still works
+        print("tail detect skipped:", str(e)[:100], flush=True)
+        return None
+    if end is None or a + end / 100 > word_end + LATE_S:
+        return None
+    return max(word_end, a + end / 100), None if nxt is None else a + nxt / 100
+
+
+def voice_onset(audio: Path) -> float | None:
+    """Seconds at which the voice really starts in a cut reel voice."""
+    import numpy as np
+
+    try:
+        rms = voice_envelope(audio, 0.0, 8.0)
+        i = onset_frame(rms, float(np.percentile(rms, 90) * EDGE_REL))
+    except Exception as e:  # noqa: BLE001 – Whisper's start still works
+        print("onset detect skipped:", str(e)[:100], flush=True)
+        return None
+    return None if i is None else i / 100
+
+
 def beat_emphasis(audio: Path, t0: float, dur: float, out_beats: list[dict], key: str = "startMs") -> None:
     """beat["emph"] 0..1 = how hard the speaker hits the start of the phrase: loudness of its first 0.5 s
     compared with the other phrases of the clip (1.6x the typical phrase = 1). The video uses it for the
@@ -3139,6 +3198,15 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
                 t1 = tail(k)
                 break
     word_end = t1 - 0.02  # words starting after the audio end are not shown
+    # story reels: keep TAIL_S of natural decay after the last word's real end, never the next sentence
+    last_end = None
+    if hook:
+        k = max((i for i in range(b0["w0"], b1["w1"] + 1) if words[i]["start"] < word_end), default=b1["w1"])
+        if got_tail := speech_tail(audio, t0, words[k]["end"]):
+            last_end, nxt = got_tail
+            t1 = last_end + TAIL_S if nxt is None else min(last_end + TAIL_S, nxt - 0.02)
+        else:
+            last_end = words[k]["end"]
     clip_id = f"{v['id']}_{n}"
     plan_by_i = {b["i"]: b for b in clip["beats"]}
     hl_of = lambda bi: [h.lower().strip(",.!?«»\"") for h in plan_by_i.get(bi, {}).get("highlight", [])]  # noqa: E731
@@ -3192,7 +3260,10 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
     pieces, out_beats, off = [], [], 0.0
     for k, (i0, i1, a, z) in enumerate(blocks):
         bw = [w for w in words[beats[i0]["w0"]: beats[i1]["w1"] + 1] if word_start <= w["start"] < word_end]
-        ps = _cut_silences(_pieces(bw, a, z), _silences(audio, a, z))
+        sil = _silences(audio, a, z)
+        if last_end is not None:  # the pause after the last word is its natural tail: never cut it
+            sil = [x for x in sil if x[0] < last_end - 0.2]
+        ps = _cut_silences(_pieces(bw, a, z), sil)
         starts, acc = [], off
         for pa, pb in ps:
             starts.append(acc)
@@ -3228,8 +3299,14 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
             })
         pieces += ps
         off = acc
+        if k == len(blocks) - 1 and last_end is not None:
+            end_out = m(last_end) / 1000
 
     dur = off
+    fade_st, pad = max(0.0, dur - 0.25), 0.0
+    if last_end is not None:  # fade only after the word; add silence if the lecture gives less than TAIL_S
+        fade_st = max(dur - 0.25, min(end_out + 0.05, dur - 0.03))
+        pad = max(0.0, end_out + TAIL_S - dur)
     cut_s = sum(z - a for _, _, a, z in blocks) - dur
     print(f"audio: {len(pieces)} pieces, {cut_s:.1f}s of pauses cut, {dur:.1f}s total", flush=True)
     mp3 = PUBLIC / "clips" / clip_id / "voice.mp3"
@@ -3242,13 +3319,15 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
                      f"afade=t=out:st={max(0, ln - d_f):.3f}:d={d_f}[p{j}]")
     graph.append("".join(f"[p{j}]" for j in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1,"
                  + (VOICE_CLEAN + "," if CFG.get("voice_clean", True) else "")
-                 + f"afade=t=in:d={0.012 if hook else 0.08},afade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
-                 # apad with pad_dur=0 pads forever: only when there is an outro
-                 + (f",apad=pad_dur={outro:.2f}[out]" if outro > 0 else "[out]"))
+                 + f"afade=t=in:d={0.012 if hook else 0.08},"
+                 + f"afade=t=out:st={fade_st:.3f}:d={max(0.03, dur - fade_st):.3f}"
+                 # apad with pad_dur=0 pads forever: only when there is something to add
+                 + (f",apad=pad_dur={pad + outro:.3f}[out]" if pad + outro > 0.001 else "[out]"))
     voice = mp3.with_suffix(".voice.wav")
     # graph inline (-filter_complex_script is gone in ffmpeg 7+; a few KB is far below the argv limit)
     sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(audio), "-filter_complex", ";".join(graph),
        "-map", "[out]", "-ar", "44100", str(voice))
+    dur += pad
     finish_audio(voice, dur, outro, mp3)
     voice.unlink(missing_ok=True)
 
@@ -3260,6 +3339,9 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
     if dropped := _drop_double_tokens(out_beats):
         print(f"captions: {dropped} doubled tokens removed", flush=True)
     out_beats = [b for b in out_beats if b["words"]]
+    if last_end is not None and out_beats:  # the caption and end_on_silence follow the real end of the word
+        final = out_beats[-1]["words"][-1]
+        final["endMs"] = max(final["endMs"], round(end_out * 1000))
     if hook and out_beats and (lead := trim_lead(mp3, out_beats)):
         dur -= lead
         pieces[0] = [pieces[0][0] + lead, pieces[0][1]]
@@ -3270,24 +3352,33 @@ def cut_voice(v: dict, audio: Path, words: list[dict], beats: list[dict], clip: 
     return VoiceCut(clip_id, out_beats, plan_by_i, pieces, dur, outro, t0, t1)
 
 
-HOOK_LEAD_MS = 60  # story reels: the first word is heard from the very first frame
+HOOK_LEAD_MS = 50  # story reels: the first word is heard from the very first frame
+TAIL_S = 0.35  # story reels: natural decay and a light fade after the last word
 
 
 def trim_lead(mp3: Path, out_beats: list[dict]) -> float:
-    """Cut everything before the first word (but a breath of HOOK_LEAD_MS) and move all times with it.
-    Returns the seconds cut."""
-    lead = out_beats[0]["words"][0]["startMs"] - HOOK_LEAD_MS
-    if lead <= 0:
-        return 0.0
-    tmp = mp3.with_suffix(".lead.mp3")
-    sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-af",
-       f"atrim=start={lead / 1000:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012", "-c:a", "libmp3lame", "-q:a", "2",
-       str(tmp))
-    tmp.replace(mp3)
-    for b in out_beats:
-        for item in (b, *b["words"]):
-            for key in ("startMs", "endMs"):
-                item[key] = max(0, item[key] - lead)
+    """Cut everything before the voice (but HOOK_LEAD_MS) and move all times with it. The voice's real onset wins
+    over Whisper's first start, unless it lies beyond the first word. A voice that starts too early gets that bit
+    of silence, so no first letter is clipped. Returns the seconds cut (negative: added)."""
+    first = out_beats[0]["words"][0]
+    onset = voice_onset(mp3)
+    heard = onset is not None and onset * 1000 < first["endMs"]
+    lead = (round(onset * 1000) if heard else first["startMs"]) - HOOK_LEAD_MS
+    if lead < 0 and (not heard or lead >= -10):
+        lead = 0
+    if lead:
+        tmp = mp3.with_suffix(".lead.mp3")
+        move = (f"atrim=start={lead / 1000:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012" if lead > 0
+                else f"adelay={-lead}:all=1")
+        sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-af", move, "-c:a", "libmp3lame",
+           "-q:a", "2", str(tmp))
+        tmp.replace(mp3)
+        for b in out_beats:
+            for item in (b, *b["words"]):
+                for key in ("startMs", "endMs"):
+                    item[key] = max(0, item[key] - lead)
+    if heard:  # the first caption word lights up with the sound
+        first["startMs"] = min(HOOK_LEAD_MS, max(0, first["endMs"] - 80))
     return lead / 1000
 
 
@@ -3378,14 +3469,16 @@ def build_props(v: dict, audio: Path, words: list[dict], beats: list[dict], clip
 END_FADE_S = 0.12  # the voice fades to silence in 120 ms right after the last word
 
 
-def end_on_silence(mp3: Path, last_word_end: float, total: float) -> float:
-    """The voice ends exactly after the last shown word: a 120 ms fade to zero at last_word_end + 0.12 s, a hard
+def end_on_silence(mp3: Path, last_word_end: float, total: float, tail: float = END_FADE_S) -> float:
+    """The voice ends just after the last shown word: it is cut at last_word_end + `tail` with a fade to zero over
+    the last min(tail, 0.25) s (story reels pass TAIL_S, so the fade starts after the word), a hard
     cut there and pure silence (apad) to the end of the reel - the next sentence of the lecture can never leak
     into the final calm / fade to black. Returns the cut time (s)."""
-    cut = last_word_end + END_FADE_S
+    cut = last_word_end + tail
+    fade = min(tail, 0.25)
     tmp = mp3.with_suffix(".end.mp3")
     sh("ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-af",
-       f"atrim=0:{cut:.3f},afade=t=out:st={max(0.0, cut - END_FADE_S):.3f}:d={END_FADE_S},"
+       f"atrim=0:{cut:.3f},afade=t=out:st={max(0.0, cut - fade):.3f}:d={fade},"
        f"apad=whole_dur={total:.3f}", "-c:a", "libmp3lame", "-q:a", "2", str(tmp))
     tmp.replace(mp3)
     return cut
@@ -3632,7 +3725,8 @@ def main() -> None:
         if blueprint_engine:  # drawn by code: no pictures, no Veo, no credits
             import blueprint
 
-            blueprint.make(v, cut_voice(v, audio, words, beats, clip, n, hook=True), clip, _ask_planner, end_on_silence,
+            blueprint.make(v, cut_voice(v, audio, words, beats, clip, n, hook=True), clip, _ask_planner,
+                           functools.partial(end_on_silence, tail=TAIL_S),
                            out=OUT, public=PUBLIC, handle=CFG.get("handle", "siroat_eshigi"), lufs=_lufs)
             if a.test_seconds:
                 break

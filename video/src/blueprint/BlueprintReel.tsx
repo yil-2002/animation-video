@@ -1,7 +1,7 @@
 // One composition for any storyboard.json: voice, word-synced captions, templates, soft Foley.
 //   npx remotion render src/blueprint/index.tsx BlueprintReel out/x.mp4 --props=src/blueprint/storyboards/x.storyboard.json
 // The voice file is local only (video/public/clips/, git-ignored).
-import React from "react";
+import React, { useMemo } from "react";
 import { Audio } from "@remotion/media";
 import { AbsoluteFill, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
@@ -19,16 +19,19 @@ import { layoutOf } from "./templates/meta.ts";
 export const BlueprintReel: React.FC<Storyboard> = (sb) => {
   const frame = useCurrentFrame();
   const cues = useCues(sb);
-  const errors = problems(sb); // safe zone, templates, objects and timings are mandatory
-  if (errors.length) throw new Error(`storyboard "${sb.id}":\n${errors.join("\n")}`);
-  const scenes = timeline(sb);
+  // checked and laid out once per storyboard, not on every frame
+  const { scenes, starts, sounds } = useMemo(() => {
+    const errors = problems(sb); // safe zone, templates, objects and timings are mandatory
+    if (errors.length) throw new Error(`storyboard "${sb.id}":\n${errors.join("\n")}`);
+    const scenes = timeline(sb);
+    const marked = scenes.flatMap((t) => REGISTRY[t.template].sfx(t).map((s) => ({ ...s, at: t.from + s.at })));
+    return { scenes, starts: scenes.map((t) => t.from), sounds: accents(marked, (s) => s.at, (s) => s.name, FPS) };
+  }, [sb]);
   const total = totalFrames(sb);
   const black = interpolate(frame, [total - 16, total - 1], [0, 0.85], clamp);
-  const marked = scenes.flatMap((t) => REGISTRY[t.template].sfx(t).map((s) => ({ ...s, at: t.from + s.at })));
-  const sounds = accents(marked, (s) => s.at, (s) => s.name, FPS);
   return (
     <AbsoluteFill style={{ backgroundColor: "#071A1C" }}>
-      <Camera sceneStarts={scenes.map((t) => t.from)} total={total} words={sb.words}>
+      <Camera sceneStarts={starts} total={total} words={sb.words}>
       <TransitionSeries>
         {scenes.map((t, i) => {
           const { Scene } = REGISTRY[t.template];

@@ -137,7 +137,7 @@ def cut(a: argparse.Namespace) -> None:
     voice = f"clips/{voice_cut.clip_id}/voice.mp3"
     mp3 = run.PUBLIC / voice
     total = max(voice_cut.dur + voice_cut.outro, shown[-1]["endMs"] / 1000 + 1.6)
-    run.end_on_silence(mp3, shown[-1]["endMs"] / 1000, total)
+    run.end_on_silence(mp3, shown[-1]["endMs"] / 1000, total, tail=run.TAIL_S)
     reel = {"slug": slug, "durationS": round(total, 3), "channel": run.CFG.get("handle", "").lstrip("@"),
             "voice": voice, "voiceLufs": run._lufs(mp3), "words": shown, "scenes": [{"startWord": 0}]}
     if a.review:

@@ -1,5 +1,5 @@
 // Layer 4: bottom shade, two-line karaoke captions (the spoken word bright, key words gold) and the brand frame.
-import React from "react";
+import React, { useMemo } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { BrandFrame } from "./BrandFrame";
 import "../theme"; // loads Inter and Amiri
@@ -25,7 +25,7 @@ export const BasharSubtitles: React.FC<{ cues: Cue[] }> = ({ cues }) => {
   const { fps } = useVideoConfig();
   const ms = (frame / fps) * 1000;
   const now = cues.find((c) => ms >= c.fromMs && ms < c.toMs);
-  const { lang, ...type } = captionStyle(now?.rtl);
+  const { lang, ...type } = useMemo(() => captionStyle(now?.rtl), [now?.rtl]);
   return (
     <>
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(3,10,11,0) 66%, rgba(3,10,11,0.72) 73%, rgba(2,7,8,0.95) 100%)" }} />
